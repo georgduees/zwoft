@@ -32,6 +32,10 @@ export const EXTRAPOLATE_MAX_MS = 2000;
 export interface RoomEvents {
   onStatus?: (status: NetStatusValue) => void;
   onPeer?: (peer: Peer, joined: boolean) => void;
+  /** CRIT rooms: your race state changed (phase, left, lap, laps, place, field, item, fx) */
+  onRace?: (race: number[]) => void;
+  /** CRIT rooms: a race ended, rider ids in finishing order */
+  onResult?: (ids: number[]) => void;
 }
 
 export class RoomClient {
@@ -41,6 +45,8 @@ export class RoomClient {
   route = 0;
   error = 0;
   readonly peers = new Map<number, Peer>();
+  /** last RACE state in a CRIT room, null elsewhere */
+  race: number[] | null = null;
   private transport: Transport | null = null;
   private request: JoinRequest | null = null;
   private attempt = 0;
@@ -70,8 +76,14 @@ export class RoomClient {
       t.close();
     }
     this.id = 0;
+    this.race = null;
     this.setStatus(NetStatus.OFF);
     this.dropPeers();
+  }
+
+  /** Fires your CRIT item. */
+  use(): void {
+    if (this.status === NetStatus.JOINED) this.transport?.send(encode({ type: MsgType.USE }));
   }
 
   sendState(state: RiderState): void {
@@ -136,6 +148,13 @@ export class RoomClient {
         if (peer) { this.peers.delete(msg.id); this.events.onPeer?.(peer, false); }
         break;
       }
+      case MsgType.RACE:
+        this.race = msg.race;
+        this.events.onRace?.(msg.race);
+        break;
+      case MsgType.RESULT:
+        this.events.onResult?.(msg.ids);
+        break;
       case MsgType.ERROR:
         this.error = msg.code;
         this.setStatus(NetStatus.ERROR);

@@ -220,3 +220,24 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
   await expect.poll(() => pin(page, 28)).toBeGreaterThanOrEqual(210);
   await page.screenshot({ path: 'test-results/crit-warmup.png' });
 });
+
+test('a CRIT race room: the server fills the field with bots', async ({ page }) => {
+  await page.goto('./?mock=1');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await press(page, 'ArrowDown', 6);
+  await press(page, 'x');
+  await press(page, 'ArrowRight', 2); // GROUP tab
+  await press(page, 'ArrowDown', 3); // NEW CRIT RACE
+  await press(page, 'x');
+  await press(page, 'ArrowDown', 6);
+  await press(page, 'x');
+  await press(page, 'x'); // START
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(2);
+  await expect.poll(() => pin(page, 26)).toBe(2); // in the room
+  await expect.poll(() => page.evaluate(() => window.__zwoft?.host.group?.racePhase)).toBe(1); // warm-up
+  await expect.poll(() => pin(page, 27)).toBe(7); // seven bots
+  expect(await page.evaluate(() => window.__zwoft?.host.crit.active)).toBe(false); // refereed by the room, not locally
+  await page.screenshot({ path: 'test-results/crit-room.png' });
+});

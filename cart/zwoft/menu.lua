@@ -54,6 +54,7 @@ local function glist(s)
  add(l,{"NEW PRIVATE RIDE","LINK",0})
  -- crit against bots on the circuit
  add(l,{"CRIT VS BOTS","8 RIDERS",0,nil,4,1})
+ add(l,{"NEW CRIT RACE","PUBLIC",1,nil,4})
  for r in all(br.lob) do
   if #l<7 then add(l,{routes[r[1]] and routes[r[1]].n or "RIDE",r[2].." IN",1,r[3],r[1]}) end
  end
@@ -113,7 +114,7 @@ ui.use{p={
     if Z.tab==3 then
      -- join a room or make a new code
      local e=s.gl[s.gs.s]
-     Z.gc=e[4] Z.gp=e[3] Z.gj=e[4] or e[6] Z.cr=e[6]
+     Z.gc=e[4] Z.gp=e[3] Z.gj=e[4] or e[5] Z.cr=e[6]
      if not Z.gc and not Z.cr then
       Z.gc=""
       for i=1,5 do

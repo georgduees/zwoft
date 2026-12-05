@@ -281,7 +281,8 @@ local function road(s)
    pal(9,jc[o.j%7+1])
    sspr(pf[flr(q*4)%4+1]%16*8,16,16,16,x-z/2,y-z,z,z)
    pal(9,9)
-   if r<25 then
+   -- names for riders just ahead
+   if r>2 and r<15 then
     local n=br.nm[o.id] or ""
     print(n,x-#n*2,y-z-6,TXT)
    end
@@ -319,7 +320,9 @@ ui.use{p={
    local nm=Z.wk>0 and wks[Z.wk][1] or s.r.n
    for i=1,min(#nm,21) do add(pf,ord(nm,i)) end
    br.send(5,pf)
-   if s.cr then br.send(8,{1,ui.get"ifx"}) end
+   -- crit: start against bots, else just
+   -- the item fx setting (race rooms)
+   br.send(8,{s.cr and 1 or 4,ui.get"ifx"})
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
    s.rw={} s.rh={} s.iv=1 s.nx=0
@@ -342,6 +345,8 @@ ui.use{p={
     end
    end
    s.gf=max(s.gf-1,0)
+   -- a race room sends race state too
+   if br.race then s.cr=true end
    -- crit: down or click z fires the item
    if s.cr and (btnp(3) or br.key(6)) then br.send(8,{2}) end
    -- up or click y: pause
@@ -420,7 +425,7 @@ ui.use{p={
    -- group: room code, riders, slipstream
    if s.gc then
     local n=br.net or {1}
-    A.shade(101,27,27,15)
+    tile(101,27,27,16)
     A.text(s.gc,103,29,SUB)
     A.text(n[1]==2 and 1+peek(0x5f9b).." IN" or n[1]==3 and "ERROR" or "...",103,36,n[1]==2 and TXT or RED)
    end

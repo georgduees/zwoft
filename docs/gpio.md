@@ -73,7 +73,7 @@ capital letters.
 | 5 | PROFILE | rider kg, height cm − 100, bike kg, trainer difficulty %, FTP / 5, snapshot (0 off, 1 = 10 s, 2 = 30 s, 3 = 60 s), companions in solo rides (0 off, 1 on), then up to 21 bytes ride title | sent by the ride cart at start; feeds the physics and the trainer grade (docs/physics.md), the ride title and the live pictures |
 | 6 | EXPORT | format (0 = TCX, 1 = FIT) | host downloads the last finished ride |
 | 7 | ROOM | 1 join: route, public (0/1), jersey, code (5–6 chars); 2 leave; 3 lobby | group rides; the host also leaves the room when the menu or summary cart says HELLO |
-| 8 | CRIT | 1 start: item effects on the trainer (0/1); 2 use the held item; 3 stop | CRIT against bots ([crit.md](crit.md)); a new cart HELLO stops it too |
+| 8 | CRIT | 1 start against bots: item effects on the trainer (0/1); 2 use the held item; 3 stop; 4 item effects setting only (race rooms) | CRIT ([crit.md](crit.md)); a new cart HELLO stops a race against bots |
 
 Sensor kinds: 0 trainer, 1 power meter, 2 cadence sensor, 3 heart rate;
 4 and 5 are the two Zwift Click pods (controller slots 0 and 1).

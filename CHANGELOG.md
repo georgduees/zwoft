@@ -17,8 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (headwind for the leader), weighted by place. Your trainer feels them
   (capped at ±3 %, setting ITEM FX). Fire with ⬇️ or Click Z.
   Rules: docs/crit.md.
-- The referee (`server/crit.mjs`) is pure and seeded, ready to run in the
-  room server for races with people.
+- CRIT races with people: GROUP → NEW CRIT RACE (or a CRIT room from the
+  lobby or a link). The room server referees and fills the field to 8
+  with bots between races (people replace bots). Race state, results and
+  items go over the room protocol (RACE, RESULT, USE); zwoft-api 0.3.0.
+- Fairness ARCADE in races: everybody rides the reference body with power
+  relative to their own FTP, so equal effort means equal speed.
+- Referee (`server/crit.mjs`) and bots (`server/crit-bots.mjs`) are shared
+  by the browser and the server; the bots' physics is a copy of the host
+  physics, checked by a test. Bots ride the circuit's real grade where
+  they are.
 
 ## [0.6.0] - 2026-12-05
 
