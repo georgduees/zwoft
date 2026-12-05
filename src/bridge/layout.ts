@@ -55,13 +55,16 @@ export const Scene = { MENU: 0, RIDING: 1, PAUSED: 2, SUMMARY: 3 } as const;
 
 /** Sensor kinds in the order the cart uses (payload byte of CONNECT/DEVICE). */
 export const SENSOR_KINDS = ['trainer', 'power', 'cadence', 'hr'] as const;
+/** CONNECT/DEVICE kind for controllers: CONTROLLER_KIND + slot (0, 1). */
+export const CONTROLLER_KIND = 4;
+export const CONTROLLER_SLOTS = 2;
 
 export const DeviceState = { NONE: 0, CONNECTING: 1, CONNECTED: 2, ERROR: 3 } as const;
 
 /** Cart -> host message types. */
 export const C2H = {
   HELLO: 0x01, // [cartId]
-  CONNECT: 0x02, // [kind]  opens the browser device chooser
+  CONNECT: 0x02, // [kind]  opens the browser device chooser (kind 4 = controller)
   DISCONNECT: 0x03, // [kind]
   SCREENSHOT: 0x04, // []  save the current frame as PNG
 } as const;
@@ -71,6 +74,7 @@ export const H2C = {
   HELLO: 0x01, // [version]
   DEVICE: 0x02, // [kind, DeviceState, ...name]
   TOAST: 0x03, // [...text]
+  INPUT: 0x04, // [InputEvent]  controller event (shift, lane, Y, Z)
 } as const;
 
 export type Gpio = number[];

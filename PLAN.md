@@ -186,7 +186,7 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
 | Version | Meilenstein | Ergebnis |
 |---|---|---|
 | 0.1.0 | **M0 Fundament**: Vite/TS, Carts und Module übernommen, GPIO-Protokoll v1, Startseite, Build mit OG-Tags, Tests, Bluetooth-Mock | `npm run dev` startet Startseite + Cart |
-| 0.2.0 | **M1 Solo**: Fahrt, HUD, SIM/ERG, Workouts, Aufzeichnung + Recovery, Auswertung, FIT/TCX, Teilen-Bild 1080×1080 | komplette Solofahrt |
+| 0.2.0 | **M1 Solo**: Demake-Stil (Zwift-artige UI/Farben, eigene Assets), Zwift Click als Eingabe (✔ Grundlage), virtuelles Schalten, Fahrt, HUD, SIM/ERG, Workouts, Aufzeichnung + Recovery, Auswertung, FIT/TCX, Teilen-Bild 1080×1080 | komplette Solofahrt |
 | 0.3.0 | **M1.5 Teilen & Plattformen**: Story/Overlay, Fahrtenliste, Strava-Upload (Uberspace), PWA, OG-Unterseiten, Pages-Deployment | teilbar und online |
 | 0.4.0 | **M2 AUSFAHRT**: Net-Schicht, Signaling auf Uberspace, Räume mit `#CODE`, Host-Wahl, Windschatten, Interest-Management, Lobby | gemeinsames Fahren |
 | 0.5.0 | **M3 CRIT**: Rennphasen, Items, Bots, ARCADE/REAL, Trainereffekte, Laps pro Rennen | Arcade-Rennen |

@@ -62,11 +62,12 @@ capital letters.
 | Type | Name | Payload | Effect |
 |---:|---|---|---|
 | 1 | HELLO | cart id | host answers HELLO and re-sends known device states |
-| 2 | CONNECT | sensor kind | opens the browser's Bluetooth chooser |
-| 3 | DISCONNECT | sensor kind | drops the connection |
+| 2 | CONNECT | sensor kind, or 4 for a controller | opens the browser's Bluetooth chooser |
+| 3 | DISCONNECT | sensor kind, or 4/5 for controller slot 0/1 | drops the connection |
 | 4 | SCREENSHOT | – | host downloads the canvas as PNG |
 
-Sensor kinds: 0 trainer, 1 power meter, 2 cadence sensor, 3 heart rate.
+Sensor kinds: 0 trainer, 1 power meter, 2 cadence sensor, 3 heart rate;
+4 and 5 are the two Zwift Click pods (controller slots 0 and 1).
 
 CONNECT must follow a key press: browsers only open the chooser shortly
 after a user gesture. Keyboard keys count, gamepad buttons do not.
@@ -78,6 +79,20 @@ after a user gesture. Keyboard keys count, gamepad buttons do not.
 | 1 | HELLO | protocol version |
 | 2 | DEVICE | sensor kind, state (0 none, 1 connecting, 2 connected, 3 error), name |
 | 3 | TOAST | text (≤ 31 chars), shown as a banner for 2 s |
+| 4 | INPUT | controller event: 1 shift up, 2 shift down, 3 lane right, 4 lane left, 5 Y, 6 Z |
+
+## Controllers (Zwift Click)
+
+The host merges both Click pods and writes their buttons into PICO-8's
+player 0 button state (`window.pico8_buttons[0]`), so the cart sees them as
+ordinary buttons: D-pad → arrows, A → ❎, B → 🅾️. Plus/minus and Y/Z arrive
+as INPUT messages: a short plus/minus press shifts, holding it ≥ 500 ms
+changes lanes once. The cart keeps INPUT events for one frame
+(`br.key(e)`). Bits the host set earlier are removed before new ones are
+added, so touch and gamepad input are not overwritten.
+
+Click buttons are not a user gesture for the browser: pairing and sharing
+still need a key press, click or tap.
 
 ## Trainer control
 

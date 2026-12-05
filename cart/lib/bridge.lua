@@ -5,7 +5,7 @@
 -- br.dev[kind+1]={state,name}: kind 0
 -- trainer,1 power,2 cadence,3 hr;
 -- state 0 none,1 connecting,2 ok,3 error
-br={dev={{0},{0},{0},{0}},tt=0}
+br={dev={{0},{0},{0},{0}},tt=0,inp={}}
 local g=0x5f80
 
 function br.init(id)
@@ -40,6 +40,8 @@ function br.send(t,b) add(br.q,{t,b or {}}) end
 -- call once per frame
 function br.update()
  br.tt=max(br.tt-1,0)
+ -- controller events live for one frame
+ br.inp={}
  local s=peek(g+96)
  if s>0 and s!=br.ls then
   br.ls=s
@@ -61,11 +63,17 @@ local function txt(b,i)
  for k=i,#b do s..=chr(b[k]) end
  return s
 end
--- host messages: 2 device, 3 toast
+-- host messages: 2 device (kinds 4-5 =
+-- click pods), 3 toast, 4 controller
+-- event (1/2 shift up/down, 3/4 lane
+-- right/left, 5 y, 6 z)
 function br.msg(t,b)
  if t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
- elseif t==3 then br.toast=txt(b,1) br.tt=120 end
+ elseif t==3 then br.toast=txt(b,1) br.tt=120
+ elseif t==4 then add(br.inp,b[1]) end
 end
+-- true if controller event e arrived this frame
+function br.key(e) return count(br.inp,e)>0 end
 -- toast banner, call at the end of _draw
 function br.draw()
  if br.tt>0 then

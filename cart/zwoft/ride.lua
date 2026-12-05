@@ -180,7 +180,8 @@ ui.use{p={
   update=function(s)
    if btnp(4) then s.hud=(s.hud+1)%3 end
    if btnp(5) then s.pg=s.pg%3+1 end
-   if btnp(2) then ui.open("pause",s) return end
+   -- up or click y: pause
+   if btnp(2) or br.key(5) then ui.open("pause",s) return end
    s.et+=1/60
    local tw=ftp()*(.8+.35*sin(s.et/25))
    if Z.wk>0 then
