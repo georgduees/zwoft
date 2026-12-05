@@ -17,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   trainer, trainer data raw and smoothed, every FTMS control point command
   and response in plain text and hex, and a log to copy or download.
 - Bluetooth trace hook (`src/ble/trace.ts`) for byte-level debugging.
+- Ride physics in the host: speed from the watts, grade, rider and bike
+  weight and a drag area scaled from height and weight; riders accelerate,
+  coast and carry momentum. Without a power source, speed comes from
+  cadence and gear. See `docs/physics.md` (with sources).
+- Trainer difficulty (default 50 %) scales the grade sent to the trainer in
+  SIM mode, descents are softened further; the speed is not affected.
+- Settings: height, bike weight and trainer difficulty; the settings page
+  scrolls.
 
 ## [0.2.0] - 2026-12-05
 

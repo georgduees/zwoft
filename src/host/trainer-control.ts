@@ -1,6 +1,7 @@
 // Decides which FTMS command to send from the cart's ride state, rate
 // limited so the trainer is not flooded (one command per MIN_INTERVAL_MS).
-//  - riding in SIM: grade (shifted by the virtual gear), when it changed by >= GRADE_STEP or every
+//  - riding in SIM: grade (scaled by the trainer difficulty, descents
+//    softened, then shifted by the virtual gear), when it changed by >= GRADE_STEP or every
 //    KEEPALIVE_MS
 //  - riding in ERG: target power, when it changed by >= POWER_STEP
 //  - not riding (menu, pause, summary): flat road once, which also
@@ -9,6 +10,7 @@
 import { Scene, TrainerMode } from '../bridge/layout';
 import type { RideState } from '../bridge/live';
 import { shiftedGrade } from './gears';
+import { trainerGrade } from '../physics/ride';
 
 export const MIN_INTERVAL_MS = 1000;
 export const KEEPALIVE_MS = 10_000;
@@ -18,6 +20,8 @@ export const POWER_STEP = 3;
 export type TrainerCommand = { kind: 'grade'; gradePct: number } | { kind: 'power'; watts: number };
 
 export class TrainerControl {
+  /** share of the road grade the trainer simulates, % (the host sets the rider's choice) */
+  difficultyPct = 100;
   private last: TrainerCommand | null = null;
   private lastAt = -Infinity;
 
@@ -34,7 +38,7 @@ export class TrainerControl {
     if (riding && state.trainerMode === TrainerMode.ERG) {
       wanted = { kind: 'power', watts: Math.round(state.targetPowerW) };
     } else if (riding && state.trainerMode === TrainerMode.SIM) {
-      wanted = { kind: 'grade', gradePct: Math.round(shiftedGrade(state.gradePct, state.gear) * 10) / 10 };
+      wanted = { kind: 'grade', gradePct: Math.round(shiftedGrade(trainerGrade(state.gradePct, this.difficultyPct), state.gear) * 10) / 10 };
     } else {
       wanted = { kind: 'grade', gradePct: 0 };
     }

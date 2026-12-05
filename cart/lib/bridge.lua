@@ -30,10 +30,15 @@ function br.hr() return peek(g+7) end
 -- ride state: grade %, mode (0 off,
 -- 1 sim,2 erg), erg watts, scene (0 menu,
 -- 1 riding,2 paused,3 summary)
--- gear: virtual gear 1-24 (nil = off)
-function br.ride(gr,m,w,sc,ge)
+-- ge: virtual gear 1-24 (nil = off)
+-- pw: watts the rider rides with
+function br.ride(gr,m,w,sc,ge,pw)
  poke2(g+16,mid(gr,-300,300)*100)
  poke(g+18,m) poke2(g+19,w) poke(g+21,sc) poke(g+22,ge or 0)
+ poke2(g+24,pw or 0)
+end
+-- physics speed from the host, km/h
+function br.spd() return %(g+10)/100
 end
 -- screenshot request: br.send(4)
 -- queue a message (payload <=28 bytes)

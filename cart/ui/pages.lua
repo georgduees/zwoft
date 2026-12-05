@@ -20,10 +20,12 @@ ui.use{
   end,
   draw=function(s)
    T.screen("SETTINGS",1,"O BACK")
-   for i=1,#ui.cfg+1 do
+   -- 9 rows fit: scroll with the selection
+   local o=mid(0,s.m.s-9,#ui.cfg-8)
+   for i=o+1,min(#ui.cfg+1,o+9) do
     local d=ui.cfg[i]
     local f=s.m.s==i
-    local y=15+(i-1)*11
+    local y=15+(i-o-1)*11
     if d then
      M.row(3,y,122,10,f,d[9],d[2],"< "..ui.lbl(d[1]).." >",f and ACC or SUB2)
     else

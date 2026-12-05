@@ -62,6 +62,9 @@ ui.use{
  cfg={
   {"ftp","FTP",2,50,600,5,250,nil,"bolt"},
   {"kg","WEIGHT",1,40,150,1,75,nil,"user"},
+  {"cm","HEIGHT CM",3,140,210,1,178,nil,"user"},
+  {"bike","BIKE KG",4,5,20,1,8,nil,"gear"},
+  {"diff","DIFFICULTY %",8,0,100,10,50,nil,"gear"},
   {"hud","HUD",6,0,2,1,0,{"FULL","MIN","CLEAN"},"screen"},
   {"unit","UNIT",5,0,1,1,0,{"KM","MI"},"ruler"},
   {"mode","TRAINER",11,0,1,1,0,{"ERG","SIM"},"gear"},

@@ -115,7 +115,7 @@ describe('Host with a simulated cart', () => {
     expect(readU16(gpio, PIN.POWER)).toBeGreaterThan(100);
     await new Promise((r) => setTimeout(r, 10));
     expect(bluetooth.log.writes.at(-1)?.slice(0, 1)).toEqual([0x11]);
-    expect(bluetooth.log.writes.at(-1)?.[3]).toBe(420 & 0xff);
+    expect(bluetooth.log.writes.at(-1)?.[3]).toBe(210 & 0xff); // 4.2 % at the default 50 % trainer difficulty
     host.disconnect('trainer');
     frames(1);
     expect(gpio[PIN.FLAGS]! & HostFlag.TRAINER).toBe(0);

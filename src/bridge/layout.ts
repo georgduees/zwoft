@@ -16,13 +16,15 @@ export const PIN = {
   CADENCE: 6, // H rpm
   HEART_RATE: 7, // H bpm
   SPEED: 8, // H u16 LE, trainer speed km/h * 10
+  RIDE_SPEED: 10, // H u16 LE, virtual rider speed from the physics, km/h * 100
   // live ride state, cart -> host
   GRADE: 16, // C s16 LE, road grade % * 100
   TRAINER_MODE: 18, // C TrainerMode
   TARGET_POWER: 19, // C u16 LE, ERG target watts
   SCENE: 21, // C Scene
   GEAR: 22, // C virtual gear 1..24, 0 = virtual shifting off
-  // 24..63 reserved for rider snapshots (M2)
+  RIDER_POWER: 24, // C u16 LE, watts the cart rides with (measured or demo)
+  // 26..63 reserved for rider snapshots (M2)
   C2H: 64, // cart -> host mailbox
   H2C: 96, // host -> cart mailbox
 } as const;
@@ -69,6 +71,7 @@ export const C2H = {
   CONNECT: 0x02, // [kind]  opens the browser device chooser (kind 4 = controller)
   DISCONNECT: 0x03, // [kind]
   SCREENSHOT: 0x04, // []  save the current frame as PNG
+  PROFILE: 0x05, // [riderKg, heightCm - 100, bikeKg, difficultyPct]
 } as const;
 
 /** Host -> cart message types. */
