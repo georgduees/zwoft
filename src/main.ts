@@ -13,6 +13,10 @@ import { Strava } from './platforms/strava';
 import { site } from '../site.config.ts';
 import { Host, type DeviceInfo } from './host/host';
 import { parseRoomCode } from './host/room-code';
+import { Rooms } from '../server/rooms.mjs';
+import { cleanName } from '../server/protocol.mjs';
+import { loopbackTransport, webSocketTransport } from './net/transport';
+import { SimRiders } from './net/sim-riders';
 
 declare global {
   interface Window {
@@ -217,6 +221,44 @@ function refocusCart(): void {
   window.p8_give_focus?.();
 }
 
+const room = parseRoomCode(location.hash);
+const roomEl = $('#zw-room');
+if (room && roomEl) {
+  roomEl.textContent = `Invited to group ride #${room}: start, then join it under GROUP.`;
+  roomEl.hidden = false;
+}
+
+// rider name for group rides, kept in this browser
+const NAME_KEY = 'zwoft.name';
+const nameInput = $('#zw-name') as HTMLInputElement | null;
+let riderName = localStorage.getItem(NAME_KEY) ?? '';
+if (!riderName) {
+  riderName = `RIDER${Math.floor(Math.random() * 90 + 10)}`;
+  localStorage.setItem(NAME_KEY, riderName);
+}
+if (nameInput) {
+  nameInput.value = riderName;
+  nameInput.addEventListener('change', () => {
+    riderName = cleanName(nameInput.value);
+    nameInput.value = riderName;
+    localStorage.setItem(NAME_KEY, riderName);
+  });
+}
+
+// group rides: zwoft-api rooms; with ?mock=1 an in-page room with simulated riders
+const localRooms = mock ? new Rooms() : null;
+const simRiders = localRooms ? new SimRiders(localRooms) : null;
+const apiUrl = new URL(site.api);
+const group = {
+  transport: localRooms
+    ? loopbackTransport(localRooms)
+    : webSocketTransport(`${apiUrl.protocol === 'https:' ? 'wss' : 'ws'}://${apiUrl.host}${apiUrl.pathname}/rooms/ws`),
+  name: () => riderName,
+  lobby: async () => (localRooms ? localRooms.list() : (await fetch(`${site.api}/rooms`)).json()),
+  invite: room,
+  onJoin: (code: string, route: number) => simRiders?.join(code, route),
+};
+
 const host = new Host(gpio, bluetooth, {
   mock,
   onDevices: renderDevices,
@@ -226,6 +268,7 @@ const host = new Host(gpio, bluetooth, {
   onChooserClosed: refocusCart,
   store,
   onExport: exportRide,
+  group,
   log: (message, error) => console.warn(`[zwoft] ${message}`, error ?? ''),
 });
 // live pictures for the time-lapse and the dashboard (cart setting SNAPSHOT)
@@ -256,12 +299,6 @@ setInterval(() => {
 // start screen
 if (!bluetooth) $('#zw-nobt')?.removeAttribute('hidden');
 if (mock) $('#zw-mock')?.removeAttribute('hidden');
-const room = parseRoomCode(location.hash);
-const roomEl = $('#zw-room');
-if (room && roomEl) {
-  roomEl.textContent = `Room #${room} – group rides arrive in a later version.`;
-  roomEl.hidden = false;
-}
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-kind]')) {
   button.disabled = !bluetooth;
   button.addEventListener('click', () => {

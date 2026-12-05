@@ -14,13 +14,13 @@ Sources of truth: `src/bridge/layout.ts` (host), `cart/lib/bridge.lua`
 | 0 | 1 | H | protocol version (`1`); `0` = no host, the cart uses demo data |
 | 1 | 1 | H | host tick, increments every poll (liveness) |
 | 2 | 1 | C | running cart: 1 menu, 2 ride, 3 summary |
-| 3 | 1 | H | flags: 1 trainer, 2 power meter, 4 cadence sensor, 8 heart rate available, 16 mock devices, 32 trainer controllable, 64 Click pod connected |
+| 3 | 1 | H | flags: 1 trainer, 2 power meter, 4 cadence sensor, 8 heart rate available, 16 mock devices, 32 trainer controllable, 64 Click pod connected, 128 you ride in a slipstream |
 | 4–5 | 2 | H | power in W, u16 little-endian, 3 s average |
 | 6 | 1 | H | cadence in rpm, 3 s average |
 | 7 | 1 | H | heart rate in bpm |
 | 8–9 | 2 | H | trainer speed in km/h × 10, u16 LE |
 | 10–11 | 2 | H | virtual rider speed from the host physics, km/h × 100, u16 LE (0 when not riding) |
-| 12–15 | | | reserved (host) |
+| 12–15 | 4 | C | ridden distance in km as PICO-8 16.16 fixed point (`poke4`), the position shared in group rides |
 | 16–17 | 2 | C | road grade in % × 100, s16 LE (two's complement) |
 | 18 | 1 | C | trainer mode: 0 off, 1 SIM (grade), 2 ERG (target power) |
 | 19–20 | 2 | C | ERG target power in W, u16 LE |
@@ -28,7 +28,9 @@ Sources of truth: `src/bridge/layout.ts` (host), `cart/lib/bridge.lua`
 | 22 | 1 | C | virtual gear 1..24 (12 = real grade), 0 = virtual shifting off. In SIM mode the host adds 6 % grade per doubling of the gear ratio (34/34 … 50/11), clamped to −10 … 20 % |
 | 23 | | | reserved (cart) |
 | 24–25 | 2 | C | watts the cart rides with (measured or demo), u16 LE: input for the host physics |
-| 26–63 | | | reserved: rider snapshots (group rides, crit) |
+| 26 | 1 | H | group ride status: 0 off, 1 connecting, 2 in the room, 3 error |
+| 27 | 1 | H | other riders in the room |
+| 28–63 | 6 × 6 | H | the 6 nearest other riders: id (0 = empty slot), jersey 0–6, distance to you in dm s16 LE (+ ahead), W/kg × 10, flags (1 paused) |
 | 64–95 | 32 | C | mailbox cart → host |
 | 96–127 | 32 | H | mailbox host → cart |
 
@@ -70,6 +72,7 @@ capital letters.
 | 4 | SCREENSHOT | – | host downloads the canvas as PNG |
 | 5 | PROFILE | rider kg, height cm − 100, bike kg, trainer difficulty %, FTP / 5, snapshot (0 off, 1 = 10 s, 2 = 30 s, 3 = 60 s), then up to 22 bytes ride title | sent by the ride cart at start; feeds the physics and the trainer grade (docs/physics.md), the ride title and the live pictures |
 | 6 | EXPORT | format (0 = TCX, 1 = FIT) | host downloads the last finished ride |
+| 7 | ROOM | 1 join: route, public (0/1), jersey, code (5–6 chars); 2 leave; 3 lobby | group rides; the host also leaves the room when the menu or summary cart says HELLO |
 
 Sensor kinds: 0 trainer, 1 power meter, 2 cadence sensor, 3 heart rate;
 4 and 5 are the two Zwift Click pods (controller slots 0 and 1).
@@ -85,6 +88,9 @@ after a user gesture. Keyboard keys count, gamepad buttons do not.
 | 2 | DEVICE | sensor kind, state (0 none, 1 connecting, 2 connected, 3 error), name |
 | 3 | TOAST | text (≤ 31 chars), shown as a banner for 2 s |
 | 4 | INPUT | controller event: 1 shift up, 2 shift down, 3 lane right, 4 lane left, 5 Y, 6 Z |
+| 5 | ROOM | status (0 off, 1 connecting, 2 in, 3 error, 4 invite from the page link), room route, your id, code | after joins and status changes; INVITE goes to the menu cart |
+| 6 | LOBBY | count, then per room: route, riders, code (6 bytes, space padded) | answer to ROOM/lobby, up to 6 public rooms |
+| 7 | RIDER | id, jersey, name (up to 8) | a rider joined your room |
 
 ## Controllers (Zwift Click)
 

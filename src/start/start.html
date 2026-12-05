@@ -8,6 +8,8 @@
       Web Bluetooth is not available in this browser. Use Chrome or Edge on desktop or Android
       to connect sensors &ndash; or ride with demo data.
     </p>
+    <label class="zw-name">Rider name <input id="zw-name" maxlength="8" autocomplete="nickname" spellcheck="false" aria-describedby="zw-name-hint"></label>
+    <p id="zw-name-hint" class="zw-hint">Shown to others in group rides: A&ndash;Z, 0&ndash;9, up to 8.</p>
     <button type="button" id="zw-go" class="zw-go">&#9654; Start</button>
     <p class="zw-hint">Pair your trainer, heart rate and Zwift Click inside the cart (DEVICES).
       Keys: arrows, Z/C = &#127358;, X/V = &#10062;. Enter starts.</p>
@@ -76,5 +78,8 @@
   .zw-click { font-size: 13px; color: #c2c3c7; margin: -8px 0 16px; }
   .zw-click b { color: #ffec27; }
   .zw-foot { color: #83769c; font-size: 12px; }
+  .zw-name { display: block; margin: 0 0 2px; color: #c2c3c7; font-size: 13px; }
+  .zw-name input { font: inherit; text-transform: uppercase; width: 9ch; margin-left: 6px; padding: 3px 6px; background: #111d35; color: #fff1e8; border: 2px solid #000; }
+  #zw-name-hint { margin: 0 0 12px; }
   .zw-foot a { color: #29adff; }
 </style>

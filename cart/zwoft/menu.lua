@@ -1,11 +1,6 @@
 -- zwoft menu cart: tabs, pairing, route,
 -- ride history. rides start via load()
-local evs={
- {"18:00","GROUP RIDE","PIXEL ISLE","C",BLU,1},
- {"19:30","SPRINT RACE","PIXEL ISLE","B",GRN,2},
- {"20:15","TEMPO RIDE","PIXEL ISLE","D",YEL,1},
- {"21:00","CLIMB RACE","PIXEL ISLE","A",RED,3}}
-local tbs={{"HOME","home"},{"TRAIN","chart"},{"EVENTS","cal"},{"ME","user"}}
+local tbs={{"HOME","home"},{"TRAIN","chart"},{"GROUP","user"},{"ME","user"}}
 
 -- training stress: minutes * IF^2 / 60 * 100
 local function tss(s)
@@ -49,15 +44,24 @@ local function tab_train(s)
  A.text("X START",119,66,ACC,2)
  wchart(wks[s.ts.s][2],8,74,112,28)
 end
-local function tab_events(s)
- O.list(evs,s.es,3,16,122,19,2,function(e,x,y,w,h,f)
-  M.card(x,y,w,h,f)
-  A.text(e[1],8,y+3,ACC)
-  A.text(e[2],34,y+3)
-  A.text(e[3].." "..dd(routes[e[6]].k),34,y+11,SUB)
-  A.chip(e[4],110,y+6,e[5])
+-- group rides: invite from the link, new
+-- public/private room, public rooms (lobby)
+-- row: label,value,public,code,route
+local function glist(s)
+ local l={}
+ if br.inv then add(l,{"JOIN #"..br.inv,"LINK",0,br.inv,0}) end
+ add(l,{"NEW PUBLIC RIDE","",1})
+ add(l,{"NEW PRIVATE RIDE","LINK",0})
+ for r in all(br.lob) do
+  if #l<7 then add(l,{routes[r[1]] and routes[r[1]].n or "RIDE",r[2].." IN",1,r[3],r[1]}) end
+ end
+ s.gl=l s.gs.n=#l s.gs.s=min(s.gs.s,#l)
+end
+local function tab_group(s)
+ O.list(s.gl,s.gs,3,16,122,11,2,function(e,x,y,w,h,f)
+  M.row(x,y,w,h,f,e[4] and "user" or "bolt",e[1],e[2])
  end)
- A.text("X JOIN",64,101,SUB,1)
+ A.text(br.on() and "X RIDE" or "NO HOST: SOLO ONLY",64,110,SUB,1)
 end
 local function tab_me()
  M.card(3,16,122,40)
@@ -72,12 +76,12 @@ local function tab_me()
  M.button("SETTINGS",3,90,122,16,true,"gear")
  A.text("V RIDES",64,110,SUB,1)
 end
-local tabs={tab_home,tab_train,tab_events,tab_me}
+local tabs={tab_home,tab_train,tab_group,tab_me}
 
 ui.use{p={
  home={
   init=function(s)
-   s.ts=ui.menu(#wks) s.es=ui.menu(#evs)
+   s.ts=ui.menu(#wks) s.gs=ui.menu(2) s.gl={} s.lq=0
    -- restore last selection (slots 3 route, 4 tab, 8 workout)
    Z.rs=mid(dget(3),1,#routes) Z.tab=mid(dget(4),1,4)
    s.ts.s=mid(dget(8),1,#wks)
@@ -90,11 +94,33 @@ ui.use{p={
    end
    if btnp(0) then Z.tab=(Z.tab-2)%4+1 end
    if btnp(1) then Z.tab=Z.tab%4+1 end
-   if Z.tab==2 then ui.nav(s.ts) elseif Z.tab==3 then ui.nav(s.es) end
+   -- a room link: show the group tab once
+   if br.inv and not s.iv then s.iv=1 Z.tab=3 end
+   if Z.tab==2 then ui.nav(s.ts) end
+   if Z.tab==3 then
+    glist(s) ui.nav(s.gs)
+    -- refresh the lobby every 4 s
+    s.lq-=1
+    if s.lq<=0 then br.send(7,{3}) s.lq=240 end
+   end
    if Z.tab==4 and btnp(3) then ui.open("history") end
    if btnp(5) then
     dset(4,Z.tab) dset(8,s.ts.s)
     Z.wk=Z.tab==2 and s.ts.s or 0
+    Z.gc=nil Z.gj=nil
+    if Z.tab==3 then
+     -- join a room or make a new code
+     local e=s.gl[s.gs.s]
+     Z.gc=e[4] Z.gp=e[3] Z.gj=e[4]
+     if not Z.gc then
+      Z.gc=""
+      for i=1,5 do
+       local k=1+rnd(31)\1
+       Z.gc..=sub("abcdefghjkmnpqrstuvwxyz23456789",k,k)
+      end
+     end
+     if (e[5] or 0)>0 then Z.rs=e[5] end
+    end
     ui.open(Z.tab==4 and "settings" or "pairing")
    end
   end,
@@ -139,17 +165,21 @@ ui.use{p={
   end},
  route={
   update=function(s)
-   if btnp(2) then Z.rs=(Z.rs-2)%#routes+1 end
-   if btnp(3) then Z.rs=Z.rs%#routes+1 end
+   -- joining a room: its route is fixed
+   if not Z.gj then
+    if btnp(2) then Z.rs=(Z.rs-2)%#routes+1 end
+    if btnp(3) then Z.rs=Z.rs%#routes+1 end
+   end
    if btnp(4) then ui.back() end
    if btnp(5) then
     dset(3,Z.rs)
-    -- hand route + workout to the ride cart
-    ui.load("zwoft-ride.p8",Z.rs..","..Z.wk)
+    -- hand route, workout, room code and
+    -- public flag to the ride cart
+    ui.load("zwoft-ride.p8",Z.rs..","..Z.wk..","..(Z.gc or "")..","..(Z.gp or 0))
    end
   end,
   draw=function(s)
-   T.screen("CHOOSE ROUTE",1,"O BACK")
+   T.screen(Z.gc and "ROOM #"..Z.gc or "CHOOSE ROUTE",1,"O BACK")
    O.list(routes,{s=Z.rs},3,15,122,12,2,function(r,x,y,w,h,f)
     M.row(x,y,w,h,f,"pin",r.n,dd(r.k))
    end)

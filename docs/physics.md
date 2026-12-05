@@ -51,12 +51,25 @@ heavy riders faster downhill and slower uphill per watt, as expected.
 - at most one command per second, ≥ 0.2 % change or a 10 s keep-alive
 - ERG workouts ignore all of this and hold the target watts
 
+## Slipstream (group rides)
+
+`src/physics/draft.ts`, applied by the host as CdA × (1 − saving). Values
+reported for the big indoor platform: about 25 % behind one rider, 30–36 %
+at positions 3–4 of a line, only ~3 % effect on steep climbs (low speed,
+so air drag is a small share anyway), much less when off the wheel.
+
+Zwoft's own approximation of that (not a fit to measurements):
+
+- one rider ahead at gap *g* (m): 0.25 × e^(−max(g − 0.5, 0) / 6), nothing
+  beyond 15 m: 0.25 on the wheel, ≈ 0.17 at 3 m, ≈ 0.06 at 10 m
+- more riders in range: best value + 0.04 per further rider, at most 0.36
+- riders are on one line (no lanes yet); paused riders give no shelter
+- the cart shows DRAFT while the saving is above 5 %
+
 ## Planned
 
 - Crr per route section: asphalt ≈ 0.004, cobbles ≈ 0.008, gravel ≥ 0.010
-- drafting (AUSFAHRT/CRIT): CdA × (1 − saving); measured in Zwift: about 25 %
-  behind one rider, 30–36 % at positions 3–4 of a line, only ~3 % on steep
-  climbs because of the low speed, much less when off the wheel
+- lanes: slipstream only behind riders in your lane
 
 ## Sources
 

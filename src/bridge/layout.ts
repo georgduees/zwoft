@@ -17,6 +17,7 @@ export const PIN = {
   HEART_RATE: 7, // H bpm
   SPEED: 8, // H u16 LE, trainer speed km/h * 10
   RIDE_SPEED: 10, // H u16 LE, virtual rider speed from the physics, km/h * 100
+  DISTANCE: 12, // C 4 bytes, ridden km as PICO-8 16.16 fixed point (poke4)
   // live ride state, cart -> host
   GRADE: 16, // C s16 LE, road grade % * 100
   TRAINER_MODE: 18, // C TrainerMode
@@ -24,7 +25,10 @@ export const PIN = {
   SCENE: 21, // C Scene
   GEAR: 22, // C virtual gear 1..24, 0 = virtual shifting off
   RIDER_POWER: 24, // C u16 LE, watts the cart rides with (measured or demo)
-  // 26..63 reserved for rider snapshots (M2)
+  // group ride, host -> cart
+  NET: 26, // H NetStatus of the group ride
+  PEERS: 27, // H other riders in the room
+  RIDERS: 28, // H RIDER_SLOTS x RIDER_BYTES: the nearest other riders (RiderSlot)
   C2H: 64, // cart -> host mailbox
   H2C: 96, // host -> cart mailbox
 } as const;
@@ -42,6 +46,14 @@ export const MAILBOX = {
   MORE: 0x80,
 } as const;
 
+/** One rider slot: id (0 = empty), jersey, distance to you s16 LE in decimeters (+ = ahead), W/kg * 10, RiderFlag bits. */
+export const RIDER_SLOTS = 6;
+export const RIDER_BYTES = 6;
+export const RiderFlag = { PAUSED: 1 } as const;
+export const NetStatus = { OFF: 0, CONNECTING: 1, JOINED: 2, ERROR: 3, INVITE: 4 } as const;
+/** C2H.ROOM actions */
+export const RoomAction = { JOIN: 1, LEAVE: 2, LOBBY: 3 } as const;
+
 export const CartId = { NONE: 0, MENU: 1, RIDE: 2, SUMMARY: 3 } as const;
 
 export const HostFlag = {
@@ -52,6 +64,7 @@ export const HostFlag = {
   MOCK: 1 << 4,
   TRAINER_CONTROL: 1 << 5,
   CONTROLLER: 1 << 6, // at least one Click pod connected
+  DRAFT: 1 << 7, // you ride in somebody's slipstream
 } as const;
 
 export const TrainerMode = { OFF: 0, SIM: 1, ERG: 2 } as const;
@@ -73,6 +86,7 @@ export const C2H = {
   SCREENSHOT: 0x04, // []  save the current frame as PNG
   PROFILE: 0x05, // [riderKg, heightCm - 100, bikeKg, difficultyPct, ftpW / 5, ...ride title text]
   EXPORT: 0x06, // [format]  0 = TCX, 1 = FIT: download the last finished ride
+  ROOM: 0x07, // [RoomAction.JOIN, route, public, jersey, ...code] | [LEAVE] | [LOBBY]
 } as const;
 
 /** Host -> cart message types. */
@@ -81,6 +95,9 @@ export const H2C = {
   DEVICE: 0x02, // [kind, DeviceState, ...name]
   TOAST: 0x03, // [...text]
   INPUT: 0x04, // [InputEvent]  controller event (shift, lane, Y, Z)
+  ROOM: 0x05, // [NetStatus, route, your id, ...code]  (INVITE: code from the page link)
+  LOBBY: 0x06, // [count, then per room: route, riders, code padded to 6 bytes]
+  RIDER: 0x07, // [id, jersey, ...name]  a rider in your room
 } as const;
 
 export type Gpio = number[];
