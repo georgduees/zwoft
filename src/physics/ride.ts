@@ -9,9 +9,11 @@ export interface RiderProfile {
   bikeKg: number;
   /** trainer difficulty 0..100 %: share of the road grade the trainer simulates */
   difficultyPct: number;
+  /** functional threshold power, W (zones on the share image) */
+  ftpW: number;
 }
 
-export const DEFAULT_PROFILE: RiderProfile = { riderKg: 75, heightCm: 178, bikeKg: 8, difficultyPct: 50 };
+export const DEFAULT_PROFILE: RiderProfile = { riderKg: 75, heightCm: 178, bikeKg: 8, difficultyPct: 50, ftpW: 250 };
 
 /** CdA (m²) of the reference rider on the hoods: 75 kg, 180 cm. */
 export const REFERENCE_CDA = 0.32;

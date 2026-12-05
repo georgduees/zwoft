@@ -326,8 +326,10 @@ export class Host {
         else if (kindIndex >= CONTROLLER_KIND) this.disconnectController(kindIndex - CONTROLLER_KIND);
         break;
       case C2H.PROFILE: {
-        const [kg, cm, bike, difficulty] = payload;
-        if (kg && cm !== undefined && bike && difficulty !== undefined) this.setProfile({ riderKg: kg, heightCm: cm + 100, bikeKg: bike, difficultyPct: difficulty });
+        const [kg, cm, bike, difficulty, ftp] = payload;
+        if (kg && cm !== undefined && bike && difficulty !== undefined) {
+          this.setProfile({ riderKg: kg, heightCm: cm + 100, bikeKg: bike, difficultyPct: difficulty, ftpW: ftp ? ftp * 5 : this.profile.ftpW });
+        }
         break;
       }
       case C2H.EXPORT: {

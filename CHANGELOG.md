@@ -35,6 +35,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   activity with power, cadence, heart rate, speed, distance, altitude,
   pauses as timer stops, one lap and one session; own encoder, tested
   against Garmin's FIT SDK (dev dependency only).
+- Share card: 1080x1080 pixel-art image of a ride (distance, time, average
+  power, elevation, zone-coloured power chart with heart rate and FTP line,
+  max power, heart rate, kJ) with Zwoft's own 3x5 pixel font. O on the
+  summary saves it; "IMG" in "Your rides" opens the share sheet on phones
+  or downloads it. The cart now sends the FTP with the rider profile.
 
 ## [0.2.0] - 2026-12-05
 

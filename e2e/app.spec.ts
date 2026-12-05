@@ -159,6 +159,13 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
   expect(bytes.subarray(8, 12).toString()).toBe('.FIT');
   expect(bytes.length).toBeGreaterThan(100);
 
+  // O on the summary: the 1080x1080 share card from the recording
+  const png = page.waitForEvent('download');
+  await press(page, 'z');
+  const image = await png;
+  expect(image.suggestedFilename()).toMatch(/\.png$/);
+  await image.saveAs('test-results/share-card.png');
+
   // TCX from the rides list on the start page
   await page.reload();
   await page.locator('#zw-rides summary').click();
