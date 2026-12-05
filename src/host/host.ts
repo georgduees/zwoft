@@ -12,7 +12,7 @@ import {
   C2H, CartId, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
 import { readRideState, readU16, writeSensors, writeU16 } from '../bridge/live';
-import { Mailbox, encodeText } from '../bridge/mailbox';
+import { Mailbox, decodeText, encodeText } from '../bridge/mailbox';
 import { ControllerInput } from './controller-input';
 import { Link } from './link';
 import { SensorHub } from './sensors';
@@ -330,6 +330,7 @@ export class Host {
         if (kg && cm !== undefined && bike && difficulty !== undefined) {
           this.setProfile({ riderKg: kg, heightCm: cm + 100, bikeKg: bike, difficultyPct: difficulty, ftpW: ftp ? ftp * 5 : this.profile.ftpW });
         }
+        this.recorder?.setTitle(decodeText(payload.slice(5)).toUpperCase().trim());
         break;
       }
       case C2H.EXPORT: {

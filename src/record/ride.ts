@@ -23,6 +23,8 @@ export interface Ride {
   startedAt: number;
   status: RideStatus;
   profile: RiderProfile;
+  /** route or workout name */
+  title?: string;
   samples: Sample[];
 }
 

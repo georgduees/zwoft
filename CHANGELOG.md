@@ -39,7 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   power, elevation, zone-coloured power chart with heart rate and FTP line,
   max power, heart rate, kJ) with Zwoft's own 3x5 pixel font. O on the
   summary saves it; "IMG" in "Your rides" opens the share sheet on phones
-  or downloads it. The cart now sends the FTP with the rider profile.
+  or downloads it. The cart sends the FTP and the route or workout name
+  with the rider profile; the name titles the card and the rides list.
 
 ## [0.2.0] - 2026-12-05
 
