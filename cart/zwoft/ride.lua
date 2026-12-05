@@ -175,6 +175,8 @@ ui.use{p={
    s.hud=ui.get"hud" s.pg=1
    -- virtual gear 1-24, 12 = real grade
    s.ge=12 s.gf=0
+   -- rider profile for the host physics
+   br.send(5,{ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff"})
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
    s.rw={} s.rh={} s.iv=1 s.nx=0
@@ -230,9 +232,10 @@ ui.use{p={
    s.cad=rl and br.cad() or 85+sin(s.et/7)*5
    local gr=grade(s)
    -- erg only in workouts with trainer mode erg, else sim
-   br.ride(gr,Z.wk>0 and ui.get"mode"==0 and 2 or 1,tw,1,s.ge)
+   br.ride(gr,Z.wk>0 and ui.get"mode"==0 and 2 or 1,tw,1,s.ge,max(s.w))
    local ds=rl and 1 or ZK.ds
-   local v=max(8,20+s.w/ftp()*15-gr*1.5)
+   -- speed: host physics, else a rough stand-in
+   local v=br.on() and br.spd() or max(8,20+s.w/ftp()*15-gr*1.5)
    s.v=v
    s.d+=v/3600/60*ds
    if gr>0 then s.el+=gr/100*v/3.6/60*ds end

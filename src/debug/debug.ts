@@ -9,10 +9,11 @@ import type { MockClick, MockRadio } from '../ble/mock';
 import { trace, hex, type TraceEvent } from '../ble/trace';
 import type { ClickButton } from '../ble/zwift-click';
 import { CONTROLLER_SLOTS, DeviceState, GPIO_SIZE, PIN, SENSOR_KINDS, Scene, TrainerMode } from '../bridge/layout';
-import { writeS16, writeU16 } from '../bridge/live';
+import { readU16, writeS16, writeU16 } from '../bridge/live';
 import { InputEvent, P8 } from '../host/controller-input';
 import { GEAR_COUNT, NEUTRAL_GEAR, gearRatio, shiftedGrade } from '../host/gears';
 import { Host, type DeviceInfo } from '../host/host';
+import { trainerGrade } from '../physics/ride';
 
 declare const __ZWOFT_VERSION__: string;
 
@@ -190,6 +191,8 @@ document.addEventListener('keydown', (e) => {
 });
 const gradeInput = $<HTMLInputElement>('#grade');
 const ergInput = $<HTMLInputElement>('#erg');
+const diffInput = $<HTMLInputElement>('#diff');
+diffInput.addEventListener('input', () => host.setProfile({ ...host.profile, difficultyPct: Number(diffInput.value) }));
 const mode = () => Number(document.querySelector<HTMLInputElement>('input[name="mode"]:checked')?.value ?? 0);
 for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="mode"]')) {
   radio.addEventListener('change', () => log(`MODE ${['off', 'SIM', 'ERG'][mode()]}`));
@@ -202,6 +205,7 @@ function writeRideState(): void {
   writeU16(gpio, PIN.TARGET_POWER, Number(ergInput.value));
   gpio[PIN.SCENE] = m === TrainerMode.OFF ? Scene.MENU : Scene.RIDING;
   gpio[PIN.GEAR] = gear;
+  writeU16(gpio, PIN.RIDER_POWER, Math.round(host.hub.current('powerW', performance.now()) ?? 0));
 }
 
 // ---- loops ----
@@ -260,7 +264,9 @@ setInterval(() => {
   $('#gear').textContent = String(gear);
   $('#ratio').textContent = `${gearRatio(gear).toFixed(2)} · ${(gearRatio(gear) * 2.1).toFixed(1)} m per crank turn`;
   $('#grade-val').textContent = `${Number(gradeInput.value).toFixed(1)} %`;
-  $('#shifted').textContent = `${shiftedGrade(Number(gradeInput.value), gear).toFixed(1)} %`;
+  $('#shifted').textContent = `${shiftedGrade(trainerGrade(Number(gradeInput.value), Number(diffInput.value)), gear).toFixed(1)} %`;
+  $('#diff-val').textContent = `${diffInput.value} %`;
+  $('#vspeed').textContent = mode() ? `${(readU16(gpio, PIN.RIDE_SPEED) / 100).toFixed(1)} km/h` : '– (trainer mode off)';
   $('#erg-val').textContent = `${ergInput.value} W`;
   // trainer values
   const raw = host.hub.raw(now);

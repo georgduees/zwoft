@@ -1,0 +1,76 @@
+# Ride physics
+
+How Zwoft turns watts into speed and what the trainer feels. Code:
+`src/physics/power.ts` (road-load model), `src/physics/ride.ts` (profile,
+CdA, trainer grade, `RidePhysics`), `src/host/gears.ts` (virtual shifting),
+`src/host/trainer-control.ts` (FTMS commands). All physics runs in the host;
+the cart sends the watts it rides with (`RIDER_POWER`), the grade, the gear
+and the rider profile, and reads the speed back (`RIDE_SPEED`).
+
+## Speed from power
+
+Standard road-load model (validated to ~2–3 % against measured power by
+Martin et al. 1998):
+
+    F = m·g·sin(θ) + m·g·Crr·cos(θ) + ½·ρ·CdA·(v + wind)²
+    a = (P·η / v − F) / (m + m_rot)
+
+- m = rider + bike, m_rot = 1.5 kg rotating mass, η = 0.975 drivetrain
+- ρ from altitude and temperature (ISA), Crr 0.004 (asphalt)
+- integrated every host tick (60 Hz), so riders accelerate, coast and carry
+  momentum over crests; GoldenCheetah's trainer simulator (`BicycleSim.cpp`,
+  GPL-3.0, read for comparison, no code taken) does the same through
+  kinetic energy
+- no power source but a cadence sensor: wheel speed = cadence × gear ratio ×
+  2.1 m
+- the trainer difficulty never changes the speed, only what the legs feel
+
+## CdA from height and weight
+
+Zwift reportedly derives frontal area from height and weight. Literature:
+frontal area ∝ mass^0.76, drag area ∝ mass^0.31 (Heil 2001). Zwoft scales a
+reference CdA of 0.32 m² (75 kg, 180 cm, hands on the hoods) by body surface
+area (DuBois & DuBois 1916):
+
+    CdA = 0.32 · BSA(kg, cm) / BSA(75, 180)
+
+This combination is our assumption, not a measured model; it makes tall,
+heavy riders faster downhill and slower uphill per watt, as expected.
+
+## Grade for the trainer (SIM)
+
+    trainer grade = shift(road grade · difficulty, gear)
+    descents (negative grade) · 0.5
+
+- trainer difficulty: rider setting 0–100 %, default 50 % like the big apps
+  (a 10 % climb is sent as 5 %)
+- descents are halved again, because a trainer cannot push you downhill and
+  full negative grades feel empty (reported for Zwift)
+- virtual shifting adds 6 % per doubling of the gear ratio around gear 12,
+  clamped to −10 … 20 %
+- at most one command per second, ≥ 0.2 % change or a 10 s keep-alive
+- ERG workouts ignore all of this and hold the target watts
+
+## Planned
+
+- Crr per route section: asphalt ≈ 0.004, cobbles ≈ 0.008, gravel ≥ 0.010
+- drafting (AUSFAHRT/CRIT): CdA × (1 − saving); measured in Zwift: about 25 %
+  behind one rider, 30–36 % at positions 3–4 of a line, only ~3 % on steep
+  climbs because of the low speed, much less when off the wheel
+
+## Sources
+
+- GoldenCheetah, `src/Train/BicycleSim.cpp` (GPL-3.0):
+  https://github.com/GoldenCheetah/GoldenCheetah/blob/master/src/Train/BicycleSim.cpp
+- Heil (2001), body mass scaling of projected frontal area in competitive
+  cyclists: https://link.springer.com/article/10.1007/s004210100424
+- On modelling bicycle power-meter measurements: https://arxiv.org/pdf/2005.04229
+- ZwiftInsider, rider height and speed: https://zwiftinsider.com/how-height-affects-speed-in-zwift
+- ZwiftInsider, trainer difficulty: https://zwiftinsider.com/using-the-trainer-difficulty-setting-in-zwift/
+  and descents: https://zwiftinsider.com/?p=51605
+- ZwiftInsider, drafting: https://zwiftinsider.com/?p=55551,
+  https://zwiftinsider.com/draft-savings/
+- qdomyos-zwift settings (gain/offset per device):
+  https://github.com/cagnulein/qdomyos-zwift/wiki/Settings-Documentation
+- Reference data (not used in the game): zwift-data (MIT),
+  https://github.com/andipaetzold/zwift-data

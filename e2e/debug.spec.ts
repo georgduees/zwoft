@@ -31,7 +31,7 @@ test('debug page shows devices, Click buttons, shifting and trainer commands', a
   // SIM: the shifted grade goes to the control point, ERG: the target watts
   await page.locator('#grade').fill('4');
   await page.getByLabel('SIM', { exact: true }).check();
-  await expect(page.locator('#cp')).toContainText(/SIM [45]\.\d\d %/);
+  await expect(page.locator('#cp')).toContainText(/SIM [23]\.\d\d %/); // 4 % at 50 % difficulty, one gear up
   await expect(page.locator('#cp')).toContainText('success');
   await page.getByLabel('ERG', { exact: true }).check();
   await expect(page.locator('#cp')).toContainText('ERG 200 W');

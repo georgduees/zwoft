@@ -9,14 +9,16 @@ import {
 } from '../ble/devices';
 import { openClick, pickClick, type ClickConnection } from '../ble/zwift-click';
 import {
-  C2H, CartId, CONTROLLER_KIND, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
+  C2H, CartId, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
-import { readRideState, writeSensors } from '../bridge/live';
+import { readRideState, readU16, writeSensors, writeU16 } from '../bridge/live';
 import { Mailbox, encodeText } from '../bridge/mailbox';
 import { ControllerInput } from './controller-input';
 import { Link } from './link';
 import { SensorHub } from './sensors';
 import { TrainerControl } from './trainer-control';
+import { gearRatio } from './gears';
+import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride';
 
 export type DeviceStateValue = (typeof DeviceState)[keyof typeof DeviceState];
 
@@ -60,6 +62,9 @@ export class Host {
   private readonly control = new TrainerControl();
   private readonly now: () => number;
   private appliedBits = 0;
+  readonly physics = new RidePhysics();
+  profile: RiderProfile = { ...DEFAULT_PROFILE };
+  private lastTick: number | null = null;
   private greetedMenu = false;
   private tickCount = 0;
 
@@ -70,6 +75,7 @@ export class Host {
   ) {
     this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H);
     this.now = options.now ?? (() => performance.now());
+    this.control.difficultyPct = this.profile.difficultyPct;
   }
 
   get hasBluetooth(): boolean {
@@ -90,6 +96,7 @@ export class Host {
     writeSensors(g, this.hub.live(now));
     for (const message of this.mailbox.poll()) this.handle(message.type, message.payload);
     this.applyButtons();
+    this.ride(now);
     for (const event of this.input.takeEvents(now)) {
       this.mailbox.send(H2C.INPUT, [event]);
       this.options.onInputEvent?.(event);
@@ -305,12 +312,45 @@ export class Host {
         if (kind) this.disconnect(kind);
         else if (kindIndex >= CONTROLLER_KIND) this.disconnectController(kindIndex - CONTROLLER_KIND);
         break;
+      case C2H.PROFILE: {
+        const [kg, cm, bike, difficulty] = payload;
+        if (kg && cm !== undefined && bike && difficulty !== undefined) this.setProfile({ riderKg: kg, heightCm: cm + 100, bikeKg: bike, difficultyPct: difficulty });
+        break;
+      }
       case C2H.SCREENSHOT:
         this.options.onScreenshot?.();
         break;
       default:
         this.options.log?.(`unknown cart message ${type}`);
     }
+  }
+
+  setProfile(profile: RiderProfile): void {
+    this.profile = profile;
+    this.control.difficultyPct = profile.difficultyPct;
+  }
+
+  /**
+   * Virtual rider speed: physics from the power the cart rides with; with a
+   * cadence sensor but no power source, wheel speed from cadence and gear.
+   * Zero when not riding.
+   */
+  private ride(now: number): void {
+    const dt = this.lastTick === null ? 0 : Math.min((now - this.lastTick) / 1000, 0.25);
+    this.lastTick = now;
+    const state = readRideState(this.gpio);
+    if (state.scene !== Scene.RIDING) {
+      this.physics.stop();
+    } else {
+      const cadence = this.hub.current('cadenceRpm', now);
+      const power = this.hub.current('powerW', now);
+      if (power === undefined && cadence !== undefined && state.gear) {
+        this.physics.fromCadence(cadence, gearRatio(state.gear), dt);
+      } else {
+        this.physics.step(readU16(this.gpio, PIN.RIDER_POWER), state.gradePct, dt, this.profile);
+      }
+    }
+    writeU16(this.gpio, PIN.RIDE_SPEED, Math.round(this.physics.speedMps * 3.6 * 100));
   }
 
   private driveTrainer(now: number): void {
