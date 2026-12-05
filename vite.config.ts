@@ -62,6 +62,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         debug: fileURLToPath(new URL('./debug.html', import.meta.url)),
+        ride: fileURLToPath(new URL('./ride.html', import.meta.url)),
       },
     },
   },

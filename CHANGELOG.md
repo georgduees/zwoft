@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Ride dashboard: "STATS" in "Your rides" opens a page per ride with a
+  shareable 1080x1350 dashboard image (game picture, time, distance,
+  average and normalized power, TSS, IF, W/kg, elevation, power and heart
+  rate chart, best 5 s/1/5/20 min, time in zones), all numbers as a table,
+  the square card, FIT and TCX. The summary's share button now shares the
+  dashboard.
+- Live pictures: the game keeps a picture every 10/30/60 s while riding
+  (setting SNAPSHOT, default 30 s, stored with the ride in this browser).
+  The ride page shows them, lets you pick the dashboard picture, shares
+  single pictures (512 px) and makes an animated GIF time-lapse.
+- Screenshots outside a ride are shared/downloaded sharp at 512 px.
 
 - Installable app (PWA): web app manifest, app icons drawn from the
   cartridge label (192 and 512 px, maskable), theme colour.
