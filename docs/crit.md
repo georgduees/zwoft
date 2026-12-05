@@ -1,18 +1,30 @@
 # CRIT
 
-Arcade circuit races. Stage 1 (now): you against seven bots in the
-browser. Stage 2 (next): races with people in a room, refereed by the
-room server.
+Arcade circuit races, in two ways with the same rules:
+
+- **CRIT VS BOTS** (GROUP tab): you against seven bots, refereed in your
+  browser.
+- **NEW CRIT RACE** / a CRIT room from the lobby: races with people. Every
+  room on the CRIT CIRCUIT (route 4) is a race; the room server referees
+  and fills the field up to 8 with bots between races.
 
 - **Referee** `server/crit.mjs`: pure logic (no timers, no I/O, seeded
   randomness), so the same code can run in the browser and on the server.
   The caller moves the riders and reports race distances; the referee
   answers with events (phase, item, hit, finish, use).
-- **Host session** `src/host/crit.ts`: moves the bots with the same
-  physics as you, lets them use items, writes the rider slots and the
-  RACE/RESULT messages ([gpio.md](gpio.md)), and turns your effects into a
-  power factor for the game speed, the slipstream and a trainer grade
-  offset.
+- **Bots and circuit** `server/crit-bots.mjs`: the bots, their physics
+  (a copy of the host's road-load model, kept equal by a test), the
+  slipstream, the circuit's grade and what effects do. Shared by both.
+- **Against bots** `src/host/crit.ts`: runs referee and bots in the
+  host, writes the rider slots and the RACE/RESULT messages
+  ([gpio.md](gpio.md)).
+- **Race rooms** `server/rooms.mjs`: referee and bots per room, moved on
+  by `rooms.tick()` 5 times a second; each rider gets RACE (their state)
+  and RESULT over the room protocol ([server.md](server.md)), USE fires an
+  item. The host forwards them to the cart unchanged (your id becomes 0).
+- In both, the host turns your effects into a power factor for the game
+  speed, the slipstream (DRAFT) and the trainer grade offset, and holds
+  you on the line in the countdown.
 
 ## Race
 
@@ -27,12 +39,21 @@ CRIT CIRCUIT, 1.6 km with two short climbs, 3 laps, field of 8.
 - Joining during a race (stage 2): warm-up without items and outside the
   result until the next start.
 
-## Bots (fairness ARCADE)
+## Fairness ARCADE
 
-MOSS, PIXIE, FERN, COG, DASH, BOLT, TURBO ride 84 … 108 % of **your**
-FTP with your weight and bike, +8 % uphill, a little surge and ease, and a
-sprint (×1.3) in the last 400 m. They draft each other and you. Riding at
-your FTP puts you mid-field; staying in the bunch matters.
+In a race everybody rides the same reference body (75 kg, 178 cm, 8 kg
+bike) with power relative to their own FTP: your watts × 250 / your FTP.
+Equal effort, equal speed, whatever your FTP or weight. (REAL, with your
+own W/kg, can come later as a room option.)
+
+## Bots
+
+MOSS, PIXIE, FERN, COG, DASH, BOLT, TURBO ride 84 … 108 % of the
+reference FTP (so: of yours), +8 % uphill, a little surge and ease, and a
+sprint (×1.3) in the last 400 m, on the circuit's real grade where they
+are. They draft each other and the people. Riding at your FTP puts you
+mid-field; staying in the bunch matters. In a race room the field is
+refilled to 8 before every start (people replace bots).
 
 ## Items
 

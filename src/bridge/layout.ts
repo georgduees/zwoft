@@ -87,11 +87,11 @@ export const C2H = {
   PROFILE: 0x05, // [riderKg, heightCm - 100, bikeKg, difficultyPct, ftpW / 5, snapshot, companions, ...ride title text]
   EXPORT: 0x06, // [format]  0 = TCX, 1 = FIT: download the last finished ride
   ROOM: 0x07, // [RoomAction.JOIN, route, public, jersey, ...code] | [LEAVE] | [LOBBY]
-  CRIT: 0x08, // [CritAction.START, itemFx 0/1] | [USE] | [STOP]
+  CRIT: 0x08, // [CritAction.START, itemFx 0/1] | [USE] | [STOP] | [FX, itemFx 0/1]
 } as const;
 
 /** C2H.CRIT actions */
-export const CritAction = { START: 1, USE: 2, STOP: 3 } as const;
+export const CritAction = { START: 1, USE: 2, STOP: 3, FX: 4 } as const;
 
 /** Host -> cart message types. */
 export const H2C = {

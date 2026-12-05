@@ -14,6 +14,7 @@ import { site } from '../site.config.ts';
 import { Host, type DeviceInfo } from './host/host';
 import { parseRoomCode } from './host/room-code';
 import { Rooms } from '../server/rooms.mjs';
+import { CRIT_ROUTE } from '../server/crit-bots.mjs';
 import { cleanName } from '../server/protocol.mjs';
 import { loopbackTransport, webSocketTransport } from './net/transport';
 import { SimRiders } from './net/sim-riders';
@@ -248,6 +249,8 @@ if (nameInput) {
 // group rides: zwoft-api rooms; with ?mock=1 an in-page room with simulated riders
 const localRooms = mock ? new Rooms() : null;
 const simRiders = localRooms ? new SimRiders(localRooms) : null;
+// the in-page server also referees CRIT races (bots fill the field there)
+if (localRooms) setInterval(() => localRooms.tick(), 200);
 const apiUrl = new URL(site.api);
 const group = {
   transport: localRooms
@@ -256,7 +259,7 @@ const group = {
   name: () => riderName,
   lobby: async () => (localRooms ? localRooms.list() : (await fetch(`${site.api}/rooms`)).json()),
   invite: room,
-  onJoin: (code: string, route: number) => simRiders?.join(code, route),
+  onJoin: (code: string, route: number) => { if (route !== CRIT_ROUTE) simRiders?.join(code, route); },
 };
 
 const host = new Host(gpio, bluetooth, {

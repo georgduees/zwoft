@@ -22,8 +22,9 @@ import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride
 import { Recorder, SNAP_EVERY_S } from '../record/recorder';
 import { GroupRide, type GroupOptions } from './group';
 import { Companions } from './companions';
-import { CritSession } from './crit';
-import { Phase } from '../../server/crit.mjs';
+import { CritSession, RACE_PROFILE, itemGrade, racePower } from './crit';
+import { DRAFT_CAP, fxPower } from '../../server/crit-bots.mjs';
+import { Fx, Phase } from '../../server/crit.mjs';
 import type { Ride } from '../record/ride';
 import type { RideStore } from '../record/store';
 
@@ -91,6 +92,8 @@ export class Host {
   private rideHelloAt = 0;
   /** the rider's COMPANIONS setting (PROFILE) */
   private companionsOn = true;
+  /** the rider's ITEM FX setting: CRIT effects on the trainer */
+  private itemFx = true;
   private greetedMenu = false;
   private tickCount = 0;
 
@@ -354,9 +357,14 @@ export class Host {
       case C2H.CRIT:
         if (payload[0] === CritAction.START) {
           this.companions.stop();
-          this.crit.start(payload[1] !== 0);
-        } else if (payload[0] === CritAction.USE) this.crit.use();
+          this.itemFx = payload[1] !== 0;
+          this.crit.start(this.itemFx);
+        } else if (payload[0] === CritAction.USE) {
+          if (this.crit.active) this.crit.use();
+          else this.group?.client.use();
+        }
         else if (payload[0] === CritAction.STOP) this.crit.stop();
+        else if (payload[0] === CritAction.FX) this.itemFx = payload[1] !== 0;
         break;
       case C2H.PROFILE: {
         const [kg, cm, bike, difficulty, ftp, snap, companions] = payload;
@@ -386,9 +394,14 @@ export class Host {
     }
   }
 
+  /** CRIT phase (against bots or in a race room), 0 = no race */
+  private get racePhase(): number { return this.crit.active ? this.crit.phase : this.group?.racePhase ?? 0; }
+  private get raceFx(): number { return this.crit.active ? this.crit.fx : this.group?.raceFx ?? 0; }
+
   /** drag saved in the slipstream of companions or group riders */
   private get draft(): number {
     if (this.crit.active) return this.crit.draft;
+    if (this.raceFx & Fx.DRAFT) return DRAFT_CAP;
     return this.companions.active ? this.companions.draft : this.group?.draft ?? 0;
   }
 
@@ -406,7 +419,7 @@ export class Host {
     const dt = this.lastTick === null ? 0 : Math.min((now - this.lastTick) / 1000, 0.25);
     this.lastTick = now;
     const state = readRideState(this.gpio);
-    if (state.scene !== Scene.RIDING || this.crit.phase === Phase.COUNTDOWN) {
+    if (state.scene !== Scene.RIDING || this.racePhase === Phase.COUNTDOWN) {
       // CRIT countdown: everybody stands on the line
       this.physics.stop();
     } else {
@@ -415,7 +428,13 @@ export class Host {
       if (power === undefined && cadence !== undefined && state.gear) {
         this.physics.fromCadence(cadence, gearRatio(state.gear), dt);
       } else {
-        this.physics.step(readU16(this.gpio, PIN.RIDER_POWER) * this.crit.powerFactor, state.gradePct, dt, this.profile, this.draft);
+        const watts = readU16(this.gpio, PIN.RIDER_POWER);
+        if (this.racePhase) {
+          // CRIT fairness ARCADE: power relative to your FTP, reference body, item effects
+          this.physics.step(racePower(watts, this.profile) * fxPower(this.raceFx), state.gradePct, dt, RACE_PROFILE(this.profile), this.draft);
+        } else {
+          this.physics.step(watts, state.gradePct, dt, this.profile, this.draft);
+        }
       }
     }
     writeU16(this.gpio, PIN.RIDE_SPEED, Math.round(this.physics.speedMps * 3.6 * 100));
@@ -432,8 +451,8 @@ export class Host {
     if (!solo) this.companions.stop();
     else if (this.wantCompanions && this.companionsOn && !this.companions.active && !this.crit.active && state.scene === Scene.RIDING && now - this.rideHelloAt >= 1500) this.companions.start();
     this.companions.tick(dt, state.scene, state.gradePct, this.profile);
-    this.crit.tick(dt, state.scene, state.gradePct, this.profile);
-    this.control.offsetPct = this.crit.gradeOffsetPct;
+    this.crit.tick(dt, state.scene);
+    this.control.offsetPct = itemGrade(this.racePhase, this.raceFx, this.crit.active ? this.crit.itemFx : this.itemFx);
     const recorder = this.recorder;
     if (recorder) {
       const finished = recorder.last;

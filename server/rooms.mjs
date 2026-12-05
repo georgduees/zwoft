@@ -3,7 +3,12 @@
 // ~5 Hz), riders further away at most one per FAR_EVERY_MS. A room lives
 // while somebody is in it; its route and visibility come from the first
 // rider.
+// Rooms on the CRIT CIRCUIT are races: the server referees (crit.mjs) and
+// fills the field with bots (crit-bots.mjs); tick() moves them on and
+// sends everybody their race state.
 
+import { CritRace, Phase } from './crit.mjs';
+import { CRIT_ROUTE, CritBots, FIELD, REF } from './crit-bots.mjs';
 import { ErrorCode, MsgType, NET_VERSION, decode, encode } from './protocol.mjs';
 
 export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -34,6 +39,7 @@ export class Rooms {
     if (msg.type === MsgType.JOIN) this.join(rider, msg);
     else if (msg.type === MsgType.STATE && rider.room) this.relay(rider, msg.state);
     else if (msg.type === MsgType.LEAVE) this.leave(rider);
+    else if (msg.type === MsgType.USE && rider.room?.crit) rider.room.crit.race.use(rider.id);
   }
 
   join(rider, msg) {
@@ -49,7 +55,11 @@ export class Rooms {
     this.leave(rider);
     let room = this.rooms.get(msg.code);
     if (!room) {
-      room = { code: msg.code, route: msg.route, public: msg.public, created: this.now(), riders: new Map() };
+      room = { code: msg.code, route: msg.route, public: msg.public, created: this.now(), riders: new Map(), crit: null };
+      if (msg.route === CRIT_ROUTE) {
+        const race = new CritRace({ seed: this.now() & 0xffff });
+        room.crit = { race, bots: new CritBots(race, { id0: 200 }), t: 0, last: this.now(), sent: new Map() };
+      }
       this.rooms.set(msg.code, room);
     }
     if (room.riders.size >= this.maxRiders) {
@@ -68,6 +78,55 @@ export class Rooms {
       other.conn.send(hello);
     }
     room.riders.set(id, rider);
+    if (room.crit) {
+      room.crit.race.join(id, { name: rider.name });
+      for (const b of room.crit.bots.list) {
+        rider.conn.send(encode({ type: MsgType.PEER, id: b.id, jersey: b.jersey, name: b.name }));
+        rider.conn.send(encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b) }));
+      }
+    }
+  }
+
+  /** Moves the races on: bots, referee, race state for everybody (call ~5 times a second). */
+  tick(now = this.now()) {
+    for (const room of this.rooms.values()) {
+      const c = room.crit;
+      if (!c) continue;
+      const dt = Math.min(Math.max((now - c.last) / 1000, 0), 0.5);
+      c.last = now;
+      c.t += dt;
+      const { race, bots } = c;
+      const humans = [...room.riders.values()];
+      const at = humans.map((r) => r.state?.distanceM ?? 0);
+      // the field is refilled between races
+      if (race.phase !== Phase.RACE) {
+        const { added, removed } = bots.fill(FIELD - humans.length);
+        for (const b of added) this.broadcast(room, encode({ type: MsgType.PEER, id: b.id, jersey: b.jersey, name: b.name }));
+        for (const id of removed) this.broadcast(room, encode({ type: MsgType.GONE, id }));
+      }
+      bots.tick(dt, at);
+      const before = race.phase;
+      race.tick(c.t, new Map([...humans.map((r, i) => [r.id, at[i]]), ...bots.list.map((b) => [b.id, b.m])]));
+      bots.useItems(at);
+      if (before !== race.phase && race.phase === Phase.RESULT) {
+        this.broadcast(room, encode({ type: MsgType.RESULT, ids: race.result }));
+      }
+      for (const b of bots.list) this.broadcast(room, encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b) }));
+      const field = [...race.riders.values()].filter((r) => r.racing).length;
+      for (const r of humans) {
+        const me = race.riders.get(r.id);
+        const racing = (race.phase === Phase.RACE || race.phase === Phase.RESULT) && me?.racing;
+        const state = [race.phase, race.left, race.lapOf(r.id), race.laps, racing ? race.placeOf(r.id) : 0, field, me?.item ?? 0, race.fxOf(r.id)];
+        const key = state.join();
+        if (c.sent.get(r.id) === key) continue;
+        c.sent.set(r.id, key);
+        r.conn.send(encode({ type: MsgType.RACE, race: state }));
+      }
+    }
+  }
+
+  broadcast(room, bytes) {
+    for (const r of room.riders.values()) r.conn.send(bytes);
   }
 
   relay(rider, state) {
@@ -90,6 +149,8 @@ export class Rooms {
     if (!room) return;
     room.riders.delete(rider.id);
     rider.room = null;
+    room.crit?.race.leave(rider.id);
+    room.crit?.sent.delete(rider.id);
     const gone = encode({ type: MsgType.GONE, id: rider.id });
     for (const other of room.riders.values()) {
       other.conn.send(gone);
@@ -110,4 +171,12 @@ export class Rooms {
     const r = this.rooms.get(code);
     return r ? { code: r.code, route: r.route, riders: r.riders.size, names: [...r.riders.values()].map((x) => x.name) } : null;
   }
+}
+
+/** A bot as a rider state for the clients (distance >= 0 on the wire). */
+function botState(b) {
+  return {
+    distanceM: Math.max(0, b.m), speedKmh: b.v * 3.6, powerW: b.powerW, heartRate: 0,
+    cadenceRpm: b.v > 0.5 ? b.cadence : 0, wattsPerKg: b.powerW / REF.riderKg, flags: 0,
+  };
 }

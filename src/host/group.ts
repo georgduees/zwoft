@@ -57,8 +57,15 @@ export class GroupRide {
     this.client = new RoomClient(options.transport, {
       onStatus: () => this.sendStatus(),
       onPeer: (peer, joined) => this.peerChanged(peer, joined),
+      // CRIT rooms: the server referees; the cart gets the same messages as against bots
+      onRace: (race) => this.mailbox.send(H2C.RACE, race),
+      onResult: (ids) => this.mailbox.send(H2C.RESULT, [Math.min(ids.length, 26), ...ids.slice(0, 26).map((id) => (id === this.client.id ? 0 : id))]),
     }, this.now);
   }
+
+  /** CRIT room: phase and your effects (0 elsewhere). */
+  get racePhase(): number { return this.client.status === NetStatus.JOINED ? this.client.race?.[0] ?? 0 : 0; }
+  get raceFx(): number { return this.client.status === NetStatus.JOINED ? this.client.race?.[7] ?? 0 : 0; }
 
   /** C2H.ROOM from the cart. */
   handle(payload: number[]): void {
@@ -127,7 +134,8 @@ export class GroupRide {
 
   private peerChanged(peer: Peer, joined: boolean): void {
     if (joined) this.mailbox.send(H2C.RIDER, [peer.id, peer.jersey, ...encodeText(peer.name, 8)]);
-    if (this.client.status === NetStatus.JOINED) this.options.toast?.(`${peer.name} ${joined ? 'joined' : 'left'}`);
+    // people only: race bots (ids 200+) come and go quietly
+    if (this.client.status === NetStatus.JOINED && peer.id < 200) this.options.toast?.(`${peer.name} ${joined ? 'joined' : 'left'}`);
   }
 
   private async sendLobby(): Promise<void> {
