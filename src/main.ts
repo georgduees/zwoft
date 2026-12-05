@@ -7,9 +7,10 @@ import { DeviceState } from './bridge/layout';
 import { recoverRides } from './record/recorder';
 import { summarize, type Ride } from './record/ride';
 import { IndexedDbRideStore, MemoryRideStore, type RideStore } from './record/store';
-import { fitFileName, toFit } from './record/fit';
-import { tcxFileName, toTcx } from './record/tcx';
-import { SHARE_SIZE, drawShareImage } from './share/share-image';
+import { toFit } from './record/fit';
+import { dashboardBlob, exportRide, frameOf, grabGame, rideStem, shareFile } from './share/render';
+import { Strava } from './platforms/strava';
+import { site } from '../site.config.ts';
 import { Host, type DeviceInfo } from './host/host';
 import { parseRoomCode } from './host/room-code';
 
@@ -80,25 +81,44 @@ function renderDevices(devices: Record<SensorKind, DeviceInfo>, controllers: Dev
   }
 }
 
-function download(name: string, type: string, data: BlobPart): void {
-  const link = document.createElement('a');
-  link.download = name;
-  link.href = URL.createObjectURL(new Blob([data], { type }));
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
-/** format 0 = TCX, 1 = FIT */
-function exportRide(ride: Ride, format: number): void {
-  if (format === 1) download(fitFileName(ride), 'application/vnd.ant.fit', toFit(ride) as Uint8Array<ArrayBuffer>);
-  else download(tcxFileName(ride), 'application/vnd.garmin.tcx+xml', toTcx(ride));
-}
-
 let store: RideStore;
 try {
   store = new IndexedDbRideStore();
 } catch {
   store = new MemoryRideStore();
+}
+
+const strava = new Strava(site.api);
+let stravaReady = false;
+let stravaChecked = false;
+const stravaReturn = strava.takeFromHash(location.hash);
+if (stravaReturn) {
+  history.replaceState(null, '', location.pathname + location.search);
+  setTimeout(() => alert(stravaReturn === 'connected' ? 'Strava connected: upload rides from "Your rides".' : `Strava: ${stravaReturn}`));
+}
+
+/** Uploads a ride to Strava (connects first if needed). */
+async function toStrava(ride: Ride, button: HTMLButtonElement): Promise<void> {
+  if (!strava.connected) {
+    location.href = strava.loginUrl(location.origin + location.pathname + location.search);
+    return;
+  }
+  button.disabled = true;
+  button.textContent = '…';
+  try {
+    const result = await strava.upload(toFit(ride), ride.title || 'Zwoft ride', ride.id, () => { button.textContent = '…'; });
+    if (result.activityId) {
+      ride.strava = result.activityId;
+      await store.put(ride);
+    } else if (result.error) {
+      alert(`Strava: ${result.error}`);
+    } else {
+      alert('Strava is still processing the ride; it will show up in your feed shortly.');
+    }
+  } catch (error) {
+    alert(`Strava: ${(error as Error).message}`);
+  }
+  void renderRides();
 }
 
 async function renderRides(): Promise<void> {
@@ -107,6 +127,14 @@ async function renderRides(): Promise<void> {
   const list = $('#zw-ride-list');
   if (!box || !list) return;
   box.hidden = rides.length === 0;
+  // ask the server about Strava only once there is something to upload
+  if (rides.length && !stravaChecked) {
+    stravaChecked = true;
+    void strava.available().then((ok) => {
+      stravaReady = ok;
+      if (ok) void renderRides();
+    });
+  }
   list.textContent = '';
   for (const ride of rides) {
     const sum = summarize(ride);
@@ -130,12 +158,27 @@ async function renderRides(): Promise<void> {
     del.addEventListener('click', () => {
       if (confirm('Delete this ride?')) void store.delete(ride.id).then(renderRides);
     });
-    const img = document.createElement('button');
-    img.type = 'button';
-    img.textContent = 'IMG';
-    img.title = 'share image';
-    img.addEventListener('click', () => void shareRide(ride));
-    li.append(info, img, fit, tcx, del);
+    const view = document.createElement('a');
+    view.href = `./ride.html?id=${encodeURIComponent(ride.id)}`;
+    view.textContent = 'STATS';
+    view.title = 'dashboard, pictures and time-lapse';
+    const extra: HTMLElement[] = [];
+    if (ride.strava) {
+      const link = document.createElement('a');
+      link.href = `https://www.strava.com/activities/${ride.strava}`;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'on Strava';
+      extra.push(link);
+    } else if (stravaReady) {
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.textContent = 'Strava';
+      up.title = strava.connected ? 'upload to Strava' : 'connect Strava, then upload';
+      up.addEventListener('click', () => void toStrava(ride, up));
+      extra.push(up);
+    }
+    li.append(info, view, fit, tcx, ...extra, del);
     list.append(li);
   }
 }
@@ -145,34 +188,11 @@ void recoverRides(store).then((n) => {
   return renderRides();
 }).catch((error: unknown) => console.warn('[zwoft] loading rides failed', error));
 
-/** Renders the 1080x1080 share card of a ride as PNG. */
-function shareImage(ride: Ride): Promise<Blob> {
-  const canvas = document.createElement('canvas');
-  canvas.width = SHARE_SIZE;
-  canvas.height = SHARE_SIZE;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return Promise.reject(new Error('no 2d canvas'));
-  drawShareImage((x, y, w, h, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
-  }, ride, { ftpW: ride.profile.ftpW ?? 250, title: ride.title || undefined });
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'));
-}
-
-/** Shares the card (phones: share sheet, e.g. straight to Instagram or Strava) or downloads it. */
+/** Shares the dashboard of a ride, with its last game picture. */
 async function shareRide(ride: Ride): Promise<void> {
-  const blob = await shareImage(ride);
-  const name = tcxFileName(ride).replace(/\.tcx$/, '.png');
-  const file = new File([blob], name, { type: 'image/png' });
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: 'Zwoft ride' });
-      return;
-    } catch (error) {
-      if ((error as Error).name === 'AbortError') return;
-    }
-  }
-  download(name, 'image/png', blob);
+  const shot = (await store.shots(ride.id)).at(-1);
+  const blob = await dashboardBlob(ride, shot && await frameOf(shot.blob));
+  await shareFile(blob, `${rideStem(ride)}.png`);
 }
 
 function screenshot(): void {
@@ -182,12 +202,9 @@ function screenshot(): void {
     void shareRide(ride).catch((error: unknown) => console.warn('[zwoft] share image failed', error));
     return;
   }
-  const canvas = document.querySelector<HTMLCanvasElement>('#canvas');
-  if (!canvas) return;
-  const link = document.createElement('a');
-  link.download = `zwoft-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
-  link.href = canvas.toDataURL('image/png');
-  link.click();
+  void grabGame(512).then((blob) => {
+    if (blob) return shareFile(blob, `zwoft-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`, 'Zwoft');
+  });
 }
 
 /**
@@ -211,6 +228,13 @@ const host = new Host(gpio, bluetooth, {
   onExport: exportRide,
   log: (message, error) => console.warn(`[zwoft] ${message}`, error ?? ''),
 });
+// live pictures for the time-lapse and the dashboard (cart setting SNAPSHOT)
+if (host.recorder) {
+  host.recorder.onShot = (rideId, t) => {
+    void grabGame().then((blob) => blob && store.putShot({ rideId, t, blob }))
+      .catch((error: unknown) => console.warn('[zwoft] snapshot failed', error));
+  };
+}
 host.start();
 setInterval(() => host.tick(performance.now()), 1000 / 60);
 // The player's gamepad polling rewrites pico8_buttons every animation frame;
@@ -258,3 +282,8 @@ document.addEventListener('keydown', (event) => {
     startCart();
   }
 });
+
+// offline + installable (production builds only; dev serves fresh files)
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register('./sw.js').catch((error: unknown) => console.warn('[zwoft] service worker failed', error));
+}

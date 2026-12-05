@@ -16,6 +16,8 @@ pairing your trainer, heart-rate strap and Zwift Click (DEVICES page). The cart 
 pins: live sensor values flow into the cart, grade and ERG targets flow
 back to the trainer, and a small mailbox carries commands such as "connect
 heart rate" ([protocol](docs/gpio.md)).
+In Chrome or Edge you can install Zwoft as an app (address bar → install);
+after the first visit it also works offline.
 
 - **Browsers:** Web Bluetooth needs Chrome or Edge (desktop or Android) and
   HTTPS or `localhost`. Without it you can still ride with demo data.

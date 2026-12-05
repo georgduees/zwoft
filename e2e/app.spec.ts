@@ -145,6 +145,9 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
   await press(page, 'x'); // CONTINUE -> route
   await press(page, 'x'); // START
   await expect.poll(() => pin(page, 21), { timeout: 20_000 }).toBe(1);
+  await page.waitForTimeout(1000);
+  // the cart asks for a picture every 30 s by default; every second for the test
+  await page.evaluate(() => { window.__zwoft!.host.recorder!.snapEveryS = 1; });
   await page.waitForTimeout(4000);
   await press(page, 'ArrowUp'); // pause
   await press(page, 'ArrowDown', 2);
@@ -159,12 +162,12 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
   expect(bytes.subarray(8, 12).toString()).toBe('.FIT');
   expect(bytes.length).toBeGreaterThan(100);
 
-  // O on the summary: the 1080x1080 share card from the recording
+  // O on the summary: the dashboard image of the ride
   const png = page.waitForEvent('download');
   await press(page, 'z');
   const image = await png;
   expect(image.suggestedFilename()).toMatch(/\.png$/);
-  await image.saveAs('test-results/share-card.png');
+  await image.saveAs('test-results/dashboard.png');
 
   // TCX from the rides list on the start page
   await page.reload();
@@ -176,4 +179,21 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
   await expect(page.locator('#zw-rides')).toBeVisible();
   await expect(page.locator('#zw-ride-list li')).toHaveCount(1);
   await expect(page.locator('#zw-ride-list li')).toContainText('PIXEL PARK LOOP');
+
+  // the ride page: dashboard, numbers, pictures, time-lapse
+  await page.locator('#zw-ride-list').getByRole('link', { name: 'STATS' }).click();
+  await expect(page.locator('#title')).toHaveText('PIXEL PARK LOOP');
+  await expect.poll(() => page.locator('#dashboard').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1080);
+  await expect(page.locator('#numbers')).toContainText('Normalized power');
+  await expect(page.locator('.shot')).not.toHaveCount(0);
+  await expect(page.locator('#timelapse-box')).toBeVisible();
+  await expect.poll(() => page.locator('#timelapse').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(384);
+  await page.locator('.shot img').first().click(); // pick another hero picture
+  await expect(page.locator('.shot').first()).toHaveClass(/on/);
+  const gif = page.waitForEvent('download');
+  await page.getByRole('button', { name: /time-lapse/i }).click();
+  const gifFile = await gif;
+  expect(gifFile.suggestedFilename()).toMatch(/-timelapse\.gif$/);
+  await gifFile.saveAs('test-results/timelapse.gif');
+  await page.screenshot({ path: 'test-results/ride-page.png', fullPage: true });
 });

@@ -21,6 +21,22 @@ function setup() {
 }
 
 describe('Recorder', () => {
+  it('asks for a game picture every n ridden seconds, not while paused', async () => {
+    const { store, rec, run } = setup();
+    rec.snapEveryS = 10;
+    const shots: number[] = [];
+    rec.onShot = (rideId, t) => { shots.push(t); void store.putShot({ rideId, t, blob: new Blob(['x']) }); };
+    run(riding, 25);
+    run({ ...riding, scene: Scene.PAUSED }, 30);
+    run(riding, 16);
+    expect(shots).toHaveLength(4); // at 10, 20, 30 and 40 ridden seconds
+    const id = rec.ride!.id;
+    expect(await store.shots(id)).toHaveLength(4);
+    run({ ...riding, scene: Scene.PAUSED }, 1);
+    run({ ...riding, scene: Scene.MENU }, 1); // discard
+    expect(await store.shots(id)).toHaveLength(0);
+  });
+
   it('records 1 Hz samples while riding, nothing while paused, and finishes on the summary', async () => {
     const { store, rec, run } = setup();
     run(riding, 30);

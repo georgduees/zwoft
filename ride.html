@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#111d35">
+<title>Zwoft – ride</title>
+<link rel="icon" href="./label.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="/src/ride/ride.css">
+</head>
+<body>
+<header>
+  <h1>Zwoft <span id="title">ride</span></h1>
+  <p id="when"></p>
+  <p class="links"><a href="./">← back to the game</a></p>
+</header>
+<main id="ride" hidden>
+  <section class="card hero">
+    <img id="dashboard" alt="ride dashboard" width="1080" height="1350">
+    <p class="tools">
+      <button type="button" id="share-dashboard">Share dashboard</button>
+      <button type="button" id="share-card">Square card</button>
+      <button type="button" id="fit">FIT</button>
+      <button type="button" id="tcx">TCX</button>
+    </p>
+  </section>
+  <section class="card">
+    <h2>Numbers</h2>
+    <table id="numbers"></table>
+    <h3>Best efforts</h3>
+    <table id="best"></table>
+    <h3>Time in zones</h3>
+    <table id="zones"></table>
+  </section>
+  <section class="card wide" id="shots-card">
+    <h2>Pictures <small id="shot-count"></small></h2>
+    <p class="hint" id="no-shots">No pictures for this ride. Turn on SNAPSHOT in the game's settings to take one every 10, 30 or 60 seconds.</p>
+    <div id="timelapse-box" hidden>
+      <img id="timelapse" alt="time-lapse of the ride" width="384" height="384">
+      <p class="tools"><button type="button" id="share-gif">Share time-lapse (GIF)</button></p>
+    </div>
+    <p class="hint" id="pick-hint" hidden>Click a picture to put it on the dashboard; the share icon shares it alone.</p>
+    <div id="shots" class="shots"></div>
+  </section>
+</main>
+<p id="missing" class="card" hidden>This ride is not stored in this browser.</p>
+<script type="module" src="/src/ride/ride.ts"></script>
+</body>
+</html>

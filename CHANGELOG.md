@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
+### Added
+- Ride dashboard: "STATS" in "Your rides" opens a page per ride with a
+  shareable 1080x1350 dashboard image (game picture, time, distance,
+  average and normalized power, TSS, IF, W/kg, elevation, power and heart
+  rate chart, best 5 s/1/5/20 min, time in zones), all numbers as a table,
+  the square card, FIT and TCX. The summary's share button now shares the
+  dashboard.
+- Live pictures: the game keeps a picture every 10/30/60 s while riding
+  (setting SNAPSHOT, default 30 s, stored with the ride in this browser).
+  The ride page shows them, lets you pick the dashboard picture, shares
+  single pictures (512 px) and makes an animated GIF time-lapse.
+- Screenshots outside a ride are shared/downloaded sharp at 512 px.
+
+- Installable app (PWA): web app manifest, app icons drawn from the
+  cartridge label (192 and 512 px, maskable), theme colour.
+- Offline play: a service worker generated at build time precaches the
+  game, the cart, the debug page and all assets; pages are network-first
+  (fresh after a release), everything else cache-first; a new release
+  replaces the old cache.
+- Strava upload: "Strava" in "Your rides" connects the account once
+  (Strava consent page) and uploads the ride as FIT (trainer ride, route
+  name as title), then links to the activity. Runs through zwoft-api, a
+  small stateless service on Uberspace (`server/`, `docs/server.md`,
+  `scripts/deploy-api.sh`); the tokens stay in the browser. Hidden until the
+  Strava app credentials are set on the server.
+
 ## [0.3.0] - 2026-12-05
 
 ### Added
@@ -103,7 +131,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions: CI (typecheck, unit and browser tests) and GitHub Pages
   deployment for releases on `main`.
 
-[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/georgduees/zwoft/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/georgduees/zwoft/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/georgduees/zwoft/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/georgduees/zwoft/releases/tag/v0.1.0
