@@ -1,8 +1,7 @@
 -- zwoft ride cart: road, hud, pause.
 -- gets "route,workout" via stat(6) and
 -- hands the result to the summary cart
-local slots={{"HR","SPD"},{"AVG","NP"},{"W'BAL","KCAL"}}
-local rv={{"BOLT",1.12},{"PIXIE",1.05},{"TURBO",.96},{"MOSS",.9},{"COG",.8}}
+local slots={{"HR","UP"},{"AVG","NP"},{"W'BAL","KCAL"}}
 -- jersey colours (setting JERSEY)
 local jc={ACC,BLU,RED,GRN,YEL,ONACC,TXT}
 -- pedal stroke: left down, mid, right down, mid
@@ -42,77 +41,72 @@ local function fin(s)
  br.ride(0,0,0,3)
  ui.load("zwoft-sum.p8",p..","..w..","..h)
 end
--- zwift-style ride hud: top-centre stats
--- + power, minimap top-right
+-- zwift-style hud (pico_8 hud spec, pzwift):
+-- route bar, power / climb / ride tiles on
+-- top, rider ticker + data slot at the bottom
+local function tile(x,y,w,h,c)
+ rectfill(x,y,x+w-1,y+h-1,CARD)
+ rect(x,y,x+w-1,y+h-1,c or SUB2)
+end
 local function hud_top(s,gr)
  local r,d,w=s.r,s.d,s.w
  local pr=d/r.k%1
- -- stats + big power
- A.shade(26,0,74,26)
- -- gear as chainring x sprocket (34/50 and
- -- the ratio of gear 1-24: 34/34..50/11),
- -- position bar, flashes on a shift
- local c=s.ge<13 and 34 or 50
- A.shade(0,0,25,13)
- A.text(c.."X"..flr(c/(50/11)^((s.ge-1)/23)+.5),2,2,s.gf>0 and ACC or TXT)
- A.bar(2,8,21,s.ge/24)
- A.text(s.dv..(ui.get"unit"==1 and "MPH" or "KMH"),29,2,TXT)
- A.text(dd(d),52,2,TXT)
- A.text(tm(s.et),76,2,TXT)
- A.bar(29,8,68,pr)
+ -- whole course: ridden blue, you orange
+ rectfill(0,0,127,3,BG)
+ chart(r,0,0,128,4,pr)
+ rectfill(pr*127,0,pr*127+1,3,ACC)
+ -- power: w/kg + cadence, big watts with
+ -- zone marker, time in zones + live notch
+ tile(0,4,42,22)
  local zn=zr(w/ftp())
- local by=11-(s.zb or 0)\4
- -- 2x navy digits, zone-coloured marker to their left
- A.big(s.dw,58,by,TXT)
- rectfill(44,11,45,20,zc[zn])
- A.text("W",71,by+5,SUB2)
- A.text(flr(s.dw/ui.get"kg"*10)/10,29,14,SUB2)
- -- lub-dub: strong pulse, then a weaker one, decaying, at the real HR
- local p=(t()*s.hr/60)%1
- local k=max(p<.14 and 1-p/.14 or 0,p>=.2 and p<.34 and .6*(1-(p-.2)/.14) or 0)
- A.icon("heart",78,13,RED,1+.3*k)
- A.text(s.dh,87,14,s.dh>ZK.hrm*.88 and RED or TXT)
- local tot=0
+ A.text(flr(s.dw/ui.get"kg"*10)/10,2,6,SUB2)
+ A.text(flr(s.cad).."RPM",40,6,SUB2,2)
+ rectfill(2,12,3,20,zc[zn])
+ A.big(s.dw,19,12-(s.zb or 0)\4,TXT)
+ A.text("W",33,17,SUB)
+ local tot,x=0,2
  for z in all(s.zt) do tot+=z end
- local x=29
  for i=1,6 do
-  local zw=s.zt[i]/tot*68
-  rectfill(x,21,x+zw,23,zc[i])
+  local zw=s.zt[i]/tot*37
+  rectfill(x,23,x+zw,24,zc[i])
+  if i==zn then line(x+zw/2,22,x+zw/2,24,TXT) end
   x+=zw
  end
- -- minimap: loop, dot = position
- A.shade(100,0,28,26)
- if not r.mp then
-  r.mp={}
-  for k=0,47 do
-   local a=k/48
-   local rr=8+3*sin(a*3+r.f)
-   r.mp[k]={114+cos(a)*rr*1.3,13+sin(a)*rr}
-  end
+ -- climb: grade, gear (chainring x sprocket
+ -- of gear 1-24: 34/34..50/11, flashes on a
+ -- shift), the next km coloured by grade
+ tile(42,4,44,22)
+ A.text((gr>=0 and "+" or "")..flr(gr+.5).."%",44,6,gc(gr))
+ local c=s.ge<13 and 34 or 50
+ A.text(c.."X"..flr(c/(50/11)^((s.ge-1)/23)+.5),84,6,s.gf>0 and ACC or TXT,2)
+ local h,lo,hi={},9,-9
+ for i=0,40 do
+  local v=prof(r,(d+i*.025)/r.k%1)
+  h[i]=v lo=min(lo,v) hi=max(hi,v)
  end
- for k=0,47 do
-  pset(r.mp[k][1],r.mp[k][2],k/48<pr and ACC or SUB)
+ hi=max(hi-lo,.05)
+ for i=0,39 do
+  line(44+i,24,44+i,24-(h[i]-lo)/hi*9,gc((h[i+1]-h[i])*120*r.k*r.a))
  end
- local rr=8+3*sin(pr*3+r.f)
- circfill(114+cos(pr)*rr*1.3,13+sin(pr)*rr,1,TXT)
- A.text(flr(max(gr,0)).."%",126,19,TXT,2)
+ if t()%1<.7 then line(46,14,46,24,TXT) end
+ -- ride: speed, distance, time
+ tile(86,4,42,22)
+ A.text(s.dv..(ui.get"unit"==1 and "MPH" or "KMH"),88,6,TXT)
+ A.text(dd(d),88,13,TXT)
+ A.text(tm(s.et),88,20,SUB2)
 end
--- solo: rivals at fixed speed factors;
--- group: the riders around you. by distance
+-- everybody on the road, by distance: the
+-- companions in solo rides, the room in groups
 local function board(s)
- local lb={{"YOU",s.d+.00001}}
- if s.gc then
-  for o in all(br.riders()) do add(lb,{br.nm[o.id] or "...",s.d+o.r/1000}) end
- else
-  for r in all(rv) do add(lb,{r[1],s.d*r[2]}) end
- end
+ local lb={{"YOU",s.d}}
+ for o in all(br.riders()) do add(lb,{br.nm[o.id] or "...",s.d+o.r/1000}) end
  for i=1,#lb do for j=1,#lb-i do
   if lb[j][2]<lb[j+1][2] then lb[j],lb[j+1]=lb[j+1],lb[j] end
  end end
  return lb
 end
--- workout panel left, leaderboard right,
--- metrics + elevation profile bottom
+-- workout panel left; rider ticker (ahead,
+-- you, behind) and data slot at the bottom
 local function hud_bottom(s)
  if Z.wk>0 then
   local i,a,b=wint(s)
@@ -129,24 +123,33 @@ local function hud_bottom(s)
    end
   end
  end
- A.shade(99,28,29,47)
- local lb=s.lb
- for k=1,min(#lb,6) do
-  local y=29+(k-1)*7
-  local me=lb[k][1]=="YOU"
-  -- you: orange row, like the big games
-  if me then A.box(99,y,29,7,ACC) end
-  A.text(lb[k][1],101,y+1,me and ONACC or TXT)
+ tile(0,108,82,20)
+ local lb,me=s.lb,1
+ for k=1,#lb do if lb[k][1]=="YOU" then me=k end end
+ for k=-1,1 do
+  local e=lb[me+k]
+  if e then
+   local y=116+k*6
+   if k==0 then rectfill(1,y-1,80,y+5,ACC) end
+   A.text(e[1],3,y,k==0 and ONACC or TXT)
+   if k!=0 then
+    local g=flr((e[2]-lb[me][2])*1000)
+    A.text((g>0 and "+" or "")..(abs(g)<1000 and g.."M" or flr(g/100)/10 .."KM"),79,y,SUB2,2)
+   end
+  end
  end
- A.shade(0,112,128,16)
+ -- slipstream: blue border + chip
+ local dr=br.has(128)
+ tile(82,108,46,20,dr and BLU or SUB2)
+ if dr then A.chip("DRAFT",103,99,BLU) end
  local sl=slots[s.pg]
- local a,b=s.da[s.pg],s.db[s.pg]
- A.text(sl[1]..":"..a,3,113,TXT)
- A.text(sl[2]..":"..b,44,113,TXT)
- A.text(s.de.."M",100,113,SUB)
- chart(s.r,2,120,124,7)
- local mx=2+s.d/s.r.k%1*123
- line(mx,119,mx,127,TXT)
+ A.text(sl[1].." "..s.da[s.pg],85,111,TXT)
+ A.text(sl[2].." "..s.db[s.pg],85,119,TXT)
+ if s.pg==1 then
+  -- lub-dub: strong pulse, then a weaker one, at the real hr
+  local p=(t()*s.hr/60)%1
+  A.icon("heart",115,109,RED,.8+.3*max(p<.14 and 1-p/.14 or 0,p>=.2 and p<.34 and .6*(1-(p-.2)/.14) or 0))
+ end
 end
 local hz={0x5050,0x5a5a}
 local function road(s)
@@ -187,8 +190,8 @@ local function road(s)
  end end
  for o in all(l) do
   local r=o.r
-  if r>.6 and r<150 then
-   local k=8/(8+r)
+  if r>-2 and r<150 then
+   local k=8/(8+max(r,.4))
    local y=60+52*k
    local p=(y-60)/67
    local z=16*k
@@ -281,7 +284,7 @@ ui.use{p={
    end
    -- measured power from the host, else demo data
    local rl=br.real()
-   if rl then s.w=br.pw() else s.w+=(tw-s.w)*.05+rnd(4)-2 end
+   if rl then s.w=br.pw() else s.w=max(0,s.w+(tw-s.w)*.05+rnd(4)-2) end
    -- smoothed watts for the readout
    s.sw=s.sw or s.w s.sw+=(s.w-s.sw)*.1
    -- ride log: <128 samples, halved in resolution when full
@@ -299,12 +302,12 @@ ui.use{p={
     s.dw=flr(s.sw) s.dv=flr(dk(s.v)) s.dh=flr(s.hr) s.de=flr(s.el)
     s.lb=board(s)
     s.da={s.dh,flr(s.av),flr(s.bl)}
-    s.db={s.dv,flr(s.av*1.06),flr(s.kj)}
+    s.db={s.de.."M",flr(s.av*1.06),flr(s.kj)}
    end
-   s.hr+=(ZK.hr0+s.w/ftp()*(ZK.hrm-ZK.hr0)*.8-s.hr)*.01
+   s.hr+=(min(ZK.hr0+s.w/ftp()*(ZK.hrm-ZK.hr0)*.8,ZK.hrm)-s.hr)*.01
    if br.has(8) then s.hr=br.hr() end
    -- cadence: sensor; coasting 0; else from gear
-   s.cad=rl and br.cad()>0 and br.cad() or rl and s.w<5 and 0 or mid(0,gc,140)
+   s.cad=rl and br.cad()>0 and br.cad() or s.w<5 and 0 or mid(0,gc,140)
    -- crank angle, one turn = 4 frames
    s.ph=(s.ph+s.cad/3600)%1
    local gr=grade(s)
@@ -332,10 +335,9 @@ ui.use{p={
    -- group: room code, riders, slipstream
    if s.gc then
     local n=br.net or {1}
-    A.shade(0,14,25,17)
-    A.text(s.gc,2,16,SUB)
-    A.text(n[1]==2 and 1+peek(0x5f9b).." IN" or n[1]==3 and "ERROR" or "...",2,23,n[1]==2 and TXT or RED)
-    if br.has(128) then A.text("DRAFT",30,27,GRN) end
+    A.shade(101,27,27,15)
+    A.text(s.gc,103,29,SUB)
+    A.text(n[1]==2 and 1+peek(0x5f9b).." IN" or n[1]==3 and "ERROR" or "...",103,36,n[1]==2 and TXT or RED)
    end
    if s.hud==0 then hud_bottom(s) end
   end},
