@@ -9,6 +9,8 @@ import type { Ride, Sample } from './ride';
 import type { RideStore } from './store';
 
 export const SAVE_EVERY_S = 10;
+/** cart setting SNAPSHOT (OFF/10S/30S/60S) -> seconds */
+export const SNAP_EVERY_S = [0, 10, 30, 60];
 
 export interface RecorderInput {
   scene: number;
@@ -32,6 +34,10 @@ export class Recorder {
   private distanceM = 0;
   private altitudeM = 0;
   private unsaved = 0;
+  /** take a game picture every n ridden seconds (0 = off) */
+  snapEveryS = 0;
+  /** called when a picture is due; the page grabs the canvas */
+  onShot: (rideId: string, t: number) => void = () => {};
 
   constructor(
     private readonly store: RideStore,
@@ -97,6 +103,7 @@ export class Recorder {
       gear: input.gear,
     };
     ride.samples.push(sample);
+    if (this.snapEveryS && ride.samples.length % this.snapEveryS === 0) this.onShot(ride.id, now);
     if (++this.unsaved >= SAVE_EVERY_S) this.save();
   }
 

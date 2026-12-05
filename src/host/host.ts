@@ -19,7 +19,7 @@ import { SensorHub } from './sensors';
 import { TrainerControl } from './trainer-control';
 import { gearRatio } from './gears';
 import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride';
-import { Recorder } from '../record/recorder';
+import { Recorder, SNAP_EVERY_S } from '../record/recorder';
 import type { Ride } from '../record/ride';
 import type { RideStore } from '../record/store';
 
@@ -326,11 +326,12 @@ export class Host {
         else if (kindIndex >= CONTROLLER_KIND) this.disconnectController(kindIndex - CONTROLLER_KIND);
         break;
       case C2H.PROFILE: {
-        const [kg, cm, bike, difficulty, ftp] = payload;
+        const [kg, cm, bike, difficulty, ftp, snap] = payload;
         if (kg && cm !== undefined && bike && difficulty !== undefined) {
           this.setProfile({ riderKg: kg, heightCm: cm + 100, bikeKg: bike, difficultyPct: difficulty, ftpW: ftp ? ftp * 5 : this.profile.ftpW });
         }
-        this.recorder?.setTitle(decodeText(payload.slice(5)).toUpperCase().trim());
+        if (this.recorder) this.recorder.snapEveryS = SNAP_EVERY_S[snap ?? 0] ?? 0;
+        this.recorder?.setTitle(decodeText(payload.slice(6)).toUpperCase().trim());
         break;
       }
       case C2H.EXPORT: {

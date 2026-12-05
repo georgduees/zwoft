@@ -68,7 +68,7 @@ capital letters.
 | 2 | CONNECT | sensor kind, or 4 for a controller | opens the browser's Bluetooth chooser |
 | 3 | DISCONNECT | sensor kind, or 4/5 for controller slot 0/1 | drops the connection |
 | 4 | SCREENSHOT | – | host downloads the canvas as PNG |
-| 5 | PROFILE | rider kg, height cm − 100, bike kg, trainer difficulty %, FTP / 5 | sent by the ride cart at start; feeds the physics and the trainer grade (docs/physics.md) |
+| 5 | PROFILE | rider kg, height cm − 100, bike kg, trainer difficulty %, FTP / 5, snapshot (0 off, 1 = 10 s, 2 = 30 s, 3 = 60 s), then up to 22 bytes ride title | sent by the ride cart at start; feeds the physics and the trainer grade (docs/physics.md), the ride title and the live pictures |
 | 6 | EXPORT | format (0 = TCX, 1 = FIT) | host downloads the last finished ride |
 
 Sensor kinds: 0 trainer, 1 power meter, 2 cadence sensor, 3 heart rate;

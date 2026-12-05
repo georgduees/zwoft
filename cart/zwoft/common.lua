@@ -66,6 +66,7 @@ ui.use{
   {"bike","BIKE KG",4,5,20,1,8,nil,"gear"},
   {"diff","DIFFICULTY %",8,0,100,10,50,nil,"gear"},
   {"hud","HUD",6,0,2,1,0,{"FULL","MIN","CLEAN"},"screen"},
+  {"snap","SNAPSHOT",15,0,3,1,2,{"OFF","10S","30S","60S"},"screen"},
   {"unit","UNIT",5,0,1,1,0,{"KM","MI"},"ruler"},
   {"mode","TRAINER",11,0,1,1,0,{"ERG","SIM"},"gear"},
   {"autop","AUTOPAUSE",13,0,1,1,1,{"OFF","ON"},"pause"},

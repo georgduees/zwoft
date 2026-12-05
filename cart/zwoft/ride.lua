@@ -177,7 +177,7 @@ ui.use{p={
    s.ge=12 s.gf=0
    -- rider profile for the host physics
    -- + ride title (workout or route name)
-   local pf={ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff",ui.get"ftp"\5}
+   local pf={ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff",ui.get"ftp"\5,ui.get"snap"}
    local nm=Z.wk>0 and wks[Z.wk][1] or s.r.n
    for i=1,min(#nm,22) do add(pf,ord(nm,i)) end
    br.send(5,pf)
