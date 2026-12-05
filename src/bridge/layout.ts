@@ -72,7 +72,7 @@ export const C2H = {
   DISCONNECT: 0x03, // [kind]
   SCREENSHOT: 0x04, // []  save the current frame as PNG
   PROFILE: 0x05, // [riderKg, heightCm - 100, bikeKg, difficultyPct]
-  EXPORT: 0x06, // [format]  0 = TCX: download the last finished ride
+  EXPORT: 0x06, // [format]  0 = TCX, 1 = FIT: download the last finished ride
 } as const;
 
 /** Host -> cart message types. */

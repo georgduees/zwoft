@@ -37,8 +37,8 @@ ui.use{p={
    if btnp(0) then s.pg=(s.pg-2)%3+1 end
    if btnp(1) then s.pg=s.pg%3+1 end
    if btnp(5) then ui.load"zwoft.p8" end
-   -- up: host downloads the recorded ride (tcx)
-   if btnp(2) and br.on() then br.send(6,{0}) end
+   -- up: host downloads the recorded ride (fit)
+   if btnp(2) and br.on() then br.send(6,{1}) end
    if btnp(4) and s.cap==0 then s.pg=3 s.cap=24 end
    s.sv=max(s.sv-1,0)
    if s.cap>0 then

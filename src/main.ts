@@ -7,6 +7,7 @@ import { DeviceState } from './bridge/layout';
 import { recoverRides } from './record/recorder';
 import { summarize, type Ride } from './record/ride';
 import { IndexedDbRideStore, MemoryRideStore, type RideStore } from './record/store';
+import { fitFileName, toFit } from './record/fit';
 import { tcxFileName, toTcx } from './record/tcx';
 import { Host, type DeviceInfo } from './host/host';
 import { parseRoomCode } from './host/room-code';
@@ -78,7 +79,7 @@ function renderDevices(devices: Record<SensorKind, DeviceInfo>, controllers: Dev
   }
 }
 
-function download(name: string, type: string, data: string): void {
+function download(name: string, type: string, data: BlobPart): void {
   const link = document.createElement('a');
   link.download = name;
   link.href = URL.createObjectURL(new Blob([data], { type }));
@@ -86,8 +87,10 @@ function download(name: string, type: string, data: string): void {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-function exportRide(ride: Ride): void {
-  download(tcxFileName(ride), 'application/vnd.garmin.tcx+xml', toTcx(ride));
+/** format 0 = TCX, 1 = FIT */
+function exportRide(ride: Ride, format: number): void {
+  if (format === 1) download(fitFileName(ride), 'application/vnd.ant.fit', toFit(ride) as Uint8Array<ArrayBuffer>);
+  else download(tcxFileName(ride), 'application/vnd.garmin.tcx+xml', toTcx(ride));
 }
 
 let store: RideStore;
@@ -111,10 +114,14 @@ async function renderRides(): Promise<void> {
     const info = document.createElement('span');
     info.textContent = `${when} · ${Math.round(sum.durationS / 60)} min · ${(sum.distanceM / 1000).toFixed(1)} km · ${Math.round(sum.avgPowerW)} W`
       + (ride.status === 'recovered' ? ' · recovered' : ride.status === 'recording' ? ' · riding' : '');
-    const tcx = document.createElement('button');
-    tcx.type = 'button';
-    tcx.textContent = 'TCX';
-    tcx.addEventListener('click', () => exportRide(ride));
+    const [fit, tcx] = ['FIT', 'TCX'].map((label, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.title = `download as ${label}`;
+      button.addEventListener('click', () => exportRide(ride, 1 - i));
+      return button;
+    }) as [HTMLButtonElement, HTMLButtonElement];
     const del = document.createElement('button');
     del.type = 'button';
     del.textContent = '✕';
@@ -122,7 +129,7 @@ async function renderRides(): Promise<void> {
     del.addEventListener('click', () => {
       if (confirm('Delete this ride?')) void store.delete(ride.id).then(renderRides);
     });
-    li.append(info, tcx, del);
+    li.append(info, fit, tcx, del);
     list.append(li);
   }
 }
@@ -159,7 +166,7 @@ const host = new Host(gpio, bluetooth, {
   onControllerLocked: () => $('#zw-click-locked')?.removeAttribute('hidden'),
   onChooserClosed: refocusCart,
   store,
-  onExport: (ride) => exportRide(ride),
+  onExport: exportRide,
   log: (message, error) => console.warn(`[zwoft] ${message}`, error ?? ''),
 });
 host.start();
