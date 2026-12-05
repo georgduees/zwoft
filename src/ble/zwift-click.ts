@@ -6,6 +6,7 @@
 // Not yet verified with real hardware.
 
 import type { BluetoothLike } from './devices';
+import { emitTrace, trace } from './trace';
 
 export const CLICK_V2_SERVICE = '0000fc82-0000-1000-8000-00805f9b34fb';
 export const CLICK_V1_SERVICE = '00000001-19ca-4651-86e5-fa29dcdd09d1';
@@ -141,13 +142,21 @@ export async function openClick(
     const asyncChar = await service.getCharacteristic(CLICK_ASYNC);
     const rx = await service.getCharacteristic(CLICK_SYNC_RX);
     const tx = await service.getCharacteristic(CLICK_SYNC_TX);
+    const source = device.name ?? 'Zwift Click';
     const onAsync = (event: Event) => {
-      const buttons = parseClickButtons((event.target as BluetoothRemoteGATTCharacteristic).value as DataView);
+      const value = (event.target as BluetoothRemoteGATTCharacteristic).value as DataView;
+      const buttons = parseClickButtons(value);
+      if (trace.listener) {
+        const pressed = buttons ? CLICK_BUTTONS.filter((b) => buttons[b]).join('+') || 'none' : 'unknown frame';
+        emitTrace({ source, channel: 'click async', direction: 'rx', bytes: toBytes(value), note: pressed });
+      }
       if (buttons) onButtons(buttons);
     };
     const onTx = (event: Event) => {
       const bytes = toBytes((event.target as BluetoothRemoteGATTCharacteristic).value as DataView);
-      if (bytes[0] === 0xff && bytes[1] === 0x03) onLocked();
+      const locked = bytes[0] === 0xff && bytes[1] === 0x03;
+      if (trace.listener) emitTrace({ source, channel: 'click sync tx', direction: 'rx', bytes, note: locked ? 'LOCKED: unlock in the Zwift app' : undefined });
+      if (locked) onLocked();
     };
     asyncChar.addEventListener('characteristicvaluechanged', onAsync);
     tx.addEventListener('characteristicvaluechanged', onTx);
@@ -157,7 +166,10 @@ export async function openClick(
     );
     await asyncChar.startNotifications();
     await tx.startNotifications();
-    const write = (bytes: number[]) => rx.writeValueWithResponse(new Uint8Array(bytes));
+    const write = (bytes: number[]) => {
+      if (trace.listener) emitTrace({ source, channel: 'click sync rx', direction: 'tx', bytes: new Uint8Array(bytes), note: 'handshake' });
+      return rx.writeValueWithResponse(new Uint8Array(bytes));
+    };
     if (version === 2) {
       await write([...RIDE_ON, 0x02, 0x03]);
       await delay(100);

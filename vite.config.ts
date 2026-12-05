@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { headTags, site } from './site.config.ts';
 
@@ -8,7 +9,8 @@ const pkg = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url
 function zwoftHtml(): Plugin {
   return {
     name: 'zwoft-html',
-    transformIndexHtml(html) {
+    transformIndexHtml(html, ctx) {
+      if (!ctx.filename.endsWith('/index.html') && !ctx.filename.endsWith('\\index.html')) return html;
       const start = fs.readFileSync(new URL('./src/start/start.html', import.meta.url), 'utf8');
       const fill = (marker: string, content: string) => {
         if (!html.includes(marker)) throw new Error(`index.html lacks ${marker}; re-run npm run carts`);
@@ -27,5 +29,14 @@ export default defineConfig({
   base: './',
   plugins: [zwoftHtml()],
   define: { __ZWOFT_VERSION__: JSON.stringify(pkg.version) },
-  build: { target: 'es2022' },
+  build: {
+    target: 'es2022',
+    // the game and the hardware debug page (debug.html)
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        debug: fileURLToPath(new URL('./debug.html', import.meta.url)),
+      },
+    },
+  },
 });

@@ -11,6 +11,7 @@ import {
   type IndoorBikeData, type MachineFeature, type SupportedRange,
 } from './ftms';
 import { CSC_SERVICE, CSC_MEASUREMENT, createCscCadenceParser } from './csc';
+import { bytesOf, describeControlPoint, emitTrace, trace } from './trace';
 
 export type SensorKind = 'trainer' | 'power' | 'cadence' | 'hr';
 
@@ -47,10 +48,17 @@ export const SERVICE_OF: Record<SensorKind, number> = {
   hr: HR_SERVICE,
 };
 
+const CHANNEL_NAMES: Record<number, string> = {
+  [INDOOR_BIKE_DATA]: 'indoor bike data',
+  [CYCLING_POWER_MEASUREMENT]: 'power measurement',
+  [CSC_MEASUREMENT]: 'csc measurement',
+  [HR_MEASUREMENT]: 'heart rate',
+};
+
 const valueOf = (event: Event): DataView => (event.target as BluetoothRemoteGATTCharacteristic).value as DataView;
 
 /** Serialises FTMS control point writes and waits for each response (0x80 opcode result). */
-function controlPoint(characteristic: BluetoothRemoteGATTCharacteristic) {
+function controlPoint(characteristic: BluetoothRemoteGATTCharacteristic, source: string) {
   let queue: Promise<unknown> = Promise.resolve();
   return (bytes: Uint8Array): Promise<void> => {
     const operation = queue.then(async () => {
@@ -59,6 +67,10 @@ function controlPoint(characteristic: BluetoothRemoteGATTCharacteristic) {
       const response = new Promise<void>((resolve, reject) => {
         listener = (event) => {
           const value = valueOf(event);
+          if (trace.listener) {
+            const b = bytesOf(value);
+            emitTrace({ source, channel: 'control point', direction: 'rx', bytes: b, note: describeControlPoint(b) });
+          }
           if (value.byteLength < 3 || value.getUint8(0) !== 0x80 || value.getUint8(1) !== bytes[0]) return;
           if (value.getUint8(2) === 1) resolve();
           else reject(new Error(`FTMS command ${bytes[0]} rejected (result ${value.getUint8(2)}).`));
@@ -68,6 +80,7 @@ function controlPoint(characteristic: BluetoothRemoteGATTCharacteristic) {
       });
       try {
         const result = response.then(() => null, (error: unknown) => error);
+        if (trace.listener) emitTrace({ source, channel: 'control point', direction: 'tx', bytes, note: describeControlPoint(bytes) });
         await characteristic.writeValueWithResponse(bytes as BufferSource);
         const error = await result;
         if (error) throw error;
@@ -125,7 +138,11 @@ export async function openSensor(
     const listen = async (uuid: number, parse: (view: DataView) => SensorData | null) => {
       const characteristic = await service.getCharacteristic(uuid);
       const listener = (event: Event) => {
-        const data = parse(valueOf(event));
+        const view = valueOf(event);
+        const data = parse(view);
+        if (trace.listener) {
+          emitTrace({ source: base.name, channel: CHANNEL_NAMES[uuid] ?? `0x${uuid.toString(16)}`, direction: 'rx', bytes: bytesOf(view), note: data ? JSON.stringify(data) : undefined });
+        }
         if (data) onData(data);
       };
       characteristic.addEventListener('characteristicvaluechanged', listener);
@@ -145,7 +162,7 @@ export async function openSensor(
       await listen(INDOOR_BIKE_DATA, (view) => pickBikeData(parseIndoorBikeData(view)));
       const cp = await service.getCharacteristic(FTMS_CONTROL_POINT);
       await cp.startNotifications();
-      const send = controlPoint(cp);
+      const send = controlPoint(cp, base.name);
       await send(requestControl());
       await send(startOrResume());
       const trainer: TrainerConnection = {

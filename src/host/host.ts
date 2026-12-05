@@ -23,6 +23,8 @@ export type DeviceStateValue = (typeof DeviceState)[keyof typeof DeviceState];
 export interface DeviceInfo {
   state: DeviceStateValue;
   name: string;
+  /** browser device id, when known */
+  id?: string;
 }
 
 export interface HostOptions {
@@ -35,6 +37,8 @@ export interface HostOptions {
   onControllerLocked?: () => void;
   /** the browser's device chooser closed (give the cart its keyboard focus back) */
   onChooserClosed?: () => void;
+  /** a controller event (shift, lane, Y, Z) was produced */
+  onInputEvent?: (code: number) => void;
   /** the cart asked for a screenshot */
   onScreenshot?: () => void;
   log?: (message: string, error?: unknown) => void;
@@ -86,7 +90,10 @@ export class Host {
     writeSensors(g, this.hub.live(now));
     for (const message of this.mailbox.poll()) this.handle(message.type, message.payload);
     this.applyButtons();
-    for (const event of this.input.takeEvents(now)) this.mailbox.send(H2C.INPUT, [event]);
+    for (const event of this.input.takeEvents(now)) {
+      this.mailbox.send(H2C.INPUT, [event]);
+      this.options.onInputEvent?.(event);
+    }
     this.driveTrainer(now);
   }
 
@@ -125,12 +132,12 @@ export class Host {
       {
         up: (connection, again) => {
           if (kind === 'trainer') this.control.reset();
-          this.setDevice(kind, DeviceState.CONNECTED, connection.name);
+          this.setDevice(kind, DeviceState.CONNECTED, connection.name, connection.deviceId);
           if (again) this.toast(`${kind} back`);
         },
         down: () => {
           this.hub.drop(kind);
-          this.setDevice(kind, DeviceState.CONNECTING, device.name ?? kind);
+          this.setDevice(kind, DeviceState.CONNECTING, device.name ?? kind, device.id);
           this.toast(`${kind} lost, reconnecting`);
         },
       },
@@ -191,13 +198,13 @@ export class Host {
       ),
       {
         up: (click, again) => {
-          this.setController(slot, DeviceState.CONNECTED, click.name);
+          this.setController(slot, DeviceState.CONNECTED, click.name, click.deviceId);
           if (again) this.toast('controller back');
         },
         down: () => {
           // a sleeping pod must not leave a button stuck
           this.input.clear(slot, this.now());
-          this.setController(slot, DeviceState.CONNECTING, device.name ?? 'click');
+          this.setController(slot, DeviceState.CONNECTING, device.name ?? 'click', device.id);
         },
       },
     );
@@ -250,14 +257,14 @@ export class Host {
     this.toast(name === 'SecurityError' ? 'blocked: press again' : toast);
   }
 
-  private setDevice(kind: SensorKind, state: DeviceStateValue, name: string): void {
-    this.devices[kind] = { state, name };
+  private setDevice(kind: SensorKind, state: DeviceStateValue, name: string, id?: string): void {
+    this.devices[kind] = { state, name, id };
     this.sendDevice(SENSOR_KINDS.indexOf(kind), this.devices[kind]);
     this.options.onDevices?.(this.devices, this.controllers);
   }
 
-  private setController(slot: number, state: DeviceStateValue, name: string): void {
-    this.controllers[slot] = { state, name };
+  private setController(slot: number, state: DeviceStateValue, name: string, id?: string): void {
+    this.controllers[slot] = { state, name, id };
     this.sendDevice(CONTROLLER_KIND + slot, { state, name });
     this.options.onDevices?.(this.devices, this.controllers);
   }
