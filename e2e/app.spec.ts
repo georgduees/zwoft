@@ -14,8 +14,8 @@ const press = async (page: Page, key: string, times = 1) => {
 test('page carries OpenGraph metadata', async ({ page }) => {
   await page.goto('./');
   await expect(page).toHaveTitle(/Zwoft/);
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', 'https://georgduees.github.io/zwoft/og/zwoft.png');
-  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', 'https://georgduees.github.io/zwoft/');
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', 'https://www.duees.de/zwoft/og/zwoft.png');
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', 'https://www.duees.de/zwoft/');
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
   const og = await page.request.get('og/zwoft.png');
   expect(og.ok()).toBe(true);

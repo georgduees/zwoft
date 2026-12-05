@@ -16,7 +16,7 @@ eigene Entwürfe**; keine Namen, Logos oder Assets anderer Spiele und Apps.
 
 | Thema | Entscheidung |
 |---|---|
-| Hosting Client | GitHub Pages, rein statisch: `https://georgduees.github.io/zwoft/` (Repo `georgduees/zwoft`, öffentlich) |
+| Hosting Client | GitHub Pages, rein statisch, HTTPS erzwungen: `https://www.duees.de/zwoft/` (eigene Domain des Accounts; `georgduees.github.io/zwoft/` leitet weiter; Repo `georgduees/zwoft`, öffentlich) |
 | Hilfsdienste | Uberspace 8 des Nutzers: Signaling, Lobby, Relay-Fallback, Strava-Token-Tausch. Öffentliche Dienste nur als Fallback. |
 | Oberfläche | **komplett im PICO-8-Cart**; die HTML-Seite verbindet nur Sensoren und startet ins Cart |
 | Sprache UI | Englisch |
@@ -193,8 +193,8 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
 | 0.6.0 | **M4 Events**: Fahrplan (JSON), Startblöcke, Ergebnisse teilen | Abendrennen |
 | 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
 
-**Stand 05.12.2026:** M0 ist auf `develop` umgesetzt (noch nicht als 0.1.0
-veröffentlicht). Offen aus M0: echte Geräte testen.
+**Stand 05.12.2026:** M0 als **0.1.0** veröffentlicht. Offen aus M0: Test
+mit echten Geräten.
 
 Jeder Meilenstein: `feature/*`-Branches → `develop`, danach
 `release/X.Y.0` → `main` mit Tag, Eintrag im CHANGELOG.

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-05
+
 ### Added
 
 - Project plan, README, MIT license and git-flow/SemVer workflow.
@@ -26,3 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   generated cart label and 1200×630 preview image.
 - GitHub Actions: CI (typecheck, unit and browser tests) and GitHub Pages
   deployment for releases on `main`.
+
+[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/georgduees/zwoft/releases/tag/v0.1.0
