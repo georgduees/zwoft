@@ -4,6 +4,10 @@
 import type { BluetoothLike, SensorKind } from './ble/devices';
 import type { MockClick, MockLog, MockRadio } from './ble/mock';
 import { DeviceState } from './bridge/layout';
+import { recoverRides } from './record/recorder';
+import { summarize, type Ride } from './record/ride';
+import { IndexedDbRideStore, MemoryRideStore, type RideStore } from './record/store';
+import { tcxFileName, toTcx } from './record/tcx';
 import { Host, type DeviceInfo } from './host/host';
 import { parseRoomCode } from './host/room-code';
 
@@ -74,6 +78,60 @@ function renderDevices(devices: Record<SensorKind, DeviceInfo>, controllers: Dev
   }
 }
 
+function download(name: string, type: string, data: string): void {
+  const link = document.createElement('a');
+  link.download = name;
+  link.href = URL.createObjectURL(new Blob([data], { type }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function exportRide(ride: Ride): void {
+  download(tcxFileName(ride), 'application/vnd.garmin.tcx+xml', toTcx(ride));
+}
+
+let store: RideStore;
+try {
+  store = new IndexedDbRideStore();
+} catch {
+  store = new MemoryRideStore();
+}
+
+async function renderRides(): Promise<void> {
+  const rides = await store.list();
+  const box = $('#zw-rides');
+  const list = $('#zw-ride-list');
+  if (!box || !list) return;
+  box.hidden = rides.length === 0;
+  list.textContent = '';
+  for (const ride of rides) {
+    const sum = summarize(ride);
+    const li = document.createElement('li');
+    const when = new Date(ride.startedAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
+    const info = document.createElement('span');
+    info.textContent = `${when} · ${Math.round(sum.durationS / 60)} min · ${(sum.distanceM / 1000).toFixed(1)} km · ${Math.round(sum.avgPowerW)} W`
+      + (ride.status === 'recovered' ? ' · recovered' : ride.status === 'recording' ? ' · riding' : '');
+    const tcx = document.createElement('button');
+    tcx.type = 'button';
+    tcx.textContent = 'TCX';
+    tcx.addEventListener('click', () => exportRide(ride));
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = '✕';
+    del.title = 'delete this ride';
+    del.addEventListener('click', () => {
+      if (confirm('Delete this ride?')) void store.delete(ride.id).then(renderRides);
+    });
+    li.append(info, tcx, del);
+    list.append(li);
+  }
+}
+
+void recoverRides(store).then((n) => {
+  if (n) $('#zw-recovered')?.removeAttribute('hidden');
+  return renderRides();
+}).catch((error: unknown) => console.warn('[zwoft] loading rides failed', error));
+
 function screenshot(): void {
   const canvas = document.querySelector<HTMLCanvasElement>('#canvas');
   if (!canvas) return;
@@ -100,6 +158,8 @@ const host = new Host(gpio, bluetooth, {
   buttons: window.pico8_buttons,
   onControllerLocked: () => $('#zw-click-locked')?.removeAttribute('hidden'),
   onChooserClosed: refocusCart,
+  store,
+  onExport: (ride) => exportRide(ride),
   log: (message, error) => console.warn(`[zwoft] ${message}`, error ?? ''),
 });
 host.start();

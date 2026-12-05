@@ -25,6 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   SIM mode, descents are softened further; the speed is not affected.
 - Settings: height, bike weight and trainer difficulty; the settings page
   scrolls.
+- Ride recording: the host records one sample per second (power, cadence,
+  heart rate, speed, distance, altitude, gear) and saves to IndexedDB every
+  10 s; a ride cut off by a reload or crash is recovered on the next visit.
+  Pauses leave a gap, DISCARD drops the ride.
+- TCX export (Strava, Garmin Connect, TrainingPeaks, intervals.icu): press
+  up on the ride summary, or use "Your rides" on the start page, which also
+  deletes rides.
 
 ## [0.2.0] - 2026-12-05
 

@@ -19,6 +19,9 @@ import { SensorHub } from './sensors';
 import { TrainerControl } from './trainer-control';
 import { gearRatio } from './gears';
 import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride';
+import { Recorder } from '../record/recorder';
+import type { Ride } from '../record/ride';
+import type { RideStore } from '../record/store';
 
 export type DeviceStateValue = (typeof DeviceState)[keyof typeof DeviceState];
 
@@ -41,6 +44,12 @@ export interface HostOptions {
   onChooserClosed?: () => void;
   /** a controller event (shift, lane, Y, Z) was produced */
   onInputEvent?: (code: number) => void;
+  /** where rides are recorded; no recording without */
+  store?: RideStore;
+  /** the cart asked to export a finished ride */
+  onExport?: (ride: Ride, format: number) => void;
+  /** wall clock for recordings, injectable for tests */
+  clock?: () => number;
   /** the cart asked for a screenshot */
   onScreenshot?: () => void;
   log?: (message: string, error?: unknown) => void;
@@ -65,6 +74,7 @@ export class Host {
   readonly physics = new RidePhysics();
   profile: RiderProfile = { ...DEFAULT_PROFILE };
   private lastTick: number | null = null;
+  readonly recorder: Recorder | null;
   private greetedMenu = false;
   private tickCount = 0;
 
@@ -76,6 +86,9 @@ export class Host {
     this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H);
     this.now = options.now ?? (() => performance.now());
     this.control.difficultyPct = this.profile.difficultyPct;
+    this.recorder = options.store
+      ? new Recorder(options.store, options.clock, (error) => options.log?.('saving the ride failed', error))
+      : null;
   }
 
   get hasBluetooth(): boolean {
@@ -317,6 +330,12 @@ export class Host {
         if (kg && cm !== undefined && bike && difficulty !== undefined) this.setProfile({ riderKg: kg, heightCm: cm + 100, bikeKg: bike, difficultyPct: difficulty });
         break;
       }
+      case C2H.EXPORT: {
+        const ride = this.recorder?.last;
+        if (ride) this.options.onExport?.(ride, payload[0] ?? 0);
+        else this.toast('no ride to export');
+        break;
+      }
       case C2H.SCREENSHOT:
         this.options.onScreenshot?.();
         break;
@@ -351,6 +370,20 @@ export class Host {
       }
     }
     writeU16(this.gpio, PIN.RIDE_SPEED, Math.round(this.physics.speedMps * 3.6 * 100));
+    const recorder = this.recorder;
+    if (recorder) {
+      const finished = recorder.last;
+      recorder.tick({
+        scene: state.scene,
+        gradePct: state.gradePct,
+        gear: state.gear,
+        powerW: readU16(this.gpio, PIN.RIDER_POWER),
+        cadenceRpm: this.hub.current('cadenceRpm', now) ?? 0,
+        heartRate: this.hub.current('heartRate', now) ?? 0,
+        speedKmh: this.physics.speedMps * 3.6,
+      }, this.profile);
+      if (recorder.last !== finished) this.toast('ride saved: up = export tcx');
+    }
   }
 
   private driveTrainer(now: number): void {

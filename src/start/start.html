@@ -26,6 +26,11 @@
         close Zwift, then pair it here again.
       </p>
     </details>
+    <details class="zw-more" id="zw-rides" hidden>
+      <summary>Your rides</summary>
+      <p id="zw-recovered" class="zw-warn" hidden>A ride was cut off (reload or crash) and has been recovered.</p>
+      <ul id="zw-ride-list" class="zw-ride-list"></ul>
+    </details>
     <p class="zw-foot">v%VERSION% &middot; <a href="https://github.com/georgduees/zwoft" target="_blank" rel="noopener">source</a><span id="zw-mock" hidden> &middot; mock devices</span></p>
   </div>
 </div>
@@ -63,6 +68,10 @@
   .zw-go.zw-go:hover { background: #ff77a8; }
   .zw-hint { color: #c2c3c7; font-size: 12px; }
   .zw-more { margin: 18px 0 8px; text-align: left; }
+  .zw-ride-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+  .zw-ride-list li { display: flex; gap: 8px; align-items: center; }
+  .zw-ride-list span { flex: 1; }
+  .zw-ride-list button { padding: 3px 6px; font-size: 12px; }
   .zw-more summary { cursor: pointer; color: #29adff; text-align: center; margin-bottom: 12px; }
   .zw-click { font-size: 13px; color: #c2c3c7; margin: -8px 0 16px; }
   .zw-click b { color: #ffec27; }
