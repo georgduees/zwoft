@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 
 test('installable and playable offline', async ({ page, context }) => {
   const failed: string[] = [];
-  page.on('requestfailed', (r) => failed.push(r.url()));
+  // own files only: the Strava helper on Uberspace is naturally unreachable offline
+  page.on('requestfailed', (r) => { if (r.url().startsWith('http://localhost')) failed.push(r.url()); });
   await page.goto('./');
   // manifest and icons
   const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');

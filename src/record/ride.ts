@@ -25,6 +25,8 @@ export interface Ride {
   profile: RiderProfile;
   /** route or workout name */
   title?: string;
+  /** Strava activity id after an upload */
+  strava?: number;
   samples: Sample[];
 }
 
