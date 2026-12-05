@@ -6,3 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+
+- Project plan, README and git-flow/SemVer workflow.
+- Vite + TypeScript host with Vitest unit tests and Playwright browser tests.
+- Web Bluetooth connections for FTMS trainers, power meters, cadence sensors
+  and heart-rate straps (ported from pZwift), plus a mock for demos and tests.
+- GPIO protocol v1 between cart and browser: live sensor and ride fields and
+  a chunked stop-and-wait mailbox (`docs/gpio.md`, `cart/lib/bridge.lua`).
+- Host loop: merges and smooths sensor values, answers cart messages and
+  sends grade (SIM) or target power (ERG) to the trainer, rate limited.
+- Start page: connect sensors, then start the cart; shows room codes from
+  `#CODE` links.
+- Menu, ride and summary carts adopted from the pZwift prototype: the device
+  page pairs real sensors from inside the cart, rides use measured power,
+  cadence and heart rate when available.
+- Build: PICO-8 multi-cart export, OpenGraph/Twitter/JSON-LD metadata,
+  generated cart label and 1200×630 preview image.
+- GitHub Actions: CI (typecheck, unit and browser tests) and GitHub Pages
+  deployment for releases on `main`.

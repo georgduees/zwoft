@@ -1,0 +1,31 @@
+{
+  "name": "zwoft",
+  "version": "0.0.0",
+  "private": true,
+  "description": "PICO-8 indoor-trainer cycling game for the browser",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "carts": "node scripts/export-carts.mjs",
+    "label": "node scripts/make-label.mjs",
+    "og": "node scripts/og-image.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/web-bluetooth": "^0.0.22",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

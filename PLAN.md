@@ -84,8 +84,8 @@ komprimiert pro Cart) für Darstellung und Menüs frei.
                       ACK/ERR
 ```
 
-Byte-genaue Belegung entsteht in M0 als `docs/gpio.md` plus Tests
-(TypeScript) und `cart/lib/bridge.lua`.
+Byte-genaue Belegung: [docs/gpio.md](docs/gpio.md), umgesetzt in
+`src/bridge/` und `cart/lib/bridge.lua`.
 
 ### 2.3 Carts
 
@@ -192,6 +192,9 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
 | 0.5.0 | **M3 CRIT**: Rennphasen, Items, Bots, ARCADE/REAL, Trainereffekte, Laps pro Rennen | Arcade-Rennen |
 | 0.6.0 | **M4 Events**: Fahrplan (JSON), Startblöcke, Ergebnisse teilen | Abendrennen |
 | 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
+
+**Stand 05.12.2026:** M0 ist auf `develop` umgesetzt (noch nicht als 0.1.0
+veröffentlicht). Offen aus M0: echte Geräte testen.
 
 Jeder Meilenstein: `feature/*`-Branches → `develop`, danach
 `release/X.Y.0` → `main` mit Tag, Eintrag im CHANGELOG.

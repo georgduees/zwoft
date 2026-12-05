@@ -1,0 +1,87 @@
+# GPIO protocol v1
+
+The cart and the browser host share the 128 PICO-8 GPIO pins
+(`0x5f80`–`0x5fff`, `window.pico8_gpio[0..127]` in JavaScript). Every byte
+has exactly one writer: **H** = host (browser), **C** = cart.
+
+Sources of truth: `src/bridge/layout.ts` (host), `cart/lib/bridge.lua`
+(cart). Tests: `tests/bridge.test.ts`, `tests/host.test.ts`.
+
+## Layout
+
+| Pin | Size | Writer | Meaning |
+|---:|---:|:---:|---|
+| 0 | 1 | H | protocol version (`1`); `0` = no host, the cart uses demo data |
+| 1 | 1 | H | host tick, increments every poll (liveness) |
+| 2 | 1 | C | running cart: 1 menu, 2 ride, 3 summary |
+| 3 | 1 | H | flags: 1 trainer, 2 power meter, 4 cadence sensor, 8 heart rate available, 16 mock devices, 32 trainer controllable |
+| 4–5 | 2 | H | power in W, u16 little-endian, 3 s average |
+| 6 | 1 | H | cadence in rpm, 3 s average |
+| 7 | 1 | H | heart rate in bpm |
+| 8–9 | 2 | H | trainer speed in km/h × 10, u16 LE |
+| 10–15 | | | reserved (host) |
+| 16–17 | 2 | C | road grade in % × 100, s16 LE (two's complement) |
+| 18 | 1 | C | trainer mode: 0 off, 1 SIM (grade), 2 ERG (target power) |
+| 19–20 | 2 | C | ERG target power in W, u16 LE |
+| 21 | 1 | C | scene: 0 menu, 1 riding, 2 paused, 3 summary |
+| 22–23 | | | reserved (cart) |
+| 24–63 | | | reserved: rider snapshots (group rides, crit) |
+| 64–95 | 32 | C | mailbox cart → host |
+| 96–127 | 32 | H | mailbox host → cart |
+
+Power and cadence only count as measured when flag 1 or 2 is set; values
+older than 3 s are dropped (reported as 0).
+
+## Mailbox
+
+Each mailbox region is one frame:
+
+| Offset | Meaning |
+|---:|---|
+| 0 | `seq` of this frame, 1–255 (wraps 255 → 1), 0 = nothing sent yet |
+| 1 | `ack`: the last `seq` received from the *other* region |
+| 2 | message `type`; bit 7 set = more chunks of this message follow |
+| 3 | payload length (0–28) |
+| 4–31 | payload bytes |
+
+Stop-and-wait: the sender writes type, length and payload, then the new
+`seq`. The receiver handles a frame whose `seq` differs from the last one it
+saw and copies that `seq` into the `ack` byte of its own region. A sender
+writes the next frame only after its current `seq` is acknowledged. Long
+messages are split into 28-byte chunks.
+
+After `load()` a new cart re-attaches (`br.init`): it treats the host's
+current frame as seen, acknowledges it and keeps its own `seq`, so neither
+side waits forever or mistakes an old frame for a new one.
+
+Text is ASCII; the host sends lowercase, which PICO-8 renders as its normal
+capital letters.
+
+### Cart → host
+
+| Type | Name | Payload | Effect |
+|---:|---|---|---|
+| 1 | HELLO | cart id | host answers HELLO and re-sends known device states |
+| 2 | CONNECT | sensor kind | opens the browser's Bluetooth chooser |
+| 3 | DISCONNECT | sensor kind | drops the connection |
+| 4 | SCREENSHOT | – | host downloads the canvas as PNG |
+
+Sensor kinds: 0 trainer, 1 power meter, 2 cadence sensor, 3 heart rate.
+
+CONNECT must follow a key press: browsers only open the chooser shortly
+after a user gesture. Keyboard keys count, gamepad buttons do not.
+
+### Host → cart
+
+| Type | Name | Payload |
+|---:|---|---|
+| 1 | HELLO | protocol version |
+| 2 | DEVICE | sensor kind, state (0 none, 1 connecting, 2 connected, 3 error), name |
+| 3 | TOAST | text (≤ 31 chars), shown as a banner for 2 s |
+
+## Trainer control
+
+The host derives FTMS commands from pins 16–21, at most one per second:
+grade changes ≥ 0.2 % (plus a keep-alive every 10 s) while riding in SIM,
+target power changes ≥ 3 W in ERG, and a flat road once when the cart is
+not riding (menu, pause, summary), which also releases ERG.

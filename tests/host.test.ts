@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { C2H, DeviceState, GPIO_SIZE, H2C, HostFlag, PIN, Scene, TrainerMode } from '../src/bridge/layout';
+import { readU16, writeS16 } from '../src/bridge/live';
+import { Mailbox, decodeText, type Message } from '../src/bridge/mailbox';
+import { createMockBluetooth } from '../src/ble/mock';
+import { Host } from '../src/host/host';
+import { SensorHub, STALE_MS } from '../src/host/sensors';
+import { TrainerControl, KEEPALIVE_MS } from '../src/host/trainer-control';
+import { createRoomCode, parseRoomCode } from '../src/host/room-code';
+
+describe('SensorHub', () => {
+  it('prefers dedicated sensors over trainer values and ignores stale readings', () => {
+    const hub = new SensorHub();
+    hub.push('trainer', { powerW: 200, cadenceRpm: 80, heartRate: 120 }, 0);
+    hub.push('power', { powerW: 210 }, 0);
+    expect(hub.raw(10)).toMatchObject({ powerW: 210, cadenceRpm: 80, heartRate: 120 });
+    hub.push('trainer', { powerW: 205 }, STALE_MS);
+    expect(hub.raw(STALE_MS + 1).powerW).toBe(205); // power meter went stale
+    hub.drop('trainer');
+    expect(hub.raw(STALE_MS + 1).powerW).toBe(0);
+  });
+
+  it('averages power over 3 seconds for display', () => {
+    const hub = new SensorHub();
+    hub.push('power', { powerW: 100 }, 0);
+    hub.live(0);
+    hub.push('power', { powerW: 300 }, 100);
+    expect(hub.live(100).powerW).toBe(200);
+  });
+});
+
+describe('TrainerControl', () => {
+  const ride = (over: Partial<Parameters<TrainerControl['next']>[0]>) => ({
+    gradePct: 0, trainerMode: TrainerMode.SIM, targetPowerW: 0, scene: Scene.RIDING, ...over,
+  });
+
+  it('sends grade changes at most once per second and skips tiny changes', () => {
+    const c = new TrainerControl();
+    expect(c.next(ride({ gradePct: 3.04 }), 0)).toEqual({ kind: 'grade', gradePct: 3 });
+    expect(c.next(ride({ gradePct: 5 }), 500)).toBeNull();
+    expect(c.next(ride({ gradePct: 3.1 }), 1500)).toBeNull();
+    expect(c.next(ride({ gradePct: 5 }), 1500)).toEqual({ kind: 'grade', gradePct: 5 });
+    expect(c.next(ride({ gradePct: 5 }), 1500 + KEEPALIVE_MS)).toEqual({ kind: 'grade', gradePct: 5 });
+  });
+
+  it('switches to ERG target power and back to a flat road when paused', () => {
+    const c = new TrainerControl();
+    expect(c.next(ride({ trainerMode: TrainerMode.ERG, targetPowerW: 250 }), 0)).toEqual({ kind: 'power', watts: 250 });
+    expect(c.next(ride({ trainerMode: TrainerMode.ERG, targetPowerW: 251 }), 2000)).toBeNull();
+    expect(c.next(ride({ scene: Scene.PAUSED, gradePct: 4 }), 3000)).toEqual({ kind: 'grade', gradePct: 0 });
+    expect(c.next(ride({ scene: Scene.PAUSED }), 20_000)).toBeNull();
+  });
+});
+
+describe('room codes', () => {
+  it('parses codes from the URL hash case-insensitively', () => {
+    expect(parseRoomCode('#k7f2q')).toBe('K7F2Q');
+    expect(parseRoomCode('#K0F2Q')).toBeNull(); // look-alike 0
+    expect(parseRoomCode('')).toBeNull();
+    expect(parseRoomCode(`#${createRoomCode(6)}`)).toHaveLength(6);
+  });
+});
+
+describe('Host with a simulated cart', () => {
+  const setup = () => {
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    const bluetooth = createMockBluetooth();
+    let shots = 0;
+    const host = new Host(gpio, bluetooth, { mock: true, onScreenshot: () => { shots++; } });
+    const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+    host.start();
+    const received: Message[] = [];
+    let now = 0;
+    const frames = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        now += 16;
+        received.push(...cart.poll());
+        host.tick(now);
+      }
+    };
+    return { gpio, bluetooth, host, cart, received, frames, shots: () => shots };
+  };
+
+  it('answers HELLO and connects a sensor on request', async () => {
+    const { gpio, host, cart, received, frames } = setup();
+    expect(gpio[PIN.VERSION]).toBe(1);
+    cart.send(C2H.HELLO, [1]);
+    frames(4);
+    expect(received[0]).toEqual({ type: H2C.HELLO, payload: [1] });
+
+    cart.send(C2H.CONNECT, [3]); // hr
+    frames(4);
+    await new Promise((r) => setTimeout(r, 10));
+    frames(10);
+    expect(host.devices.hr.state).toBe(DeviceState.CONNECTED);
+    const device = received.filter((m) => m.type === H2C.DEVICE).at(-1);
+    expect(device?.payload.slice(0, 2)).toEqual([3, DeviceState.CONNECTED]);
+    expect(decodeText(device?.payload.slice(2) ?? [])).toBe('mock hrm');
+    host.disconnect('hr');
+  });
+
+  it('writes sensor values and flags, and sends the trainer the cart grade', async () => {
+    const { gpio, bluetooth, host, frames } = setup();
+    await host.connect('trainer');
+    await new Promise((r) => setTimeout(r, 300)); // first mock notification
+    writeS16(gpio, PIN.GRADE, 420);
+    gpio[PIN.TRAINER_MODE] = TrainerMode.SIM;
+    gpio[PIN.SCENE] = Scene.RIDING;
+    frames(5);
+    expect(gpio[PIN.FLAGS]! & HostFlag.TRAINER).toBeTruthy();
+    expect(gpio[PIN.FLAGS]! & HostFlag.MOCK).toBeTruthy();
+    expect(readU16(gpio, PIN.POWER)).toBeGreaterThan(100);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(bluetooth.log.writes.at(-1)?.slice(0, 1)).toEqual([0x11]);
+    expect(bluetooth.log.writes.at(-1)?.[3]).toBe(420 & 0xff);
+    host.disconnect('trainer');
+    frames(1);
+    expect(gpio[PIN.FLAGS]! & HostFlag.TRAINER).toBe(0);
+  });
+
+  it('forwards screenshot requests', () => {
+    const { cart, frames, shots } = setup();
+    cart.send(C2H.SCREENSHOT);
+    frames(4);
+    expect(shots()).toBe(1);
+  });
+});
