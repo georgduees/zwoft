@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Project plan, README and git-flow/SemVer workflow.
+- Project plan, README, MIT license and git-flow/SemVer workflow.
 - Vite + TypeScript host with Vitest unit tests and Playwright browser tests.
 - Web Bluetooth connections for FTMS trainers, power meters, cadence sensors
   and heart-rate straps (ported from pZwift), plus a mock for demos and tests.

@@ -22,7 +22,7 @@ eigene Entwürfe**; keine Namen, Logos oder Assets anderer Spiele und Apps.
 | Sprache UI | Englisch |
 | Browser-Code | TypeScript + Vite |
 | Code-Basis | Zwoft-Carts, UI-Framework und JS-Module aus `../pZwift`, Item-/Bot-Logik aus `../pedal-rally` übernehmen und umbauen; die Quellprojekte bleiben unverändert |
-| Lizenz | eigene Lizenz (vorgesehen: MIT); Mechaniken aus Kart-Racern wie SuperTuxKart nur als Idee, **kein GPL-Code** |
+| Lizenz | MIT; Mechaniken aus Kart-Racern wie SuperTuxKart nur als Idee, **kein GPL-Code** |
 | Plattformen | Strava (Direkt-Upload über OAuth, Token-Tausch auf Uberspace), Garmin Connect (FIT-Import); FIT-Download immer |
 | Versionierung | SemVer, git-flow (`main`, `develop`, `feature/*`, `release/*`, `hotfix/*`), Tags `vX.Y.Z` auf `main` |
 
@@ -208,4 +208,3 @@ Jeder Meilenstein: `feature/*`-Branches → `develop`, danach
 - Trystero bzw. WebRTC-Bibliothek und Nostr-Relays als Fallback bewerten.
 - FIT-Encoder: `@garmin/fitsdk` vs. eigener Encoder.
 - Strava-API: Upload-Ablauf und Rate-Limits, App-Registrierung.
-- Lizenzdatei (MIT) vor der ersten Veröffentlichung bestätigen.
