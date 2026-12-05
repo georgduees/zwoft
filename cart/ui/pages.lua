@@ -3,7 +3,7 @@
 -- include after plugins so plugin
 -- settings come first
 ui.use{
- cfg={{"theme","THEME",7,0,1,1,1,{"DARK","LIGHT"},"sun"}},
+ cfg={{"theme","THEME",7,0,1,1,0,{"DARK","LIGHT"},"sun"}},
  p={settings={
   init=function(s) s.m=ui.menu(#ui.cfg+1) end,
   update=function(s)

@@ -7,8 +7,11 @@ ui={a={},m={},o={},t={},p={},ico={},
  -- fi: fade-in steps left, ld: pending cart load {file,param,step}
  fi=16,
  bay=split"0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5",
+ -- 1 dark (demake look: deep navy, navy
+ -- cards, blue select, orange accent,
+ -- dark grey for road and chip text)
  themes={
-  {0,1,2,3,141,5,6,7,8,137,135,139,12,13,0,15},
+  {129,1,5,3,141,140,6,7,8,137,135,139,12,13,7,15},
   {6,7,129,3,4,15,5,129,8,137,135,139,12,134,7,15}}}
 A,M,O,T=ui.a,ui.m,ui.o,ui.t
 
