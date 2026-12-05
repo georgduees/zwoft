@@ -70,7 +70,7 @@ capital letters.
 | 2 | CONNECT | sensor kind, or 4 for a controller | opens the browser's Bluetooth chooser |
 | 3 | DISCONNECT | sensor kind, or 4/5 for controller slot 0/1 | drops the connection |
 | 4 | SCREENSHOT | – | host downloads the canvas as PNG |
-| 5 | PROFILE | rider kg, height cm − 100, bike kg, trainer difficulty %, FTP / 5, snapshot (0 off, 1 = 10 s, 2 = 30 s, 3 = 60 s), then up to 22 bytes ride title | sent by the ride cart at start; feeds the physics and the trainer grade (docs/physics.md), the ride title and the live pictures |
+| 5 | PROFILE | rider kg, height cm − 100, bike kg, trainer difficulty %, FTP / 5, snapshot (0 off, 1 = 10 s, 2 = 30 s, 3 = 60 s), companions in solo rides (0 off, 1 on), then up to 21 bytes ride title | sent by the ride cart at start; feeds the physics and the trainer grade (docs/physics.md), the ride title and the live pictures |
 | 6 | EXPORT | format (0 = TCX, 1 = FIT) | host downloads the last finished ride |
 | 7 | ROOM | 1 join: route, public (0/1), jersey, code (5–6 chars); 2 leave; 3 lobby | group rides; the host also leaves the room when the menu or summary cart says HELLO |
 

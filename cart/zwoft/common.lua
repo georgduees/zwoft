@@ -67,6 +67,7 @@ ui.use{
   {"diff","DIFFICULTY %",8,0,100,10,50,nil,"gear"},
   {"hud","HUD",6,0,2,1,0,{"FULL","MIN","CLEAN"},"screen"},
   {"snap","SNAPSHOT",15,0,3,1,2,{"OFF","10S","30S","60S"},"screen"},
+  {"bots","COMPANIONS",10,0,1,1,1,{"OFF","ON"},"user"},
   {"jer","JERSEY",9,0,6,1,0,{"ORANGE","BLUE","RED","GREEN","YELLOW","PINK","WHITE"},"user"},
   {"unit","UNIT",5,0,1,1,0,{"KM","MI"},"ruler"},
   {"mode","TRAINER",11,0,1,1,0,{"ERG","SIM"},"gear"},

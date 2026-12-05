@@ -6,6 +6,9 @@ local slots={{"HR","UP"},{"AVG","NP"},{"W'BAL","KCAL"}}
 local jc={ACC,BLU,RED,GRN,YEL,ONACC,TXT}
 -- pedal stroke: left down, mid, right down, mid
 local pf={36,32,38,32}
+-- roadside per route (sprites from pzwift):
+-- 0 tree 1 house 2 rock 6 bush 7 flowers 8 fence
+local sc={split"0,0,6,7,0,1,6",split"1,8,1,6,8,7,1",split"2,0,2,6,0,2,7"}
 
 local function wint(s)
  local a=0
@@ -52,7 +55,7 @@ local function hud_top(s,gr)
  local r,d,w=s.r,s.d,s.w
  local pr=d/r.k%1
  -- whole course: ridden blue, you orange
- rectfill(0,0,127,3,BG)
+ rectfill(0,0,127,3,SUB)
  chart(r,0,0,128,4,pr)
  rectfill(pr*127,0,pr*127+1,3,ACC)
  -- power: w/kg + cadence, big watts with
@@ -161,6 +164,11 @@ local function road(s)
   rectfill(0,47+i*4,127,50+i*4,BLU|TXT<<4)
  end
  fillp()
+ -- clouds drift by as you ride
+ for i=0,4 do
+  local x,y=(i*37-d*60-t()*.5)%170-20,30+i*7%13
+  circfill(x,y,3,TXT) circfill(x+5,y-2,4,TXT) circfill(x+10,y,3,TXT)
+ end
  -- distant hills
  if not s.r.hh then
   s.r.hh={}
@@ -181,6 +189,20 @@ local function road(s)
   line(cx-wd,y,cx+wd,y,st==0 and DARK or SUB2)
   line(cx-wd,y,cx-wd+2,y,TXT)
   line(cx+wd-2,y,cx+wd,y,TXT)
+ end
+ -- roadside things every 10 m, far first,
+ -- left and right in turn, in the road's view
+ for k=12,1,-1 do
+  local y=60+416/(k*10-d%.01*1000+8)
+  local p=(y-60)/67
+  local i=flr(d*100)+k
+  local id=sc[Z.rs][i*3%7+1]
+  local sm=id>6
+  local h=p*(sm and 30 or 36)
+  local w=h*18/(sm and 14 or 18)
+  pal(2,0)
+  sspr(sm and (id-7)*18 or id*18,sm and 50 or 32,18,sm and 14 or 18,64+sin(d*3+(1-p)*.1)*20*(1-p)+(i%2*2-1)*((3+p*55)*1.2+w/2+2)-w/2,y-h,w,h,i%2==0)
+  pal(2,2)
  end
  -- other riders ahead, far ones first:
  -- y and size from 8/(8+metres)
@@ -235,9 +257,9 @@ ui.use{p={
    s.ge=br.real() and 12 or 17 s.dt=ftp()*.7 s.gf=0 s.ph=0 s.op={}
    -- rider profile for the host physics
    -- + ride title (workout or route name)
-   local pf={ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff",ui.get"ftp"\5,ui.get"snap"}
+   local pf={ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff",ui.get"ftp"\5,ui.get"snap",ui.get"bots"}
    local nm=Z.wk>0 and wks[Z.wk][1] or s.r.n
-   for i=1,min(#nm,22) do add(pf,ord(nm,i)) end
+   for i=1,min(#nm,21) do add(pf,ord(nm,i)) end
    br.send(5,pf)
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)

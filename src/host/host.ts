@@ -84,6 +84,8 @@ export class Host {
   readonly group: GroupRide | null;
   readonly companions: Companions;
   private wantCompanions = false;
+  /** the rider's COMPANIONS setting (PROFILE) */
+  private companionsOn = true;
   private greetedMenu = false;
   private tickCount = 0;
 
@@ -342,12 +344,14 @@ export class Host {
         else if (kindIndex >= CONTROLLER_KIND) this.disconnectController(kindIndex - CONTROLLER_KIND);
         break;
       case C2H.PROFILE: {
-        const [kg, cm, bike, difficulty, ftp, snap] = payload;
+        const [kg, cm, bike, difficulty, ftp, snap, companions] = payload;
         if (kg && cm !== undefined && bike && difficulty !== undefined) {
           this.setProfile({ riderKg: kg, heightCm: cm + 100, bikeKg: bike, difficultyPct: difficulty, ftpW: ftp ? ftp * 5 : this.profile.ftpW });
         }
         if (this.recorder) this.recorder.snapEveryS = SNAP_EVERY_S[snap ?? 0] ?? 0;
-        this.recorder?.setTitle(decodeText(payload.slice(6)).toUpperCase().trim());
+        this.companionsOn = companions !== 0;
+        if (!this.companionsOn) this.companions.stop();
+        this.recorder?.setTitle(decodeText(payload.slice(7)).toUpperCase().trim());
         break;
       }
       case C2H.EXPORT: {
@@ -409,7 +413,7 @@ export class Host {
     // companions only in solo rides; a room switches them off
     const solo = !this.group || this.group.client.status === NetStatus.OFF;
     if (!solo) this.companions.stop();
-    else if (this.wantCompanions && !this.companions.active && state.scene === Scene.RIDING) this.companions.start();
+    else if (this.wantCompanions && this.companionsOn && !this.companions.active && state.scene === Scene.RIDING) this.companions.start();
     this.companions.tick(dt, state.scene, state.gradePct, this.profile);
     const recorder = this.recorder;
     if (recorder) {
