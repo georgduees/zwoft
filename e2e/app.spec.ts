@@ -29,12 +29,13 @@ test('shows the room code from the link', async ({ page }) => {
 
 test('connect mock sensors, start the cart and ride with trainer control', async ({ page }) => {
   await page.goto('./?mock=1');
+  await page.getByText('Connect devices here instead').click();
   await page.getByRole('button', { name: /smart trainer/i }).click();
   await expect(page.locator('[data-state="trainer"]')).toHaveText('✔ Mock Trainer');
   await page.getByRole('button', { name: /heart rate/i }).click();
   await expect(page.locator('[data-state="hr"]')).toHaveText('✔ Mock HRM');
 
-  await page.getByRole('button', { name: /start riding/i }).click();
+  await page.locator('#zw-go').click();
   await expect(page.locator('#zw-start')).toBeHidden();
   // menu cart booted and said hello over the bridge
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
@@ -61,6 +62,7 @@ test('connect mock sensors, start the cart and ride with trainer control', async
 
 test('a Zwift Click set drives the whole cart', async ({ page }) => {
   await page.goto('./?mock=1');
+  await page.getByText('Connect devices here instead').click();
   const clickButton = page.getByRole('button', { name: /zwift click/i });
   await clickButton.click();
   await clickButton.click();
@@ -78,7 +80,7 @@ test('a Zwift Click set drives the whole cart', async ({ page }) => {
   await expect(page.locator('#zw-click-buttons')).toHaveText('A');
   await page.evaluate(() => window.__zwoft?.mockClick?.release(1, 'a'));
 
-  await page.getByRole('button', { name: /start riding/i }).click();
+  await page.locator('#zw-go').click();
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(500);
   await tap(1, 'a'); // RIDE -> devices
@@ -100,4 +102,26 @@ test('a Zwift Click set drives the whole cart', async ({ page }) => {
   await tap(1, 'y'); // pause still works after the reconnect
   await expect.poll(() => pin(page, 21)).toBe(2);
   await page.screenshot({ path: 'test-results/click-pause.png' });
+});
+
+test('everything from the cart: the device page opens first and pairs sensors', async ({ page }) => {
+  await page.goto('./?mock=1');
+  await page.keyboard.press('Enter'); // starts the cart
+  await expect(page.locator('#zw-start')).toBeHidden();
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await press(page, 'x'); // TRAINER row is selected on the auto-opened device page
+  await expect.poll(() => pin(page, 3)).toBeGreaterThanOrEqual(1); // trainer flag
+  await press(page, 'ArrowDown', 3);
+  await press(page, 'x'); // HEART RATE
+  await expect.poll(async () => (await pin(page, 3)) & 0b1001).toBe(0b1001);
+  expect(await page.evaluate(() => window.__zwoft?.mockLog?.requests)).toEqual([0x1826, 0x180d]);
+  await page.screenshot({ path: 'test-results/cart-pairing.png' });
+  await press(page, 'ArrowDown', 3); // DONE
+  await press(page, 'x'); // back to home
+  await press(page, 'x'); // RIDE -> devices (now opened from the menu)
+  await press(page, 'ArrowDown', 6);
+  await press(page, 'x'); // CONTINUE -> route
+  await press(page, 'x'); // START
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(2);
 });

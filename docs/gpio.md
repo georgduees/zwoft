@@ -14,7 +14,7 @@ Sources of truth: `src/bridge/layout.ts` (host), `cart/lib/bridge.lua`
 | 0 | 1 | H | protocol version (`1`); `0` = no host, the cart uses demo data |
 | 1 | 1 | H | host tick, increments every poll (liveness) |
 | 2 | 1 | C | running cart: 1 menu, 2 ride, 3 summary |
-| 3 | 1 | H | flags: 1 trainer, 2 power meter, 4 cadence sensor, 8 heart rate available, 16 mock devices, 32 trainer controllable |
+| 3 | 1 | H | flags: 1 trainer, 2 power meter, 4 cadence sensor, 8 heart rate available, 16 mock devices, 32 trainer controllable, 64 Click pod connected |
 | 4–5 | 2 | H | power in W, u16 little-endian, 3 s average |
 | 6 | 1 | H | cadence in rpm, 3 s average |
 | 7 | 1 | H | heart rate in bpm |
@@ -76,7 +76,7 @@ after a user gesture. Keyboard keys count, gamepad buttons do not.
 
 | Type | Name | Payload |
 |---:|---|---|
-| 1 | HELLO | protocol version |
+| 1 | HELLO | protocol version, first (1 = first menu-cart boot of this page visit: the cart opens its device page if nothing is paired) |
 | 2 | DEVICE | sensor kind, state (0 none, 1 connecting, 2 connected, 3 error), name |
 | 3 | TOAST | text (≤ 31 chars), shown as a banner for 2 s |
 | 4 | INPUT | controller event: 1 shift up, 2 shift down, 3 lane right, 4 lane left, 5 Y, 6 Z |

@@ -48,6 +48,7 @@ export const HostFlag = {
   HEART_RATE: 1 << 3,
   MOCK: 1 << 4,
   TRAINER_CONTROL: 1 << 5,
+  CONTROLLER: 1 << 6, // at least one Click pod connected
 } as const;
 
 export const TrainerMode = { OFF: 0, SIM: 1, ERG: 2 } as const;
@@ -71,7 +72,7 @@ export const C2H = {
 
 /** Host -> cart message types. */
 export const H2C = {
-  HELLO: 0x01, // [version]
+  HELLO: 0x01, // [version, first]  first = 1 for the first menu cart boot of this page visit
   DEVICE: 0x02, // [kind, DeviceState, ...name]
   TOAST: 0x03, // [...text]
   INPUT: 0x04, // [InputEvent]  controller event (shift, lane, Y, Z)

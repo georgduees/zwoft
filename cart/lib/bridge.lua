@@ -20,7 +20,7 @@ end
 -- host present?
 function br.on() return peek(g)>0 end
 -- host flag bits: 1 trainer,2 power
--- meter,4 cadence,8 hr,16 mock
+-- meter,4 cadence,8 hr,16 mock,64 click
 function br.has(b) return peek(g+3)&b>0 end
 -- measured power available?
 function br.real() return br.has(3) end
@@ -63,12 +63,14 @@ local function txt(b,i)
  for k=i,#b do s..=chr(b[k]) end
  return s
 end
--- host messages: 2 device (kinds 4-5 =
+-- host messages: 1 hello (b[2]=1: first
+-- boot of this visit -> br.first), 2 device (kinds 4-5 =
 -- click pods), 3 toast, 4 controller
 -- event (1/2 shift up/down, 3/4 lane
 -- right/left, 5 y, 6 z)
 function br.msg(t,b)
- if t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
+ if t==1 then br.first=b[2]==1
+ elseif t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
  elseif t==3 then br.toast=txt(b,1) br.tt=120
  elseif t==4 then add(br.inp,b[1]) end
 end

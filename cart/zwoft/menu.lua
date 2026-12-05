@@ -83,6 +83,11 @@ ui.use{p={
    s.ts.s=mid(dget(8),1,#wks)
   end,
   update=function(s)
+   -- first boot of a visit with nothing paired: devices first
+   if br.first then
+    br.first=false
+    if not br.has(79) then ui.open("pairing",1) return end
+   end
    if btnp(0) then Z.tab=(Z.tab-2)%4+1 end
    if btnp(1) then Z.tab=Z.tab%4+1 end
    if Z.tab==2 then ui.nav(s.ts) elseif Z.tab==3 then ui.nav(s.es) end
@@ -98,7 +103,8 @@ ui.use{p={
    tabs[Z.tab](s)
   end},
  pairing={
-  init=function(s) s.m=ui.menu(7) end,
+  -- a: opened automatically, continue returns home
+  init=function(s,a) s.m=ui.menu(7) s.au=a end,
   update=function(s)
    ui.nav(s.m)
    local c=s.m.s
@@ -107,7 +113,7 @@ ui.use{p={
    if btnp(5) then
     -- the host opens the browser device chooser
     -- (kind 4 = next zwift click pod)
-    if c<6 then br.send(2,{c-1}) elseif c==7 then ui.open("route") end
+    if c<6 then br.send(2,{c-1}) elseif c==7 then if s.au then ui.back() else ui.open("route") end end
    end
   end,
   draw=function(s)
@@ -129,7 +135,7 @@ ui.use{p={
     M.row(x,y,w,h,f,split"bolt,bolt,gear,heart,gear"[i],v,tx,({SUB,SUB,GRN,RED})[st])
    end)
    M.row(3,80,122,11,s.m.s==6,"gear","TRAINER MODE","< "..ui.lbl"mode".." >",ACC)
-   M.button("CONTINUE",3,94,122,14,s.m.s==7,"bolt")
+   M.button(s.au and "DONE" or "CONTINUE",3,94,122,14,s.m.s==7,"bolt")
   end},
  route={
   update=function(s)

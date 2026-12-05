@@ -11,8 +11,8 @@ versions.
 
 ## How it works
 
-The start page only connects your sensors; everything else happens inside
-the PICO-8 cart. The cart and the browser talk through PICO-8's 128 GPIO
+Press Start and everything happens inside the PICO-8 cart, including
+pairing your trainer, heart-rate strap and Zwift Click (DEVICES page). The cart and the browser talk through PICO-8's 128 GPIO
 pins: live sensor values flow into the cart, grade and ERG targets flow
 back to the trainer, and a small mailbox carries commands such as "connect
 heart rate" ([protocol](docs/gpio.md)).

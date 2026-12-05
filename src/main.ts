@@ -136,8 +136,16 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-kind]')
     void (kind === 'controller' ? host.connectController() : host.connect(kind as SensorKind));
   });
 }
-$('#zw-go')?.addEventListener('click', () => {
+function startCart(): void {
   $('#zw-start')?.setAttribute('hidden', '');
   window.p8_create_audio_context?.();
   window.p8_run_cart?.();
+}
+$('#zw-go')?.addEventListener('click', startCart);
+$('#zw-go')?.focus();
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !$('#zw-start')?.hidden && !(event.target as HTMLElement).closest('.zw-more')) {
+    event.preventDefault();
+    startCart();
+  }
 });

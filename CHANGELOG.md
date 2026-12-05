@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   new device chooser and reports "lost"/"back" in the cart.
 - Device page in the cart: a CLICK row pairs the pods and shows how many are
   connected.
+- Cart-first start: the start page is a single Start button (Enter works
+  too); on the first start of a visit with nothing paired the cart opens
+  its device page. The HTML device buttons remain as a collapsible fallback.
 
 ### Fixed
 
