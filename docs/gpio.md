@@ -94,6 +94,13 @@ added, so touch and gamepad input are not overwritten.
 Click buttons are not a user gesture for the browser: pairing and sharing
 still need a key press, click or tap.
 
+Dropped links (a pod falls asleep, a strap leaves range) are reconnected by
+the host in the background without a new chooser (retries after 1, 2, 3,
+then every 5 s); meanwhile the device state is "connecting" and its held
+buttons are released. After a chooser closes the host hands the keyboard
+focus back to the cart, because the PICO-8 player ignores input once
+something outside the canvas had focus.
+
 ## Trainer control
 
 The host derives FTMS commands from pins 16–21, at most one per second:

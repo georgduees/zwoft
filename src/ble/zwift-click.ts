@@ -99,19 +99,28 @@ export interface ClickConnection {
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Opens the chooser for a Click pod (needs a user gesture) and starts button notifications. */
-export async function connectZwiftClick(
-  bluetooth: BluetoothLike,
+/** Opens the chooser for a Click pod (needs a user gesture). */
+export function pickClick(bluetooth: BluetoothLike): Promise<BluetoothDevice> {
+  return bluetooth.requestDevice({
+    filters: [{ services: [CLICK_V2_SERVICE] }, { services: [CLICK_V1_SERVICE] }],
+    optionalServices: [CLICK_V2_SERVICE, CLICK_V1_SERVICE],
+  });
+}
+
+/**
+ * Connects to a chosen Click pod, sends the handshake and starts button
+ * notifications. Works again after the pod slept, without a user gesture.
+ */
+export async function openClick(
+  device: BluetoothDevice,
   onButtons: (buttons: ClickButtons) => void,
   onDisconnect: () => void = () => {},
   onLocked: () => void = () => {},
 ): Promise<ClickConnection> {
-  const device = await bluetooth.requestDevice({
-    filters: [{ services: [CLICK_V2_SERVICE] }, { services: [CLICK_V1_SERVICE] }],
-    optionalServices: [CLICK_V2_SERVICE, CLICK_V1_SERVICE],
-  });
+  const cleanups: (() => void)[] = [];
   const disconnected = () => {
     device.removeEventListener('gattserverdisconnected', disconnected);
+    for (const cleanup of cleanups.splice(0)) cleanup();
     onDisconnect();
   };
   device.addEventListener('gattserverdisconnected', disconnected);
@@ -132,14 +141,20 @@ export async function connectZwiftClick(
     const asyncChar = await service.getCharacteristic(CLICK_ASYNC);
     const rx = await service.getCharacteristic(CLICK_SYNC_RX);
     const tx = await service.getCharacteristic(CLICK_SYNC_TX);
-    asyncChar.addEventListener('characteristicvaluechanged', (event) => {
+    const onAsync = (event: Event) => {
       const buttons = parseClickButtons((event.target as BluetoothRemoteGATTCharacteristic).value as DataView);
       if (buttons) onButtons(buttons);
-    });
-    tx.addEventListener('characteristicvaluechanged', (event) => {
+    };
+    const onTx = (event: Event) => {
       const bytes = toBytes((event.target as BluetoothRemoteGATTCharacteristic).value as DataView);
       if (bytes[0] === 0xff && bytes[1] === 0x03) onLocked();
-    });
+    };
+    asyncChar.addEventListener('characteristicvaluechanged', onAsync);
+    tx.addEventListener('characteristicvaluechanged', onTx);
+    cleanups.push(
+      () => asyncChar.removeEventListener('characteristicvaluechanged', onAsync),
+      () => tx.removeEventListener('characteristicvaluechanged', onTx),
+    );
     await asyncChar.startNotifications();
     await tx.startNotifications();
     const write = (bytes: number[]) => rx.writeValueWithResponse(new Uint8Array(bytes));
@@ -155,6 +170,7 @@ export async function connectZwiftClick(
     return { name: device.name ?? 'Zwift Click', deviceId: device.id, version, disconnect: () => gatt.disconnect() };
   } catch (error) {
     device.removeEventListener('gattserverdisconnected', disconnected);
+    for (const cleanup of cleanups.splice(0)) cleanup();
     if (gatt.connected) gatt.disconnect();
     throw error;
   }

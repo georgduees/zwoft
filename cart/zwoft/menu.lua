@@ -98,26 +98,38 @@ ui.use{p={
    tabs[Z.tab](s)
   end},
  pairing={
-  init=function(s) s.m=ui.menu(6) end,
+  init=function(s) s.m=ui.menu(7) end,
   update=function(s)
    ui.nav(s.m)
    local c=s.m.s
    if btnp(4) then ui.back() end
-   if c==5 and (btnp(0) or btnp(1)) then ui.set("mode",1-ui.get"mode") end
+   if c==6 and (btnp(0) or btnp(1)) then ui.set("mode",1-ui.get"mode") end
    if btnp(5) then
     -- the host opens the browser device chooser
-    if c<5 then br.send(2,{c-1}) elseif c==6 then ui.open("route") end
+    -- (kind 4 = next zwift click pod)
+    if c<6 then br.send(2,{c-1}) elseif c==7 then ui.open("route") end
    end
   end,
   draw=function(s)
    T.screen("DEVICES",1,br.on() and "X PAIR  O BACK" or "NO HOST: DEMO DATA")
-   O.list(split"TRAINER,POWER,CADENCE,HEART RATE",s.m,3,15,122,13,2,function(v,x,y,w,h,f,i)
+   O.list(split"TRAINER,POWER,CADENCE,HEART RATE,CLICK",s.m,3,15,122,11,2,function(v,x,y,w,h,f,i)
     local d=br.dev[i]
     local st=d[1]+1
-    M.row(x,y,w,h,f,split"bolt,bolt,gear,heart"[i],v,({"X PAIR","...",sub(d[2],1,14),"ERROR"})[st],({SUB,SUB,GRN,RED})[st])
+    local tx=({"X PAIR","...",sub(d[2],1,14),"ERROR"})[st]
+    if i==5 then
+     -- both click pods: dev 5 and 6
+     local n,c=0,0
+     for k=5,6 do
+      local e=br.dev[k][1]
+      if e==2 then n+=1 elseif e==1 then c+=1 end
+     end
+     st=n>0 and 3 or c>0 and 2 or 1
+     tx=n>0 and "OK "..n.."/2" or c>0 and "..." or "X PAIR"
+    end
+    M.row(x,y,w,h,f,split"bolt,bolt,gear,heart,gear"[i],v,tx,({SUB,SUB,GRN,RED})[st])
    end)
-   M.row(3,77,122,12,s.m.s==5,"gear","TRAINER MODE","< "..ui.lbl"mode".." >",ACC)
-   M.button("CONTINUE",3,93,122,16,s.m.s==6,"bolt")
+   M.row(3,80,122,11,s.m.s==6,"gear","TRAINER MODE","< "..ui.lbl"mode".." >",ACC)
+   M.button("CONTINUE",3,94,122,14,s.m.s==7,"bolt")
   end},
  route={
   update=function(s)
