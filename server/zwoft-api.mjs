@@ -10,17 +10,27 @@
 //   POST /strava/upload?name=&type=  body: FIT bytes, Authorization: Bearer
 //                                       -> Strava upload status
 //   GET  /strava/upload/:id          Authorization: Bearer -> upload status
+//   GET  /rooms                      -> public group-ride rooms (lobby)
+//   GET  /r/:code                    -> link preview page (OpenGraph) that
+//                                       forwards to the game with #code
+//   WS   /rooms/ws                   -> group-ride rooms (server/rooms.mjs,
+//                                       protocol in server/protocol.mjs)
 //
 // Config (environment or ~/zwoft-api/strava.env): STRAVA_CLIENT_ID,
-// STRAVA_CLIENT_SECRET, PORT (3210), PUBLIC_URL, ALLOWED_ORIGINS
+// STRAVA_CLIENT_SECRET, PORT (3210), PUBLIC_URL, SITE_URL, ALLOWED_ORIGINS
 // (comma separated), STRAVA_BASE (tests).
 
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { NET_VERSION } from './protocol.mjs';
+import { Rooms } from './rooms.mjs';
+import { acceptWebSocket } from './websocket.mjs';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
+/** ping interval; connections silent for 3 intervals are dropped */
+export const PING_MS = 20_000;
 const MAX_UPLOAD = 25 * 1024 * 1024;
 
 /** Reads KEY=VALUE lines (comments and blanks ignored). */
@@ -40,6 +50,7 @@ export function loadConfig(env = process.env) {
   return {
     port: Number(merged.PORT ?? 3210),
     publicUrl: (merged.PUBLIC_URL ?? 'https://andor.uber.space/zwoft-api').replace(/\/$/, ''),
+    siteUrl: merged.SITE_URL ?? 'https://www.duees.de/zwoft/',
     clientId: merged.STRAVA_CLIENT_ID ?? '',
     clientSecret: merged.STRAVA_CLIENT_SECRET ?? '',
     stravaBase: (merged.STRAVA_BASE ?? 'https://www.strava.com').replace(/\/$/, ''),
@@ -78,6 +89,27 @@ function allowedReturn(url, config) {
 }
 
 const b64url = (s) => Buffer.from(s).toString('base64url');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Link preview for a room: OpenGraph tags, then on to the game. */
+function previewPage(config, code, info) {
+  const target = `${config.siteUrl}#${code}`;
+  const who = info?.names.length ? `${info.names.slice(0, 4).join(', ')}${info.names.length > 4 ? ` +${info.names.length - 4}` : ''} riding now` : 'Pixel indoor cycling with your smart trainer';
+  const title = `Ride with me on Zwoft · room ${code}`;
+  const image = new URL('og/zwoft.png', config.siteUrl).href;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(who)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Zwoft">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(who)}">
+<meta property="og:url" content="${esc(`${config.publicUrl}/r/${code}`)}">
+<meta property="og:image" content="${esc(image)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta http-equiv="refresh" content="0; url=${esc(target)}">
+</head><body style="background:#111d35;color:#fff1e8;font-family:monospace">
+<p><a style="color:#ff6c24" href="${esc(target)}">Join room ${esc(code)} on Zwoft</a></p>
+<script>location.replace(${JSON.stringify(target)})</script></body></html>`;
+}
 
 /** Keeps only what the browser needs from Strava's token response. */
 const tokens = (t) => ({
@@ -96,7 +128,8 @@ export function createServer(config = loadConfig()) {
     return { status: response.status, body };
   }
 
-  return http.createServer(async (req, res) => {
+  const rooms = new Rooms();
+  const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://local');
     const origin = req.headers.origin;
     const cors = origin && config.allowedOrigins.includes(origin)
@@ -108,7 +141,18 @@ export function createServer(config = loadConfig()) {
         return;
       }
       if (url.pathname === '/health') {
-        json(res, 200, { ok: true, version: VERSION, strava: configured }, cors);
+        json(res, 200, { ok: true, version: VERSION, strava: configured, net: NET_VERSION }, cors);
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/rooms') {
+        json(res, 200, rooms.list(), { ...cors, 'cache-control': 'no-store' });
+        return;
+      }
+      const room = url.pathname.match(/^\/r\/([A-Za-z0-9]{5,6})$/);
+      if (req.method === 'GET' && room) {
+        const code = room[1].toUpperCase();
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(previewPage(config, code, rooms.info(code)));
         return;
       }
       if (url.pathname.startsWith('/strava/') && !configured) {
@@ -187,6 +231,31 @@ export function createServer(config = loadConfig()) {
       if (!error.status) console.error(error);
     }
   });
+
+  server.on('upgrade', (req, socket) => {
+    const origin = req.headers.origin;
+    const path = new URL(req.url ?? '/', 'http://local').pathname;
+    if (path !== '/rooms/ws' || (origin && !config.allowedOrigins.includes(origin))) {
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      return;
+    }
+    const conn = acceptWebSocket(req, socket);
+    if (!conn) return;
+    conns.add(conn);
+    conn.on('close', () => conns.delete(conn));
+    rooms.attach(conn);
+  });
+  const conns = new Set();
+  const heartbeat = setInterval(() => {
+    for (const conn of conns) {
+      if (Date.now() - conn.lastSeen > PING_MS * 3) conn.close(1001);
+      else conn.ping();
+    }
+  }, PING_MS);
+  heartbeat.unref();
+  server.on('close', () => { clearInterval(heartbeat); for (const conn of conns) conn.close(1001); });
+  server.rooms = rooms;
+  return server;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

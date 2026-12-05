@@ -1,0 +1,41 @@
+// Counts PICO-8 tokens per cart (approximation of PICO-8's rules: names,
+// numbers, strings, operators and keywords count 1; end, local, closing
+// brackets, , . : ; and comments are free; a minus before a number is part
+// of it). Resolves #include like PICO-8. Usage: node scripts/tokens.mjs
+import fs from 'node:fs';
+import path from 'node:path';
+
+const dir = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'cart');
+const LIMIT = 8192;
+const FREE = new Set(['end', 'local', ')', ']', '}', ',', '.', ':', ';']);
+
+function source(file) {
+  const text = fs.readFileSync(path.join(dir, file), 'utf8');
+  const lua = file.endsWith('.p8') ? text.split('__lua__')[1]?.split(/\n__\w+__/)[0] ?? '' : text;
+  return lua.replace(/^#include (.+)$/gm, (_, f) => source(f.trim()));
+}
+
+export function count(lua) {
+  const code = lua.replace(/--\[\[[\s\S]*?\]\]/g, ' ').replace(/--[^\n]*/g, ' ');
+  const re = /\[\[[\s\S]*?\]\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|0x[\da-f.]+|0b[01.]+|\d+\.?\d*(?:e-?\d+)?|\.\d+|[A-Za-z_]\w*|\.\.\.|\.\.=?|[<>=!~]=|>>>?=?|<<>|>><|<<=?|\/\/=?|\\=|[+\-*\/%^&|@$#]=?|\S/gi;
+  let n = 0;
+  let prev = '';
+  for (const m of code.matchAll(re)) {
+    const t = m[0];
+    if (FREE.has(t)) { prev = t; continue; }
+    // "-5": the minus is part of the number unless it follows a value
+    if (/^[\d.]/.test(t) && prev === '-' ) { prev = t; continue; }
+    n++;
+    prev = t;
+  }
+  return n;
+}
+
+const carts = fs.readdirSync(dir).filter((f) => f.endsWith('.p8'));
+let over = false;
+for (const cart of carts) {
+  const n = count(source(cart));
+  over ||= n > LIMIT;
+  console.log(`${cart.padEnd(16)} ${String(n).padStart(5)} / ${LIMIT}  (${LIMIT - n} free)`);
+}
+process.exitCode = over ? 1 : 0;

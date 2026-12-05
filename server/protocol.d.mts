@@ -1,0 +1,29 @@
+export const NET_VERSION: number;
+export const MsgType: { JOIN: 1; STATE: 2; LEAVE: 3; WELCOME: 0x81; PEER: 0x82; GONE: 0x83; PEER_STATE: 0x84; ERROR: 0x85 };
+export const ErrorCode: { VERSION: 1; FULL: 2; BAD: 3 };
+export const StateFlag: { PAUSED: 1 };
+export const CODE_LEN: number;
+export const NAME_MAX: number;
+
+export interface RiderState {
+  distanceM: number;
+  speedKmh: number;
+  powerW: number;
+  heartRate: number;
+  cadenceRpm: number;
+  wattsPerKg: number;
+  flags: number;
+}
+export type NetMessage =
+  | { type: 1; version?: number; code: string; route: number; jersey: number; public: boolean; name: string }
+  | { type: 2; state: RiderState }
+  | { type: 3 }
+  | { type: 0x81; version?: number; id: number; route: number; code: string }
+  | { type: 0x82; id: number; jersey: number; name: string }
+  | { type: 0x83; id: number }
+  | { type: 0x84; id: number; state: RiderState }
+  | { type: 0x85; code: number };
+
+export function cleanName(name: unknown): string;
+export function encode(msg: NetMessage): Uint8Array<ArrayBuffer>;
+export function decode(bytes: Uint8Array | ArrayBuffer): NetMessage | null;

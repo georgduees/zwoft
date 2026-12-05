@@ -7,8 +7,9 @@ export interface ZwoftApiConfig {
   clientSecret: string;
   stravaBase: string;
   allowedOrigins: string[];
+  siteUrl?: string;
 }
 export const VERSION: string;
 export function readEnvFile(file: string): Record<string, string>;
 export function loadConfig(env?: Record<string, string | undefined>): ZwoftApiConfig;
-export function createServer(config?: ZwoftApiConfig): Server;
+export function createServer(config?: ZwoftApiConfig): Server & { rooms: import('./rooms.mjs').Rooms };
