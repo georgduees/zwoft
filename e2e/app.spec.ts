@@ -199,3 +199,24 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
   await gifFile.saveAs('test-results/timelapse.gif');
   await page.screenshot({ path: 'test-results/ride-page.png', fullPage: true });
 });
+
+test('CRIT against bots starts from the group tab', async ({ page }) => {
+  await page.goto('./?mock=1');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await press(page, 'ArrowDown', 6); // DONE on the auto-opened device page
+  await press(page, 'x');
+  await press(page, 'ArrowRight', 2); // GROUP tab
+  await press(page, 'ArrowDown', 2); // CRIT VS BOTS
+  await press(page, 'x');
+  await press(page, 'ArrowDown', 6);
+  await press(page, 'x'); // CONTINUE -> route (locked to the circuit)
+  await press(page, 'x'); // START
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(2);
+  await expect.poll(() => page.evaluate(() => window.__zwoft?.host.crit.phase)).toBe(1); // warm-up
+  await expect.poll(() => page.evaluate(() => window.__zwoft?.host.crit.race?.riders.size)).toBe(8);
+  // seven bots in the rider slots, none of them the solo companions
+  await expect.poll(() => pin(page, 28)).toBeGreaterThanOrEqual(210);
+  await page.screenshot({ path: 'test-results/crit-warmup.png' });
+});
