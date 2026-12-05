@@ -20,6 +20,7 @@ import { TrainerControl } from './trainer-control';
 import { gearRatio } from './gears';
 import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride';
 import { Recorder, SNAP_EVERY_S } from '../record/recorder';
+import { GroupRide, type GroupOptions } from './group';
 import type { Ride } from '../record/ride';
 import type { RideStore } from '../record/store';
 
@@ -55,6 +56,8 @@ export interface HostOptions {
   log?: (message: string, error?: unknown) => void;
   /** clock, injectable for tests */
   now?: () => number;
+  /** group rides (AUSFAHRT); without, ROOM messages are ignored */
+  group?: GroupOptions;
 }
 
 const NONE: DeviceInfo = { state: DeviceState.NONE, name: '' };
@@ -75,6 +78,7 @@ export class Host {
   profile: RiderProfile = { ...DEFAULT_PROFILE };
   private lastTick: number | null = null;
   readonly recorder: Recorder | null;
+  readonly group: GroupRide | null;
   private greetedMenu = false;
   private tickCount = 0;
 
@@ -84,6 +88,7 @@ export class Host {
     private readonly options: HostOptions = {},
   ) {
     this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H);
+    this.group = options.group ? new GroupRide(gpio, this.mailbox, { toast: (t) => this.toast(t), now: options.now, ...options.group }) : null;
     this.now = options.now ?? (() => performance.now());
     this.control.difficultyPct = this.profile.difficultyPct;
     this.recorder = options.store
@@ -301,6 +306,7 @@ export class Host {
     if (this.hub.current('heartRate', now) !== undefined) f |= HostFlag.HEART_RATE;
     if (this.options.mock) f |= HostFlag.MOCK;
     if (this.clickLinks.some((l) => l?.connection)) f |= HostFlag.CONTROLLER;
+    if ((this.group?.draft ?? 0) > 0.05) f |= HostFlag.DRAFT;
     return f;
   }
 
@@ -315,6 +321,7 @@ export class Host {
         this.mailbox.send(H2C.HELLO, [PROTOCOL_VERSION, first ? 1 : 0]);
         SENSOR_KINDS.forEach((k, i) => { if (this.devices[k].state !== DeviceState.NONE) this.sendDevice(i, this.devices[k]); });
         this.controllers.forEach((c, slot) => { if (c.state !== DeviceState.NONE) this.sendDevice(CONTROLLER_KIND + slot, c); });
+        this.group?.hello(payload[0] === CartId.RIDE, payload[0] === CartId.MENU);
         break;
       }
       case C2H.CONNECT:
@@ -340,6 +347,9 @@ export class Host {
         else this.toast('no ride to export');
         break;
       }
+      case C2H.ROOM:
+        this.group?.handle(payload);
+        break;
       case C2H.SCREENSHOT:
         this.options.onScreenshot?.();
         break;
@@ -370,10 +380,18 @@ export class Host {
       if (power === undefined && cadence !== undefined && state.gear) {
         this.physics.fromCadence(cadence, gearRatio(state.gear), dt);
       } else {
-        this.physics.step(readU16(this.gpio, PIN.RIDER_POWER), state.gradePct, dt, this.profile);
+        this.physics.step(readU16(this.gpio, PIN.RIDER_POWER), state.gradePct, dt, this.profile, this.group?.draft ?? 0);
       }
     }
     writeU16(this.gpio, PIN.RIDE_SPEED, Math.round(this.physics.speedMps * 3.6 * 100));
+    this.group?.tick(now, {
+      scene: state.scene,
+      speedKmh: this.physics.speedMps * 3.6,
+      powerW: readU16(this.gpio, PIN.RIDER_POWER),
+      heartRate: this.hub.current('heartRate', now) ?? 0,
+      cadenceRpm: this.hub.current('cadenceRpm', now) ?? 0,
+      riderKg: this.profile.riderKg,
+    });
     const recorder = this.recorder;
     if (recorder) {
       const finished = recorder.last;

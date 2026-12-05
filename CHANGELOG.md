@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-05
+
+### Added
+- Group rides (AUSFAHRT): the menu's GROUP tab starts a new public or
+  private ride (5-character room code), lists public rooms (lobby) and
+  offers the room from a link (`…/zwoft/#CODE`). Everyone in the room rides
+  the same route endlessly; the other riders appear on the road in their
+  jersey colour, nearby ones with their name, and in the leaderboard. The
+  HUD shows the room code, riders and DRAFT.
+- Slipstream: riding close behind others saves air drag (about 25 % on the
+  wheel, more in a bunch), so you get faster at the same power.
+- Rider name (start page) and jersey colour (setting JERSEY).
+- zwoft-api 0.2.0: rooms over a WebSocket with a small binary protocol,
+  relay with interest management, lobby list and link previews
+  (`/r/CODE`) that name who is riding.
+- `scripts/tokens.mjs` counts PICO-8 tokens per cart.
+
+### Changed
+- The menu's EVENTS tab (example dates without function) became GROUP.
+- No 10× demo speed-up in group rides (positions are shared).
+
 ## [0.4.0] - 2026-12-05
 
 ### Added
@@ -131,7 +152,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions: CI (typecheck, unit and browser tests) and GitHub Pages
   deployment for releases on `main`.
 
-[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/georgduees/zwoft/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/georgduees/zwoft/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/georgduees/zwoft/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/georgduees/zwoft/compare/v0.1.0...v0.2.0

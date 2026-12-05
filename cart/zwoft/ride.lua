@@ -3,6 +3,8 @@
 -- hands the result to the summary cart
 local slots={{"HR","SPD"},{"AVG","NP"},{"W'BAL","KCAL"}}
 local rv={{"BOLT",1.12},{"PIXIE",1.05},{"TURBO",.96},{"MOSS",.9},{"COG",.8}}
+-- jersey colours (setting JERSEY)
+local jc={ACC,BLU,RED,GRN,YEL,ONACC,TXT}
 
 local function wint(s)
  local a=0
@@ -11,9 +13,11 @@ local function wint(s)
   a+=s.wb[i]
  end
 end
+-- group rides loop the route
 local function grade(s)
  local r=s.r
- return (prof(r,min(s.d/r.k,1)+.01)-prof(r,s.d/r.k))*300*r.a
+ local p=s.d/r.k%1
+ return (prof(r,p+.01)-prof(r,p))*300*r.a
 end
 -- 0..1 -> two digits
 local function q(v)
@@ -40,7 +44,7 @@ end
 -- + power, minimap top-right
 local function hud_top(s,gr)
  local r,d,w=s.r,s.d,s.w
- local pr=min(d/r.k,1)
+ local pr=d/r.k%1
  -- stats + big power
  A.shade(26,0,74,26)
  -- gear: number + position bar, flashes on a shift
@@ -88,11 +92,16 @@ local function hud_top(s,gr)
  circfill(114+cos(pr)*rr*1.3,13+sin(pr)*rr,1,TXT)
  A.text(flr(max(gr,0)).."%",126,19,TXT,2)
 end
--- rivals ride at fixed speed factors; rank by distance
+-- solo: rivals at fixed speed factors;
+-- group: the riders around you. by distance
 local function board(s)
- local lb={{"YOU",s.d+.001}}
- for r in all(rv) do add(lb,{r[1],s.d*r[2]}) end
- for i=1,5 do for j=1,6-i do
+ local lb={{"YOU",s.d+.00001}}
+ if s.gc then
+  for o in all(br.riders()) do add(lb,{br.nm[o.id] or "...",s.d+o.r/1000}) end
+ else
+  for r in all(rv) do add(lb,{r[1],s.d*r[2]}) end
+ end
+ for i=1,#lb do for j=1,#lb-i do
   if lb[j][2]<lb[j+1][2] then lb[j],lb[j+1]=lb[j+1],lb[j] end
  end end
  return lb
@@ -117,7 +126,7 @@ local function hud_bottom(s)
  end
  A.shade(99,28,29,47)
  local lb=s.lb
- for k=1,6 do
+ for k=1,min(#lb,6) do
   local y=29+(k-1)*7
   local me=lb[k][1]=="YOU"
   -- you: orange row, like the big games
@@ -131,7 +140,7 @@ local function hud_bottom(s)
  A.text(sl[2]..":"..b,44,113,TXT)
  A.text(s.de.."M",100,113,SUB)
  chart(s.r,2,120,124,7)
- local mx=2+min(s.d/s.r.k,1)*123
+ local mx=2+s.d/s.r.k%1*123
  line(mx,119,mx,127,TXT)
 end
 local hz={0x5050,0x5a5a}
@@ -160,7 +169,32 @@ local function road(s)
   line(cx-wd,y,cx-wd+2,y,TXT)
   line(cx+wd-2,y,cx+wd,y,TXT)
  end
+ -- other riders ahead, far ones first:
+ -- y and size from 8/(8+metres)
+ local l=br.riders()
+ for i=1,#l do for j=i+1,#l do
+  if l[j].r>l[i].r then l[i],l[j]=l[j],l[i] end
+ end end
+ for o in all(l) do
+  local r=o.r
+  if r>.6 and r<150 then
+   local k=8/(8+r)
+   local y=60+52*k
+   local p=(y-60)/67
+   local z=16*k
+   local x=64+sin(d*3+(1-p)*.1)*20*(1-p)+(o.id*3%5-2)*(3+p*55)*.3
+   pal(9,jc[o.j%7+1])
+   sspr(o.p and 0 or flr(et*4+o.id)%2*16,16,16,16,x-z/2,y-z,z,z)
+   pal(9,9)
+   if r<25 then
+    local n=br.nm[o.id] or ""
+    print(n,x-#n*2,y-z-6,TXT)
+   end
+  end
+ end
+ pal(9,jc[ui.get"jer"+1])
  spr(flr(et*s.cad/30)%2==0 and 32 or 34,56,96,2,2)
+ pal(9,9)
 end
 
 ui.use{p={
@@ -169,8 +203,15 @@ ui.use{p={
   -- 60hz: input+sim, 30hz: scene redraw, 1hz: readouts+board
   fps=30,
   init=function(s)
-   local p=split(stat(6))
+   -- route,workout,room code,public
+   local p=split(stat(6),",",false)
    Z.rs=tonum(p[1]) or 1 Z.wk=tonum(p[2]) or 0
+   s.gc=p[3]!="" and p[3] or nil
+   if s.gc then
+    local m={1,Z.rs,tonum(p[4]) or 0,ui.get"jer"}
+    for i=1,#s.gc do add(m,ord(s.gc,i)) end
+    br.send(7,m)
+   end
    s.r=routes[Z.rs] s.d=0 s.et=0
    s.hud=ui.get"hud" s.pg=1
    -- virtual gear 1-24, 12 = real grade
@@ -202,6 +243,10 @@ ui.use{p={
    s.gf=max(s.gf-1,0)
    -- up or click y: pause
    if btnp(2) or br.key(5) then ui.open("pause",s) return end
+   -- group: the room's route wins (link joins)
+   local n=br.net
+   if s.gc and n and n[1]==2 and n[2]>0 and n[2]!=Z.rs and s.d<.05 then Z.rs=n[2] s.r=routes[Z.rs] end
+   poke4(0x5f8c,s.d)
    s.et+=1/60
    local tw=ftp()*(.8+.35*sin(s.et/25))
    if Z.wk>0 then
@@ -237,7 +282,8 @@ ui.use{p={
    local gr=grade(s)
    -- erg only in workouts with trainer mode erg, else sim
    br.ride(gr,Z.wk>0 and ui.get"mode"==0 and 2 or 1,tw,1,s.ge,max(s.w))
-   local ds=rl and 1 or ZK.ds
+   -- demo speed-up only when riding alone
+   local ds=(rl or s.gc) and 1 or ZK.ds
    -- speed: host physics, else a rough stand-in
    local v=br.on() and br.spd() or max(8,20+s.w/ftp()*15-gr*1.5)
    s.v=v
@@ -251,12 +297,20 @@ ui.use{p={
    -- zone change: bounce the power number
    if s.zl and z!=s.zl then s.zb=8 end
    s.zl=z s.zb=max((s.zb or 0)-1,0)
-   if Z.wk==0 and s.d>=s.r.k then fin(s) end
+   if Z.wk==0 and not s.gc and s.d>=s.r.k then fin(s) end
   end,
   draw=function(s)
    cls(BG)
    road(s)
    if s.hud<2 then hud_top(s,grade(s)) end
+   -- group: room code, riders, slipstream
+   if s.gc then
+    local n=br.net or {1}
+    A.shade(0,14,25,17)
+    A.text(s.gc,2,16,SUB)
+    A.text(n[1]==2 and 1+peek(0x5f9b).." IN" or n[1]==3 and "ERROR" or "...",2,23,n[1]==2 and TXT or RED)
+    if br.has(128) then A.text("DRAFT",30,27,GRN) end
+   end
    if s.hud==0 then hud_bottom(s) end
   end},
  pause={

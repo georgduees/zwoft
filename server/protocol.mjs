@@ -1,0 +1,114 @@
+// Zwoft room protocol v1: small binary messages over a WebSocket (later
+// also WebRTC data channels). Byte 0 is the message type; numbers are
+// little endian. Shared by the browser (src/net/) and zwoft-api.
+//
+// client -> server
+//   JOIN  0x01 ver u8, code 6 ASCII (0-padded), route u8, jersey u8,
+//              public u8, name ASCII (rest, <= 8: A-Z 0-9 - . _)
+//   STATE 0x02 STATE_BODY
+//   LEAVE 0x03
+// server -> client
+//   WELCOME 0x81 ver u8, your id u8, route u8, code 6 ASCII
+//   PEER    0x82 id u8, jersey u8, name ASCII (rest)
+//   GONE    0x83 id u8
+//   STATE   0x84 id u8, STATE_BODY
+//   ERROR   0x85 code u8 (ErrorCode)
+//
+// STATE_BODY (12 bytes): distance u32 decimeters, speed u16 km/h*100,
+//   power u16 W, heart rate u8, cadence u8, W/kg*10 u8, flags u8 (StateFlag)
+
+export const NET_VERSION = 1;
+export const MsgType = {
+  JOIN: 0x01, STATE: 0x02, LEAVE: 0x03,
+  WELCOME: 0x81, PEER: 0x82, GONE: 0x83, PEER_STATE: 0x84, ERROR: 0x85,
+};
+export const ErrorCode = { VERSION: 1, FULL: 2, BAD: 3 };
+export const StateFlag = { PAUSED: 1 };
+export const CODE_LEN = 6;
+export const NAME_MAX = 8;
+const STATE_LEN = 12;
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+/** Names as the PICO-8 font can draw them: A-Z 0-9 - . _, at most NAME_MAX. */
+export function cleanName(name) {
+  const s = String(name ?? '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+    .replace(/ß/g, 'SS').replace(/\s+/g, '_').replace(/[^A-Z0-9._-]/g, '').slice(0, NAME_MAX);
+  return s || 'RIDER';
+}
+
+const code6 = (code) => [...String(code).padEnd(CODE_LEN, '\0').slice(0, CODE_LEN)].map((c) => c.charCodeAt(0) & 0x7f);
+const readCode = (b, i) => String.fromCharCode(...b.subarray(i, i + CODE_LEN)).replace(/\0+$/, '');
+
+function writeState(view, at, s) {
+  view.setUint32(at, Math.max(0, Math.round(s.distanceM * 10)), true);
+  view.setUint16(at + 4, Math.min(65535, Math.max(0, Math.round(s.speedKmh * 100))), true);
+  view.setUint16(at + 6, Math.min(65535, Math.max(0, Math.round(s.powerW))), true);
+  view.setUint8(at + 8, Math.min(255, Math.max(0, Math.round(s.heartRate))));
+  view.setUint8(at + 9, Math.min(255, Math.max(0, Math.round(s.cadenceRpm))));
+  view.setUint8(at + 10, Math.min(255, Math.max(0, Math.round(s.wattsPerKg * 10))));
+  view.setUint8(at + 11, s.flags & 0xff);
+}
+function readState(view, at) {
+  return {
+    distanceM: view.getUint32(at, true) / 10,
+    speedKmh: view.getUint16(at + 4, true) / 100,
+    powerW: view.getUint16(at + 6, true),
+    heartRate: view.getUint8(at + 8),
+    cadenceRpm: view.getUint8(at + 9),
+    wattsPerKg: view.getUint8(at + 10) / 10,
+    flags: view.getUint8(at + 11),
+  };
+}
+
+export function encode(msg) {
+  switch (msg.type) {
+    case MsgType.JOIN: {
+      const name = enc.encode(cleanName(msg.name));
+      return Uint8Array.from([MsgType.JOIN, msg.version ?? NET_VERSION, ...code6(msg.code), msg.route & 0xff, msg.jersey & 0xff, msg.public ? 1 : 0, ...name]);
+    }
+    case MsgType.STATE:
+    case MsgType.PEER_STATE: {
+      const head = msg.type === MsgType.PEER_STATE ? 2 : 1;
+      const b = new Uint8Array(head + STATE_LEN);
+      b[0] = msg.type;
+      if (head === 2) b[1] = msg.id;
+      writeState(new DataView(b.buffer), head, msg.state);
+      return b;
+    }
+    case MsgType.LEAVE: return Uint8Array.of(MsgType.LEAVE);
+    case MsgType.WELCOME: return Uint8Array.from([MsgType.WELCOME, NET_VERSION, msg.id, msg.route & 0xff, ...code6(msg.code)]);
+    case MsgType.PEER: return Uint8Array.from([MsgType.PEER, msg.id, msg.jersey & 0xff, ...enc.encode(cleanName(msg.name))]);
+    case MsgType.GONE: return Uint8Array.of(MsgType.GONE, msg.id);
+    case MsgType.ERROR: return Uint8Array.of(MsgType.ERROR, msg.code);
+    default: throw new Error(`unknown message type ${msg.type}`);
+  }
+}
+
+/** Decodes a message; null if it is malformed. */
+export function decode(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  try {
+    switch (b[0]) {
+      case MsgType.JOIN:
+        if (b.length < 11) return null;
+        return { type: MsgType.JOIN, version: b[1], code: readCode(b, 2), route: b[8], jersey: b[9], public: b[10] === 1, name: cleanName(dec.decode(b.subarray(11))) };
+      case MsgType.STATE:
+        return b.length === 1 + STATE_LEN ? { type: MsgType.STATE, state: readState(view, 1) } : null;
+      case MsgType.LEAVE: return { type: MsgType.LEAVE };
+      case MsgType.WELCOME:
+        return b.length === 4 + CODE_LEN ? { type: MsgType.WELCOME, version: b[1], id: b[2], route: b[3], code: readCode(b, 4) } : null;
+      case MsgType.PEER:
+        return b.length >= 3 ? { type: MsgType.PEER, id: b[1], jersey: b[2], name: dec.decode(b.subarray(3)) } : null;
+      case MsgType.GONE: return b.length === 2 ? { type: MsgType.GONE, id: b[1] } : null;
+      case MsgType.PEER_STATE:
+        return b.length === 2 + STATE_LEN ? { type: MsgType.PEER_STATE, id: b[1], state: readState(view, 2) } : null;
+      case MsgType.ERROR: return b.length === 2 ? { type: MsgType.ERROR, code: b[1] } : null;
+      default: return null;
+    }
+  } catch {
+    return null;
+  }
+}
