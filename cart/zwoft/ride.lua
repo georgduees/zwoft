@@ -49,9 +49,12 @@ local function hud_top(s,gr)
  local pr=d/r.k%1
  -- stats + big power
  A.shade(26,0,74,26)
- -- gear: number + position bar, flashes on a shift
+ -- gear as chainring x sprocket (34/50 and
+ -- the ratio of gear 1-24: 34/34..50/11),
+ -- position bar, flashes on a shift
+ local c=s.ge<13 and 34 or 50
  A.shade(0,0,25,13)
- A.text("G"..s.ge,3,2,s.gf>0 and ACC or TXT)
+ A.text(c.."X"..flr(c/(50/11)^((s.ge-1)/23)+.5),2,2,s.gf>0 and ACC or TXT)
  A.bar(2,8,21,s.ge/24)
  A.text(s.dv..(ui.get"unit"==1 and "MPH" or "KMH"),29,2,TXT)
  A.text(dd(d),52,2,TXT)
@@ -249,7 +252,10 @@ ui.use{p={
    local sh=(br.key(1) or btnp(1)) and 1 or (br.key(2) or btnp(0)) and -1 or 0
    if sh!=0 then
     local n=mid(1,s.ge+sh,24)
-    if n!=s.ge then s.ge=n s.gf=20 end
+    if n!=s.ge then
+     s.ge=n s.gf=20
+     if ui.get"music"==1 then sfx(0) end
+    end
    end
    s.gf=max(s.gf-1,0)
    -- up or click y: pause
