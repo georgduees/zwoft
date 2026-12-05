@@ -51,6 +51,19 @@ heavy riders faster downhill and slower uphill per watt, as expected.
 - at most one command per second, ≥ 0.2 % change or a 10 s keep-alive
 - ERG workouts ignore all of this and hold the target watts
 
+## Shifting without a trainer, and the mock trainer
+
+- **Demo rider** (`cart/zwoft/ride.lua`, no devices): cadence follows from
+  speed and gear (2.1 m wheel, 34/34 … 50/11). The rider aims for
+  88 ± 4 rpm with a PI controller on its watts (integral 0.02 W per rpm
+  and frame, plus 10 W per rpm), capped at 1.4 × FTP sustained and
+  1.6 × FTP peak. So a bigger gear means more watts and more speed until
+  the rider runs out of power and the cadence drops.
+- **Mock trainer** (`src/physics/trainer-sim.ts`): a direct-drive trainer
+  in a fixed 50x17 with a 75 kg + 8 kg rider at ~88 rpm. In SIM it brakes
+  with the road load at the flywheel speed and the commanded grade (which
+  already includes the virtual gear, see above); in ERG it holds the target.
+
 ## Slipstream (group rides)
 
 `src/physics/draft.ts`, applied by the host as CdA × (1 − saving). Values

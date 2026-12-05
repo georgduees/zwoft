@@ -30,7 +30,7 @@ Sources of truth: `src/bridge/layout.ts` (host), `cart/lib/bridge.lua`
 | 24–25 | 2 | C | watts the cart rides with (measured or demo), u16 LE: input for the host physics |
 | 26 | 1 | H | group ride status: 0 off, 1 connecting, 2 in the room, 3 error |
 | 27 | 1 | H | other riders in the room |
-| 28–63 | 6 × 6 | H | the 6 nearest other riders: id (0 = empty slot), jersey 0–6, distance to you in dm s16 LE (+ ahead), W/kg × 10, flags (1 paused) |
+| 28–63 | 6 × 6 | H | the 6 nearest other riders: id (0 = empty slot), jersey 0–6, distance to you in dm s16 LE (+ ahead), W/kg × 10, cadence ÷ 2 in bits 0–6 and 128 = paused. Group rides: the room; solo rides: the host's companions (ids 200+, `src/host/companions.ts`) |
 | 64–95 | 32 | C | mailbox cart → host |
 | 96–127 | 32 | H | mailbox host → cart |
 
@@ -70,7 +70,7 @@ capital letters.
 | 2 | CONNECT | sensor kind, or 4 for a controller | opens the browser's Bluetooth chooser |
 | 3 | DISCONNECT | sensor kind, or 4/5 for controller slot 0/1 | drops the connection |
 | 4 | SCREENSHOT | – | host downloads the canvas as PNG |
-| 5 | PROFILE | rider kg, height cm − 100, bike kg, trainer difficulty %, FTP / 5, snapshot (0 off, 1 = 10 s, 2 = 30 s, 3 = 60 s), then up to 22 bytes ride title | sent by the ride cart at start; feeds the physics and the trainer grade (docs/physics.md), the ride title and the live pictures |
+| 5 | PROFILE | rider kg, height cm − 100, bike kg, trainer difficulty %, FTP / 5, snapshot (0 off, 1 = 10 s, 2 = 30 s, 3 = 60 s), companions in solo rides (0 off, 1 on), then up to 21 bytes ride title | sent by the ride cart at start; feeds the physics and the trainer grade (docs/physics.md), the ride title and the live pictures |
 | 6 | EXPORT | format (0 = TCX, 1 = FIT) | host downloads the last finished ride |
 | 7 | ROOM | 1 join: route, public (0/1), jersey, code (5–6 chars); 2 leave; 3 lobby | group rides; the host also leaves the room when the menu or summary cart says HELLO |
 

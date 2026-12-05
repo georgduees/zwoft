@@ -2,6 +2,7 @@
 // Emits plausible, slowly varying trainer, power, cadence and HR data and
 // acknowledges every FTMS control point write.
 
+import { flywheelKmh, simulatedCadence, simulatedPowerW } from '../physics/trainer-sim';
 import {
   FTMS_SERVICE, INDOOR_BIKE_DATA, FITNESS_MACHINE_FEATURE, SUPPORTED_RESISTANCE_LEVEL_RANGE,
   SUPPORTED_POWER_RANGE, FTMS_CONTROL_POINT, HR_MEASUREMENT,
@@ -61,8 +62,11 @@ export function createMockBluetooth(
   const unavailable = new Set<string>();
   const all = new Map<string, BluetoothDevice>();
   const t0 = Date.now();
-  const watts = () => Math.round(200 + 60 * Math.sin((Date.now() - t0) / 9000));
-  const cadence = () => Math.round(88 + 6 * Math.sin((Date.now() - t0) / 5000));
+  // the simulated rider pedals ~88 rpm; the trainer brakes like the road it
+  // was told to simulate (SIM) or holds the target (ERG): see physics/trainer-sim.ts
+  const control = { mode: 'sim' as 'sim' | 'erg', gradePct: 0, targetW: 200 };
+  const cadence = () => Math.round(simulatedCadence(Date.now() - t0));
+  const watts = () => simulatedPowerW(cadence(), control);
 
   const make = (name: string, id: string, chars: Record<number | string, Emitter>, tick: () => void) => {
     const device = new EventTarget() as BluetoothDevice;
@@ -93,12 +97,15 @@ export function createMockBluetooth(
     [INDOOR_BIKE_DATA]: characteristic(),
     [FTMS_CONTROL_POINT]: characteristic((bytes, self) => {
       log.writes.push(bytes);
+      const v = new DataView(Uint8Array.from(bytes).buffer);
+      if (bytes[0] === 0x11 && bytes.length >= 5) Object.assign(control, { mode: 'sim', gradePct: v.getInt16(3, true) / 100 });
+      if (bytes[0] === 0x05 && bytes.length >= 3) Object.assign(control, { mode: 'erg', targetW: v.getInt16(1, true) });
       self.emit([0x80, bytes[0] ?? 0, 1]);
     }),
   };
   // flags 0x0044: speed + cadence + power
   const trainerDevice = make('Mock Trainer', 'mock-trainer', trainer, () => {
-    trainer[INDOOR_BIKE_DATA]?.emit([0x44, 0, ...u16(3200), ...u16(cadence() * 2), ...u16(watts())]);
+    trainer[INDOOR_BIKE_DATA]?.emit([0x44, 0, ...u16(Math.round(flywheelKmh(cadence()) * 100)), ...u16(cadence() * 2), ...u16(watts())]);
   });
 
   const power: Record<number, Emitter> = { [CYCLING_POWER_MEASUREMENT]: characteristic() };

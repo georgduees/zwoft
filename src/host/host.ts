@@ -9,7 +9,7 @@ import {
 } from '../ble/devices';
 import { openClick, pickClick, type ClickConnection } from '../ble/zwift-click';
 import {
-  C2H, CartId, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
+  C2H, CartId, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, NetStatus, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
 import { readRideState, readU16, writeSensors, writeU16 } from '../bridge/live';
 import { Mailbox, decodeText, encodeText } from '../bridge/mailbox';
@@ -21,6 +21,7 @@ import { gearRatio } from './gears';
 import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride';
 import { Recorder, SNAP_EVERY_S } from '../record/recorder';
 import { GroupRide, type GroupOptions } from './group';
+import { Companions } from './companions';
 import type { Ride } from '../record/ride';
 import type { RideStore } from '../record/store';
 
@@ -58,6 +59,8 @@ export interface HostOptions {
   now?: () => number;
   /** group rides (AUSFAHRT); without, ROOM messages are ignored */
   group?: GroupOptions;
+  /** simulated companions in solo rides (default on) */
+  companions?: boolean;
 }
 
 const NONE: DeviceInfo = { state: DeviceState.NONE, name: '' };
@@ -79,6 +82,10 @@ export class Host {
   private lastTick: number | null = null;
   readonly recorder: Recorder | null;
   readonly group: GroupRide | null;
+  readonly companions: Companions;
+  private wantCompanions = false;
+  /** the rider's COMPANIONS setting (PROFILE) */
+  private companionsOn = true;
   private greetedMenu = false;
   private tickCount = 0;
 
@@ -89,6 +96,7 @@ export class Host {
   ) {
     this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H);
     this.group = options.group ? new GroupRide(gpio, this.mailbox, { toast: (t) => this.toast(t), now: options.now, ...options.group }) : null;
+    this.companions = new Companions(gpio, this.mailbox);
     this.now = options.now ?? (() => performance.now());
     this.control.difficultyPct = this.profile.difficultyPct;
     this.recorder = options.store
@@ -306,7 +314,7 @@ export class Host {
     if (this.hub.current('heartRate', now) !== undefined) f |= HostFlag.HEART_RATE;
     if (this.options.mock) f |= HostFlag.MOCK;
     if (this.clickLinks.some((l) => l?.connection)) f |= HostFlag.CONTROLLER;
-    if ((this.group?.draft ?? 0) > 0.05) f |= HostFlag.DRAFT;
+    if (this.draft > 0.05) f |= HostFlag.DRAFT;
     return f;
   }
 
@@ -322,6 +330,9 @@ export class Host {
         SENSOR_KINDS.forEach((k, i) => { if (this.devices[k].state !== DeviceState.NONE) this.sendDevice(i, this.devices[k]); });
         this.controllers.forEach((c, slot) => { if (c.state !== DeviceState.NONE) this.sendDevice(CONTROLLER_KIND + slot, c); });
         this.group?.hello(payload[0] === CartId.RIDE, payload[0] === CartId.MENU);
+        // companions join a new solo ride once it rolls
+        this.wantCompanions = payload[0] === CartId.RIDE && this.options.companions !== false;
+        this.companions.stop();
         break;
       }
       case C2H.CONNECT:
@@ -333,12 +344,14 @@ export class Host {
         else if (kindIndex >= CONTROLLER_KIND) this.disconnectController(kindIndex - CONTROLLER_KIND);
         break;
       case C2H.PROFILE: {
-        const [kg, cm, bike, difficulty, ftp, snap] = payload;
+        const [kg, cm, bike, difficulty, ftp, snap, companions] = payload;
         if (kg && cm !== undefined && bike && difficulty !== undefined) {
           this.setProfile({ riderKg: kg, heightCm: cm + 100, bikeKg: bike, difficultyPct: difficulty, ftpW: ftp ? ftp * 5 : this.profile.ftpW });
         }
         if (this.recorder) this.recorder.snapEveryS = SNAP_EVERY_S[snap ?? 0] ?? 0;
-        this.recorder?.setTitle(decodeText(payload.slice(6)).toUpperCase().trim());
+        this.companionsOn = companions !== 0;
+        if (!this.companionsOn) this.companions.stop();
+        this.recorder?.setTitle(decodeText(payload.slice(7)).toUpperCase().trim());
         break;
       }
       case C2H.EXPORT: {
@@ -356,6 +369,11 @@ export class Host {
       default:
         this.options.log?.(`unknown cart message ${type}`);
     }
+  }
+
+  /** drag saved in the slipstream of companions or group riders */
+  private get draft(): number {
+    return this.companions.active ? this.companions.draft : this.group?.draft ?? 0;
   }
 
   setProfile(profile: RiderProfile): void {
@@ -380,7 +398,7 @@ export class Host {
       if (power === undefined && cadence !== undefined && state.gear) {
         this.physics.fromCadence(cadence, gearRatio(state.gear), dt);
       } else {
-        this.physics.step(readU16(this.gpio, PIN.RIDER_POWER), state.gradePct, dt, this.profile, this.group?.draft ?? 0);
+        this.physics.step(readU16(this.gpio, PIN.RIDER_POWER), state.gradePct, dt, this.profile, this.draft);
       }
     }
     writeU16(this.gpio, PIN.RIDE_SPEED, Math.round(this.physics.speedMps * 3.6 * 100));
@@ -392,6 +410,11 @@ export class Host {
       cadenceRpm: this.hub.current('cadenceRpm', now) ?? 0,
       riderKg: this.profile.riderKg,
     });
+    // companions only in solo rides; a room switches them off
+    const solo = !this.group || this.group.client.status === NetStatus.OFF;
+    if (!solo) this.companions.stop();
+    else if (this.wantCompanions && this.companionsOn && !this.companions.active && state.scene === Scene.RIDING) this.companions.start();
+    this.companions.tick(dt, state.scene, state.gradePct, this.profile);
     const recorder = this.recorder;
     if (recorder) {
       const finished = recorder.last;

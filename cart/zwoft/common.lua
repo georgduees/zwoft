@@ -2,8 +2,8 @@
 -- data, helpers and the settings defs
 Z={rs=1,tab=1,wk=0}
 -- tunables: xp per level, weekly goal km, hr rest/max,
--- demo speed-up, demo secs per workout minute, km->mi
-ZK={xpl=500,goal=120,hr0=95,hrm=190,ds=10,wm=2,mi=.621}
+-- secs per workout minute, km->mi
+ZK={xpl=500,goal=120,hr0=95,hrm=190,wm=60,mi=.621}
 local routes={
  {n="PIXEL PARK LOOP",k=12.3,a=1,f=.9},
  {n="HARBOR FLATS",k=20,a=.25,f=.5},
@@ -67,8 +67,9 @@ ui.use{
   {"diff","DIFFICULTY %",8,0,100,10,50,nil,"gear"},
   {"hud","HUD",6,0,2,1,0,{"FULL","MIN","CLEAN"},"screen"},
   {"snap","SNAPSHOT",15,0,3,1,2,{"OFF","10S","30S","60S"},"screen"},
+  {"bots","COMPANIONS",10,0,1,1,1,{"OFF","ON"},"user"},
   {"jer","JERSEY",9,0,6,1,0,{"ORANGE","BLUE","RED","GREEN","YELLOW","PINK","WHITE"},"user"},
   {"unit","UNIT",5,0,1,1,0,{"KM","MI"},"ruler"},
   {"mode","TRAINER",11,0,1,1,0,{"ERG","SIM"},"gear"},
   {"autop","AUTOPAUSE",13,0,1,1,1,{"OFF","ON"},"pause"},
-  {"music","MUSIC",14,0,1,1,1,{"OFF","ON"},"note"}}}
+  {"music","SOUND",14,0,1,1,1,{"OFF","ON"},"note"}}}

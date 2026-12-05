@@ -7,6 +7,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-05
+
+### Added
+- Companions in solo rides: MOSS, PIXIE and TURBO ride with you on the
+  road at 68, 80 and 92 % of your FTP, with your weight and bike in the
+  same physics. Keep 80 % and you stay with PIXIE. You can sit in their
+  slipstream (DRAFT), they draft too, wait while you pause and appear on
+  the leaderboard with their gaps. Group rides switch them off. Riders right beside you are
+  drawn too.
+- Setting COMPANIONS (ON/OFF), sent with the rider profile (PROFILE byte 6;
+  the ride title now starts at byte 7).
+- Roadside scenery every 10 m, a mix per route (park: trees, bushes,
+  flowers; harbour: houses, fences; summit: rocks and pines), sprites
+  adapted from pZwift, and clouds drifting by.
+
+### Changed
+- Ride HUD in the style of the big indoor game, laid out after the PICO-8
+  HUD spec. It uses opaque navy tiles with grey borders.
+  - At the very top, a route bar shows the whole course, the part you rode and where you are.
+  - Below it are three tiles:
+    - power: big watts, zone marker, W/kg, cadence and time in zones with the live zone;
+    - climb: grade, gear and the next kilometre coloured by grade;
+    - ride: speed, distance and time.
+  - At the bottom, a ticker shows the rider ahead, you and the rider behind with gaps in metres.
+  - Next to it is the data slot (HR + climbing, AVG + NP, W'BAL + KCAL), with a blue border and a DRAFT chip in the slipstream.
+  - The group room code moved to the right below the tiles.
+  - The fixed-pace rivals list is gone.
+- Gears change your speed like on a real bike. The demo rider (no
+  devices) holds about 88 rpm: a bigger gear drags the legs down, so it
+  pushes harder and rides faster, up to its limit (gear 12 ~23 km/h,
+  17 ~32 km/h, 22 ~40 km/h with the cadence dropping). The mock trainer
+  (`?mock=1`) now behaves like a real smart trainer: its rider pedals
+  ~88 rpm against the simulated road (SIM grade including the virtual
+  gear) or holds the ERG target, so shifting up costs watts and gives
+  speed.
+- Speed you can see: the road marks lie fixed on the ground (4 m long, in
+  the same perspective as the other riders) and pass by at your real speed
+  instead of a fixed rhythm.
+- Real time everywhere: no more 10x distance speed-up with demo power, and
+  workout steps last their real minutes (they were compressed 30x).
+- Pedalling: a 4-step pedal stroke (left leg down, middle, right leg down,
+  middle) driven by the crank angle, so it follows cadence changes
+  smoothly; other riders pedal at their own cadence (sent in the rider
+  slots).
+- The gear shows as chainring x sprocket (34x34 ... 50x11, the ratios the
+  physics uses) instead of G1-24, with a short click when shifting. The
+  setting MUSIC (which had no music behind it) is now SOUND.
+- Cadence without a sensor comes from speed, gear and a 2.1 m wheel, so
+  shifting changes how fast the legs turn; coasting with real power shows
+  still legs. Without a trainer the ride starts in a flat-road gear (17);
+  with a trainer in the neutral gear 12 (real grade).
+
 ## [0.5.0] - 2026-12-05
 
 ### Added
@@ -152,7 +204,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions: CI (typecheck, unit and browser tests) and GitHub Pages
   deployment for releases on `main`.
 
-[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/georgduees/zwoft/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/georgduees/zwoft/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/georgduees/zwoft/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/georgduees/zwoft/compare/v0.2.0...v0.3.0
