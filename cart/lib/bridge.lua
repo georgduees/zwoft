@@ -3,9 +3,9 @@
 -- the host, mailbox messages both ways.
 -- twin of src/bridge/mailbox.ts
 -- br.dev[kind+1]={state,name}: kind 0
--- trainer,1 power,2 cadence,3 hr;
+-- trainer,1 power,2 cadence,3 hr,4-5 click;
 -- state 0 none,1 connecting,2 ok,3 error
-br={dev={{0},{0},{0},{0}},tt=0,inp={}}
+br={dev={{0},{0},{0},{0},{0},{0}},tt=0,inp={}}
 local g=0x5f80
 
 function br.init(id)

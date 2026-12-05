@@ -18,6 +18,14 @@ export interface MockLog {
   requests: (number | string)[];
 }
 
+/** Simulates radio problems: drop a link, make a device unreachable. */
+export interface MockRadio {
+  /** the link of a device drops as if out of range */
+  drop(id: string): void;
+  /** while false, connecting to the device fails */
+  setAvailable(id: string, available: boolean): void;
+}
+
 export interface MockClick {
   press(pod: number, button: ClickButton): void;
   release(pod: number, button: ClickButton): void;
@@ -47,7 +55,11 @@ function characteristic(onWrite?: (bytes: number[], self: Emitter) => void, valu
 
 const u16 = (v: number) => [v & 0xff, (v >> 8) & 0xff];
 
-export function createMockBluetooth(log: MockLog = { writes: [], requests: [] }): BluetoothLike & { log: MockLog; click: MockClick } {
+export function createMockBluetooth(
+  log: MockLog = { writes: [], requests: [] },
+): BluetoothLike & { log: MockLog; click: MockClick; radio: MockRadio } {
+  const unavailable = new Set<string>();
+  const all = new Map<string, BluetoothDevice>();
   const t0 = Date.now();
   const watts = () => Math.round(200 + 60 * Math.sin((Date.now() - t0) / 9000));
   const cadence = () => Math.round(88 + 6 * Math.sin((Date.now() - t0) / 5000));
@@ -58,6 +70,7 @@ export function createMockBluetooth(log: MockLog = { writes: [], requests: [] })
     const gatt = {
       connected: false,
       connect: async () => {
+        if (unavailable.has(id)) throw new DOMException('Connection failed.', 'NetworkError');
         gatt.connected = true;
         timer = setInterval(tick, 250);
         return { getPrimaryService: async () => ({ getCharacteristic: async (uuid: number | string) => chars[uuid] }) };
@@ -69,6 +82,7 @@ export function createMockBluetooth(log: MockLog = { writes: [], requests: [] })
       },
     };
     Object.assign(device, { name, id, gatt });
+    all.set(id, device);
     return device;
   };
 
@@ -128,9 +142,15 @@ export function createMockBluetooth(log: MockLog = { writes: [], requests: [] })
     release: (pod, button) => { pods[pod]?.pressed.delete(button); pods[pod]?.emit(); },
   };
 
+  const radio: MockRadio = {
+    drop: (id) => all.get(id)?.gatt?.disconnect(),
+    setAvailable: (id, available) => { if (available) unavailable.delete(id); else unavailable.add(id); },
+  };
+
   return {
     log,
     click,
+    radio,
     requestDevice: async (options) => {
       const filters = 'filters' in options ? options.filters ?? [] : [];
       const service = filters[0]?.services?.[0] as number | string | undefined;

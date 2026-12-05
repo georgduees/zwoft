@@ -1,15 +1,20 @@
-// The browser side of Zwoft: owns the sensor connections, feeds live values
-// into the GPIO pins, answers the cart's mailbox messages and drives the
-// trainer from the cart's ride state. DOM-free so it can run in tests.
+// The browser side of Zwoft: owns the device connections (kept alive with
+// automatic reconnects), feeds live values into the GPIO pins, answers the
+// cart's mailbox messages, merges Click buttons into PICO-8's input and
+// drives the trainer from the cart's ride state. DOM-free so it can run in
+// tests.
 
-import { connectSensor, type BluetoothLike, type Connection, type SensorKind, type TrainerConnection } from '../ble/devices';
-import { connectZwiftClick, type ClickConnection } from '../ble/zwift-click';
+import {
+  openSensor, pickDevice, type BluetoothLike, type Connection, type SensorKind, type TrainerConnection,
+} from '../ble/devices';
+import { openClick, pickClick, type ClickConnection } from '../ble/zwift-click';
 import {
   C2H, CONTROLLER_KIND, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
-import { ControllerInput } from './controller-input';
 import { readRideState, writeSensors } from '../bridge/live';
 import { Mailbox, encodeText } from '../bridge/mailbox';
+import { ControllerInput } from './controller-input';
+import { Link } from './link';
 import { SensorHub } from './sensors';
 import { TrainerControl } from './trainer-control';
 
@@ -28,26 +33,29 @@ export interface HostOptions {
   buttons?: number[];
   /** a Click pod reported that it must be unlocked in the Zwift app first */
   onControllerLocked?: () => void;
+  /** the browser's device chooser closed (give the cart its keyboard focus back) */
+  onChooserClosed?: () => void;
   /** the cart asked for a screenshot */
   onScreenshot?: () => void;
   log?: (message: string, error?: unknown) => void;
+  /** clock, injectable for tests */
+  now?: () => number;
 }
+
+const NONE: DeviceInfo = { state: DeviceState.NONE, name: '' };
 
 export class Host {
   readonly hub = new SensorHub();
-  readonly devices: Record<SensorKind, DeviceInfo> = {
-    trainer: { state: DeviceState.NONE, name: '' },
-    power: { state: DeviceState.NONE, name: '' },
-    cadence: { state: DeviceState.NONE, name: '' },
-    hr: { state: DeviceState.NONE, name: '' },
-  };
-  readonly controllers: DeviceInfo[] = Array.from({ length: CONTROLLER_SLOTS }, () => ({ state: DeviceState.NONE, name: '' }));
+  readonly devices: Record<SensorKind, DeviceInfo> = { trainer: NONE, power: NONE, cadence: NONE, hr: NONE };
+  readonly controllers: DeviceInfo[] = Array.from({ length: CONTROLLER_SLOTS }, () => NONE);
   readonly input = new ControllerInput();
-  private readonly clicks: (ClickConnection | undefined)[] = [];
-  private appliedBits = 0;
+  private readonly links: Partial<Record<SensorKind, Link<Connection>>> = {};
+  private readonly clickLinks: (Link<ClickConnection> | undefined)[] = [];
+  private readonly clickIds: (string | undefined)[] = [];
   private readonly mailbox: Mailbox;
   private readonly control = new TrainerControl();
-  private readonly connections: Partial<Record<SensorKind, Connection>> = {};
+  private readonly now: () => number;
+  private appliedBits = 0;
   private tickCount = 0;
 
   constructor(
@@ -56,6 +64,7 @@ export class Host {
     private readonly options: HostOptions = {},
   ) {
     this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H);
+    this.now = options.now ?? (() => performance.now());
   }
 
   get hasBluetooth(): boolean {
@@ -75,13 +84,86 @@ export class Host {
     g[PIN.FLAGS] = this.flags(now);
     writeSensors(g, this.hub.live(now));
     for (const message of this.mailbox.poll()) this.handle(message.type, message.payload);
-    this.applyController(now);
+    this.applyButtons();
+    for (const event of this.input.takeEvents(now)) this.mailbox.send(H2C.INPUT, [event]);
     this.driveTrainer(now);
   }
 
+  /**
+   * Merges controller buttons into PICO-8 player 0. Bits set earlier are
+   * removed first, so touch and gamepad input are kept. Also call this right
+   * after the player's own gamepad polling, which rewrites the array.
+   */
+  applyButtons(): void {
+    const buttons = this.options.buttons;
+    if (!buttons) return;
+    const bits = this.input.bits();
+    buttons[0] = ((buttons[0] ?? 0) & ~this.appliedBits) | bits;
+    this.appliedBits = bits;
+  }
+
+  toast(text: string): void {
+    this.mailbox.send(H2C.TOAST, encodeText(text, 31));
+  }
+
+  // ---- sensors ----
+
+  /** Opens the chooser for a sensor (needs a user gesture) and keeps it connected. */
+  async connect(kind: SensorKind): Promise<void> {
+    const bluetooth = this.bluetooth;
+    if (!bluetooth) {
+      this.toast('no web bluetooth here');
+      return;
+    }
+    this.stopSensor(kind);
+    this.setDevice(kind, DeviceState.CONNECTING, '');
+    const device = await this.choose(() => pickDevice(kind, bluetooth), (state) => this.setDevice(kind, state, ''));
+    if (!device) return;
+    const link = new Link<Connection>(
+      (onDrop) => openSensor(kind, device, (data) => this.hub.push(kind, data, this.now()), onDrop),
+      {
+        up: (connection, again) => {
+          if (kind === 'trainer') this.control.reset();
+          this.setDevice(kind, DeviceState.CONNECTED, connection.name);
+          if (again) this.toast(`${kind} back`);
+        },
+        down: () => {
+          this.hub.drop(kind);
+          this.setDevice(kind, DeviceState.CONNECTING, device.name ?? kind);
+          this.toast(`${kind} lost, reconnecting`);
+        },
+      },
+    );
+    this.links[kind] = link;
+    try {
+      await link.start();
+    } catch (error) {
+      if (this.links[kind] === link) delete this.links[kind];
+      this.failed(`connecting ${kind} failed`, error, `${kind} failed`, (state) => this.setDevice(kind, state, ''));
+    }
+  }
+
+  disconnect(kind: SensorKind): void {
+    this.stopSensor(kind);
+    this.setDevice(kind, DeviceState.NONE, '');
+  }
+
+  private stopSensor(kind: SensorKind): void {
+    this.links[kind]?.stop();
+    delete this.links[kind];
+    this.hub.drop(kind);
+  }
+
+  private connection(kind: SensorKind): Connection | null {
+    return this.links[kind]?.connection ?? null;
+  }
+
+  // ---- Zwift Click pods ----
+
   /** Connects the next free Click pod (opens the chooser; needs a user gesture). */
   async connectController(): Promise<void> {
-    if (!this.bluetooth) {
+    const bluetooth = this.bluetooth;
+    if (!bluetooth) {
       this.toast('no web bluetooth here');
       return;
     }
@@ -91,152 +173,124 @@ export class Host {
       return;
     }
     this.setController(slot, DeviceState.CONNECTING, '');
-    try {
-      const click = await connectZwiftClick(
-        this.bluetooth,
-        (buttons) => this.input.update(slot, buttons, performance.now()),
-        () => this.controllerLost(slot),
+    const device = await this.choose(() => pickClick(bluetooth), (state) => this.setController(slot, state, ''));
+    if (!device) return;
+    // the same pod chosen again: keep a single link per pod
+    const duplicate = this.clickIds.findIndex((id, i) => i !== slot && id === device.id);
+    if (duplicate >= 0) this.disconnectController(duplicate);
+    const link = new Link<ClickConnection>(
+      (onDrop) => openClick(
+        device,
+        (buttons) => this.input.update(slot, buttons, this.now()),
+        onDrop,
         () => {
           this.toast('click locked: see start page');
           this.options.onControllerLocked?.();
         },
-      );
-      this.clicks[slot] = click;
-      this.setController(slot, DeviceState.CONNECTED, click.name);
+      ),
+      {
+        up: (click, again) => {
+          this.setController(slot, DeviceState.CONNECTED, click.name);
+          if (again) this.toast('controller back');
+        },
+        down: () => {
+          // a sleeping pod must not leave a button stuck
+          this.input.clear(slot, this.now());
+          this.setController(slot, DeviceState.CONNECTING, device.name ?? 'click');
+        },
+      },
+    );
+    this.clickLinks[slot] = link;
+    this.clickIds[slot] = device.id;
+    try {
+      await link.start();
     } catch (error) {
-      const name = (error as Error).name;
-      if (name === 'NotFoundError') {
-        this.setController(slot, DeviceState.NONE, '');
-      } else {
-        this.options.log?.('connecting controller failed', error);
-        this.setController(slot, DeviceState.ERROR, '');
-        this.toast(name === 'SecurityError' ? 'blocked: press again' : 'controller failed');
+      if (this.clickLinks[slot] === link) {
+        this.clickLinks[slot] = undefined;
+        this.clickIds[slot] = undefined;
       }
+      this.failed('connecting controller failed', error, 'controller failed', (state) => this.setController(slot, state, ''));
     }
   }
 
   disconnectController(slot: number): void {
-    const click = this.clicks[slot];
-    this.clicks[slot] = undefined;
-    click?.disconnect();
-    this.input.clear(slot, performance.now());
+    this.clickLinks[slot]?.stop();
+    this.clickLinks[slot] = undefined;
+    this.clickIds[slot] = undefined;
+    this.input.clear(slot, this.now());
     this.setController(slot, DeviceState.NONE, '');
   }
 
-  private controllerLost(slot: number): void {
-    if (!this.clicks[slot]) return;
-    this.clicks[slot] = undefined;
-    this.input.clear(slot, performance.now());
-    this.setController(slot, DeviceState.NONE, '');
-    this.toast('controller lost');
-  }
+  // ---- shared ----
 
-  private setController(slot: number, state: DeviceStateValue, name: string): void {
-    this.controllers[slot] = { state, name };
-    this.mailbox.send(H2C.DEVICE, [CONTROLLER_KIND + slot, state, ...encodeText(name, 20)]);
-    this.options.onDevices?.(this.devices, this.controllers);
-  }
-
-  /** Merges controller buttons into PICO-8 player 0 without clobbering touch/gamepad bits. */
-  private applyController(now: number): void {
-    const buttons = this.options.buttons;
-    const bits = this.input.bits();
-    if (buttons) {
-      buttons[0] = ((buttons[0] ?? 0) & ~this.appliedBits) | bits;
-      this.appliedBits = bits;
+  /** Runs a device chooser; returns null (and resets the state) when it was cancelled or failed. */
+  private async choose(
+    pick: () => Promise<BluetoothDevice>,
+    setState: (state: DeviceStateValue) => void,
+  ): Promise<BluetoothDevice | null> {
+    try {
+      return await pick();
+    } catch (error) {
+      this.failed('device chooser failed', error, 'pairing failed', setState);
+      return null;
+    } finally {
+      this.options.onChooserClosed?.();
     }
-    for (const event of this.input.takeEvents(now)) this.mailbox.send(H2C.INPUT, [event]);
   }
 
-  toast(text: string): void {
-    this.mailbox.send(H2C.TOAST, encodeText(text, 31));
-  }
-
-  async connect(kind: SensorKind): Promise<void> {
-    if (!this.bluetooth) {
-      this.toast('no web bluetooth here');
+  private failed(log: string, error: unknown, toast: string, setState: (state: DeviceStateValue) => void): void {
+    const name = (error as Error).name;
+    if (name === 'NotFoundError') {
+      setState(DeviceState.NONE); // chooser cancelled
       return;
     }
-    if (this.devices[kind].state === DeviceState.CONNECTING) return;
-    this.connections[kind]?.disconnect();
-    this.setDevice(kind, DeviceState.CONNECTING, '');
-    try {
-      const connection = await connectSensor(
-        kind,
-        this.bluetooth,
-        (data) => this.hub.push(kind, data, performance.now()),
-        () => this.lost(kind),
-      );
-      this.connections[kind] = connection;
-      if (kind === 'trainer') this.control.reset();
-      this.setDevice(kind, DeviceState.CONNECTED, connection.name);
-    } catch (error) {
-      const name = (error as Error).name;
-      if (name === 'NotFoundError') {
-        // chooser cancelled
-        this.setDevice(kind, DeviceState.NONE, '');
-      } else {
-        this.options.log?.(`connecting ${kind} failed`, error);
-        this.setDevice(kind, DeviceState.ERROR, '');
-        this.toast(name === 'SecurityError' ? 'blocked: press again' : `${kind} failed`);
-      }
-    }
-  }
-
-  disconnect(kind: SensorKind): void {
-    const connection = this.connections[kind];
-    delete this.connections[kind];
-    connection?.disconnect();
-    this.hub.drop(kind);
-    this.setDevice(kind, DeviceState.NONE, '');
-  }
-
-  private lost(kind: SensorKind): void {
-    if (!this.connections[kind]) return; // disconnected on purpose
-    delete this.connections[kind];
-    this.hub.drop(kind);
-    this.setDevice(kind, DeviceState.NONE, '');
-    this.toast(`${kind} lost`);
+    this.options.log?.(log, error);
+    setState(DeviceState.ERROR);
+    this.toast(name === 'SecurityError' ? 'blocked: press again' : toast);
   }
 
   private setDevice(kind: SensorKind, state: DeviceStateValue, name: string): void {
     this.devices[kind] = { state, name };
-    this.sendDevice(kind);
+    this.sendDevice(SENSOR_KINDS.indexOf(kind), this.devices[kind]);
     this.options.onDevices?.(this.devices, this.controllers);
   }
 
-  private sendDevice(kind: SensorKind): void {
-    const { state, name } = this.devices[kind];
-    this.mailbox.send(H2C.DEVICE, [SENSOR_KINDS.indexOf(kind), state, ...encodeText(name, 20)]);
+  private setController(slot: number, state: DeviceStateValue, name: string): void {
+    this.controllers[slot] = { state, name };
+    this.sendDevice(CONTROLLER_KIND + slot, { state, name });
+    this.options.onDevices?.(this.devices, this.controllers);
+  }
+
+  private sendDevice(kind: number, { state, name }: DeviceInfo): void {
+    this.mailbox.send(H2C.DEVICE, [kind, state, ...encodeText(name, 20)]);
   }
 
   private flags(now: number): number {
     let f = 0;
-    if (this.connections.trainer) f |= HostFlag.TRAINER | HostFlag.TRAINER_CONTROL;
-    if (this.connections.power) f |= HostFlag.POWER_METER;
-    if (this.connections.cadence) f |= HostFlag.CADENCE_SENSOR;
+    if (this.connection('trainer')) f |= HostFlag.TRAINER | HostFlag.TRAINER_CONTROL;
+    if (this.connection('power')) f |= HostFlag.POWER_METER;
+    if (this.connection('cadence')) f |= HostFlag.CADENCE_SENSOR;
     if (this.hub.current('heartRate', now) !== undefined) f |= HostFlag.HEART_RATE;
     if (this.options.mock) f |= HostFlag.MOCK;
     return f;
   }
 
   private handle(type: number, payload: number[]): void {
-    const kind = SENSOR_KINDS[payload[0] ?? -1];
+    const kindIndex = payload[0] ?? -1;
+    const kind = SENSOR_KINDS[kindIndex];
     switch (type) {
       case C2H.HELLO:
         this.mailbox.send(H2C.HELLO, [PROTOCOL_VERSION]);
-        for (const k of SENSOR_KINDS) if (this.devices[k].state !== DeviceState.NONE) this.sendDevice(k);
-        this.controllers.forEach((c, slot) => {
-          if (c.state !== DeviceState.NONE) this.mailbox.send(H2C.DEVICE, [CONTROLLER_KIND + slot, c.state, ...encodeText(c.name, 20)]);
-        });
+        SENSOR_KINDS.forEach((k, i) => { if (this.devices[k].state !== DeviceState.NONE) this.sendDevice(i, this.devices[k]); });
+        this.controllers.forEach((c, slot) => { if (c.state !== DeviceState.NONE) this.sendDevice(CONTROLLER_KIND + slot, c); });
         break;
       case C2H.CONNECT:
         if (kind) void this.connect(kind);
-        else if (payload[0] === CONTROLLER_KIND) void this.connectController();
+        else if (kindIndex >= CONTROLLER_KIND) void this.connectController();
         break;
       case C2H.DISCONNECT:
         if (kind) this.disconnect(kind);
-        else if ((payload[0] ?? 0) >= CONTROLLER_KIND) this.disconnectController((payload[0] ?? 0) - CONTROLLER_KIND);
+        else if (kindIndex >= CONTROLLER_KIND) this.disconnectController(kindIndex - CONTROLLER_KIND);
         break;
       case C2H.SCREENSHOT:
         this.options.onScreenshot?.();
@@ -247,7 +301,7 @@ export class Host {
   }
 
   private driveTrainer(now: number): void {
-    const trainer = this.connections.trainer as TrainerConnection | undefined;
+    const trainer = this.connection('trainer') as TrainerConnection | null;
     if (!trainer) return;
     const command = this.control.next(readRideState(this.gpio), now);
     if (!command) return;

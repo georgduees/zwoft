@@ -14,6 +14,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cart from the handlebars – D-pad/A/B act as PICO-8 buttons, Y pauses a
   ride, plus/minus send shift and lane events for the coming virtual
   gearing. Includes a mock for tests.
+- Automatic reconnect for sensors and Click pods: when a link drops (pod
+  asleep, strap out of range) Zwoft reconnects in the background without a
+  new device chooser and reports "lost"/"back" in the cart.
+- Device page in the cart: a CLICK row pairs the pods and shows how many are
+  connected.
+
+### Fixed
+
+- Click input stopped working in the cart after a pod disconnected and
+  reconnected: held buttons are released when a pod drops, the cart gets
+  its keyboard focus back after the device chooser closes, and Click
+  buttons are re-applied right after the player's gamepad polling, which
+  rewrites PICO-8's button state every frame.
 
 ## [0.1.0] - 2026-12-05
 

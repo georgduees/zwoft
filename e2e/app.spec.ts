@@ -4,10 +4,11 @@ const pin = (page: Page, index: number) => page.evaluate((i) => window.pico8_gpi
 const u16 = async (page: Page, index: number) => (await pin(page, index)) | ((await pin(page, index + 1)) << 8);
 const press = async (page: Page, key: string, times = 1) => {
   for (let i = 0; i < times; i++) {
+    // hold long enough to span several cart frames even under load
     await page.keyboard.down(key);
-    await page.waitForTimeout(60);
+    await page.waitForTimeout(120);
     await page.keyboard.up(key);
-    await page.waitForTimeout(90);
+    await page.waitForTimeout(150);
   }
 };
 
@@ -45,7 +46,7 @@ test('connect mock sensors, start the cart and ride with trainer control', async
   await press(page, 'x'); // home: RIDE -> devices
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'test-results/devices.png' });
-  await press(page, 'ArrowDown', 5); // CONTINUE
+  await press(page, "ArrowDown", 6); // CONTINUE
   await press(page, 'x'); // -> route
   await press(page, 'x'); // START -> ride cart
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(2);
@@ -67,9 +68,9 @@ test('a Zwift Click set drives the whole cart', async ({ page }) => {
   const tap = async (pod: number, button: string, times = 1) => {
     for (let i = 0; i < times; i++) {
       await page.evaluate(([p, b]) => window.__zwoft?.mockClick?.press(p as number, b as never), [pod, button]);
-      await page.waitForTimeout(80);
-      await page.evaluate(([p, b]) => window.__zwoft?.mockClick?.release(p as number, b as never), [pod, button]);
       await page.waitForTimeout(120);
+      await page.evaluate(([p, b]) => window.__zwoft?.mockClick?.release(p as number, b as never), [pod, button]);
+      await page.waitForTimeout(150);
     }
   };
   // test line on the start page
@@ -81,13 +82,22 @@ test('a Zwift Click set drives the whole cart', async ({ page }) => {
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(500);
   await tap(1, 'a'); // RIDE -> devices
-  await tap(0, 'down', 5); // CONTINUE
+  await tap(0, "down", 6); // CONTINUE
   await tap(1, 'a'); // -> route
   await tap(1, 'a'); // START -> ride cart
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(2);
   await expect.poll(() => pin(page, 21)).toBe(1); // riding
   await page.waitForTimeout(800);
-  await tap(1, 'y'); // pause
+  // the right pod falls asleep for a while, then wakes up again
+  await page.evaluate(() => {
+    window.__zwoft?.mockRadio?.setAvailable('mock-click-1', false);
+    window.__zwoft?.mockRadio?.drop('mock-click-1');
+  });
+  await expect(page.locator('[data-state="controller"]')).toContainText('2: connecting');
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => window.__zwoft?.mockRadio?.setAvailable('mock-click-1', true));
+  await expect(page.locator('[data-state="controller"]')).toHaveText('✔ Zwift Click L · ✔ Zwift Click R', { timeout: 10_000 });
+  await tap(1, 'y'); // pause still works after the reconnect
   await expect.poll(() => pin(page, 21)).toBe(2);
   await page.screenshot({ path: 'test-results/click-pause.png' });
 });

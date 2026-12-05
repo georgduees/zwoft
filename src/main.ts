@@ -2,7 +2,7 @@
 // loop that bridges Web Bluetooth and the PICO-8 GPIO pins.
 
 import type { BluetoothLike, SensorKind } from './ble/devices';
-import type { MockClick, MockLog } from './ble/mock';
+import type { MockClick, MockLog, MockRadio } from './ble/mock';
 import { DeviceState } from './bridge/layout';
 import { Host, type DeviceInfo } from './host/host';
 import { parseRoomCode } from './host/room-code';
@@ -13,7 +13,11 @@ declare global {
     pico8_buttons?: number[];
     p8_run_cart?: () => void;
     p8_create_audio_context?: () => void;
-    __zwoft?: { host: Host; gpio: number[]; mockLog?: MockLog; mockClick?: MockClick };
+    p8_give_focus?: () => void;
+    p8_update_gamepads?: () => void;
+    p8_is_running?: boolean;
+    pico8_state?: { clicked_outside?: boolean };
+    __zwoft?: { host: Host; gpio: number[]; mockLog?: MockLog; mockClick?: MockClick; mockRadio?: MockRadio };
   }
 }
 
@@ -22,11 +26,13 @@ const mock = params.has('mock');
 let bluetooth: BluetoothLike | undefined = navigator.bluetooth;
 let mockLog: MockLog | undefined;
 let mockClick: MockClick | undefined;
+let mockRadio: MockRadio | undefined;
 if (mock) {
   const fake = (await import('./ble/mock')).createMockBluetooth();
   bluetooth = fake;
   mockLog = fake.log;
   mockClick = fake.click;
+  mockRadio = fake.radio;
 }
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector);
@@ -77,17 +83,38 @@ function screenshot(): void {
   link.click();
 }
 
+/**
+ * The PICO-8 player stops reading input once something outside the canvas
+ * took focus (a click elsewhere, the Bluetooth chooser). Hand it back.
+ */
+function refocusCart(): void {
+  if (!window.p8_is_running) return;
+  if (window.pico8_state) window.pico8_state.clicked_outside = false;
+  window.p8_give_focus?.();
+}
+
 const host = new Host(gpio, bluetooth, {
   mock,
   onDevices: renderDevices,
   onScreenshot: screenshot,
   buttons: window.pico8_buttons,
   onControllerLocked: () => $('#zw-click-locked')?.removeAttribute('hidden'),
+  onChooserClosed: refocusCart,
   log: (message, error) => console.warn(`[zwoft] ${message}`, error ?? ''),
 });
 host.start();
 setInterval(() => host.tick(performance.now()), 1000 / 60);
-window.__zwoft = { host, gpio, mockLog, mockClick };
+// The player's gamepad polling rewrites pico8_buttons every animation frame;
+// re-apply the Click buttons right after it. It reschedules itself through
+// the global name, so wrapping the global is enough.
+const pollGamepads = window.p8_update_gamepads;
+if (pollGamepads) {
+  window.p8_update_gamepads = () => {
+    pollGamepads();
+    host.applyButtons();
+  };
+}
+window.__zwoft = { host, gpio, mockLog, mockClick, mockRadio };
 setInterval(() => {
   const el = $('#zw-click-buttons');
   if (el && !$('#zw-start')?.hidden) el.textContent = host.input.pressedNames().join(' ').toUpperCase() || '–';
