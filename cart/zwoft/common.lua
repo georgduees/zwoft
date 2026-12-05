@@ -71,4 +71,4 @@ ui.use{
   {"unit","UNIT",5,0,1,1,0,{"KM","MI"},"ruler"},
   {"mode","TRAINER",11,0,1,1,0,{"ERG","SIM"},"gear"},
   {"autop","AUTOPAUSE",13,0,1,1,1,{"OFF","ON"},"pause"},
-  {"music","MUSIC",14,0,1,1,1,{"OFF","ON"},"note"}}}
+  {"music","SOUND",14,0,1,1,1,{"OFF","ON"},"note"}}}

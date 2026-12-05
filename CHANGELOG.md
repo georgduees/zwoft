@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   middle) driven by the crank angle, so it follows cadence changes
   smoothly; other riders pedal at their own cadence (sent in the rider
   slots).
+- The gear shows as chainring x sprocket (34x34 ... 50x11, the ratios the
+  physics uses) instead of G1-24, with a short click when shifting. The
+  setting MUSIC (which had no music behind it) is now SOUND.
 - Cadence without a sensor comes from speed, gear and a 2.1 m wheel, so
   shifting changes how fast the legs turn; coasting with real power shows
   still legs. Without a trainer the ride starts in a flat-road gear (17);
