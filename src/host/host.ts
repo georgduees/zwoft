@@ -382,7 +382,7 @@ export class Host {
         heartRate: this.hub.current('heartRate', now) ?? 0,
         speedKmh: this.physics.speedMps * 3.6,
       }, this.profile);
-      if (recorder.last !== finished) this.toast('ride saved: up = export tcx');
+      if (recorder.last !== finished) this.toast('ride saved: up = export fit');
     }
   }
 

@@ -29,9 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   heart rate, speed, distance, altitude, gear) and saves to IndexedDB every
   10 s; a ride cut off by a reload or crash is recovered on the next visit.
   Pauses leave a gap, DISCARD drops the ride.
-- TCX export (Strava, Garmin Connect, TrainingPeaks, intervals.icu): press
-  up on the ride summary, or use "Your rides" on the start page, which also
-  deletes rides.
+- FIT and TCX export (Garmin Connect, Strava, TrainingPeaks,
+  intervals.icu): press up on the ride summary for FIT, or use "Your rides"
+  on the start page (FIT, TCX, delete). The FIT file is a cycling / virtual
+  activity with power, cadence, heart rate, speed, distance, altitude,
+  pauses as timer stops, one lap and one session; own encoder, tested
+  against Garmin's FIT SDK (dev dependency only).
 
 ## [0.2.0] - 2026-12-05
 

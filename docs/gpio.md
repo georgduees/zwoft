@@ -69,7 +69,7 @@ capital letters.
 | 3 | DISCONNECT | sensor kind, or 4/5 for controller slot 0/1 | drops the connection |
 | 4 | SCREENSHOT | – | host downloads the canvas as PNG |
 | 5 | PROFILE | rider kg, height cm − 100, bike kg, trainer difficulty % | sent by the ride cart at start; feeds the physics and the trainer grade (docs/physics.md) |
-| 6 | EXPORT | format (0 = TCX) | host downloads the last finished ride |
+| 6 | EXPORT | format (0 = TCX, 1 = FIT) | host downloads the last finished ride |
 
 Sensor kinds: 0 trainer, 1 power meter, 2 cadence sensor, 3 heart rate;
 4 and 5 are the two Zwift Click pods (controller slots 0 and 1).
