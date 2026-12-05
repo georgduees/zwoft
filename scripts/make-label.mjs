@@ -91,18 +91,33 @@ const chunk = (type, data) => {
   crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
   return Buffer.concat([head, data, crc]);
 };
-const raw = Buffer.alloc(W * (W * 3 + 1));
-px.forEach((row, y) => row.forEach((c, x) => {
-  Buffer.from(PALETTE[c], 'hex').copy(raw, y * (W * 3 + 1) + 1 + x * 3);
-}));
-const ihdr = Buffer.alloc(13);
-ihdr.writeUInt32BE(W, 0);
-ihdr.writeUInt32BE(W, 4);
-ihdr.set([8, 2, 0, 0, 0], 8); // 8 bit, RGB
-const png = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0)),
-]);
+/** Writes a size x size PNG; `color(x, y)` returns a palette index. */
+function writePng(file, size, color) {
+  const raw = Buffer.alloc(size * (size * 3 + 1));
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    Buffer.from(PALETTE[color(x, y)], 'hex').copy(raw, y * (size * 3 + 1) + 1 + x * 3);
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8); // 8 bit, RGB
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0)),
+  ]);
+  fs.writeFileSync(path.join(root, 'public', file), png);
+}
+
 fs.mkdirSync(path.join(root, 'public'), { recursive: true });
-fs.writeFileSync(path.join(root, 'public/label.png'), png);
-console.log('label written to cart/zwoft.p8 and public/label.png');
+writePng('label.png', W, (x, y) => px[y][x]);
+// app icons (PWA): label scaled by whole pixels on a navy frame, so the
+// picture stays inside the safe zone of maskable icons
+for (const [size, scale] of [[192, 1], [512, 3]]) {
+  const pad = (size - W * scale) / 2;
+  writePng(`icon-${size}.png`, size, (x, y) => {
+    const lx = Math.floor((x - pad) / scale);
+    const ly = Math.floor((y - pad) / scale);
+    return lx >= 0 && lx < W && ly >= 0 && ly < W ? px[ly][lx] : 1;
+  });
+}
+console.log('label written to cart/zwoft.p8, public/label.png and public/icon-192.png, icon-512.png');

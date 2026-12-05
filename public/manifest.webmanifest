@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Zwoft – pixel indoor cycling",
+  "short_name": "Zwoft",
+  "description": "A PICO-8 demake of indoor cycling: ride with your smart trainer, heart-rate strap and Zwift Click in the browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111d35",
+  "theme_color": "#111d35",
+  "categories": ["games", "sports", "health", "fitness"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

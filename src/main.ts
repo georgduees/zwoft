@@ -258,3 +258,8 @@ document.addEventListener('keydown', (event) => {
     startCart();
   }
 });
+
+// offline + installable (production builds only; dev serves fresh files)
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register('./sw.js').catch((error: unknown) => console.warn('[zwoft] service worker failed', error));
+}

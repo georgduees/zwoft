@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Installable app (PWA): web app manifest, app icons drawn from the
+  cartridge label (192 and 512 px, maskable), theme colour.
+- Offline play: a service worker generated at build time precaches the
+  game, the cart, the debug page and all assets; pages are network-first
+  (fresh after a release), everything else cache-first; a new release
+  replaces the old cache.
+
 ## [0.3.0] - 2026-12-05
 
 ### Added
