@@ -3,9 +3,11 @@
 // trainer from the cart's ride state. DOM-free so it can run in tests.
 
 import { connectSensor, type BluetoothLike, type Connection, type SensorKind, type TrainerConnection } from '../ble/devices';
+import { connectZwiftClick, type ClickConnection } from '../ble/zwift-click';
 import {
-  C2H, DeviceState, H2C, HostFlag, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
+  C2H, CONTROLLER_KIND, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
+import { ControllerInput } from './controller-input';
 import { readRideState, writeSensors } from '../bridge/live';
 import { Mailbox, encodeText } from '../bridge/mailbox';
 import { SensorHub } from './sensors';
@@ -21,7 +23,11 @@ export interface DeviceInfo {
 export interface HostOptions {
   mock?: boolean;
   /** called whenever a device state changes (start screen UI) */
-  onDevices?: (devices: Record<SensorKind, DeviceInfo>) => void;
+  onDevices?: (devices: Record<SensorKind, DeviceInfo>, controllers: DeviceInfo[]) => void;
+  /** PICO-8 button array (window.pico8_buttons); controller buttons are merged into player 0 */
+  buttons?: number[];
+  /** a Click pod reported that it must be unlocked in the Zwift app first */
+  onControllerLocked?: () => void;
   /** the cart asked for a screenshot */
   onScreenshot?: () => void;
   log?: (message: string, error?: unknown) => void;
@@ -35,6 +41,10 @@ export class Host {
     cadence: { state: DeviceState.NONE, name: '' },
     hr: { state: DeviceState.NONE, name: '' },
   };
+  readonly controllers: DeviceInfo[] = Array.from({ length: CONTROLLER_SLOTS }, () => ({ state: DeviceState.NONE, name: '' }));
+  readonly input = new ControllerInput();
+  private readonly clicks: (ClickConnection | undefined)[] = [];
+  private appliedBits = 0;
   private readonly mailbox: Mailbox;
   private readonly control = new TrainerControl();
   private readonly connections: Partial<Record<SensorKind, Connection>> = {};
@@ -65,7 +75,77 @@ export class Host {
     g[PIN.FLAGS] = this.flags(now);
     writeSensors(g, this.hub.live(now));
     for (const message of this.mailbox.poll()) this.handle(message.type, message.payload);
+    this.applyController(now);
     this.driveTrainer(now);
+  }
+
+  /** Connects the next free Click pod (opens the chooser; needs a user gesture). */
+  async connectController(): Promise<void> {
+    if (!this.bluetooth) {
+      this.toast('no web bluetooth here');
+      return;
+    }
+    const slot = this.controllers.findIndex((c) => c.state === DeviceState.NONE || c.state === DeviceState.ERROR);
+    if (slot < 0) {
+      this.toast('both pods connected');
+      return;
+    }
+    this.setController(slot, DeviceState.CONNECTING, '');
+    try {
+      const click = await connectZwiftClick(
+        this.bluetooth,
+        (buttons) => this.input.update(slot, buttons, performance.now()),
+        () => this.controllerLost(slot),
+        () => {
+          this.toast('click locked: see start page');
+          this.options.onControllerLocked?.();
+        },
+      );
+      this.clicks[slot] = click;
+      this.setController(slot, DeviceState.CONNECTED, click.name);
+    } catch (error) {
+      const name = (error as Error).name;
+      if (name === 'NotFoundError') {
+        this.setController(slot, DeviceState.NONE, '');
+      } else {
+        this.options.log?.('connecting controller failed', error);
+        this.setController(slot, DeviceState.ERROR, '');
+        this.toast(name === 'SecurityError' ? 'blocked: press again' : 'controller failed');
+      }
+    }
+  }
+
+  disconnectController(slot: number): void {
+    const click = this.clicks[slot];
+    this.clicks[slot] = undefined;
+    click?.disconnect();
+    this.input.clear(slot, performance.now());
+    this.setController(slot, DeviceState.NONE, '');
+  }
+
+  private controllerLost(slot: number): void {
+    if (!this.clicks[slot]) return;
+    this.clicks[slot] = undefined;
+    this.input.clear(slot, performance.now());
+    this.setController(slot, DeviceState.NONE, '');
+    this.toast('controller lost');
+  }
+
+  private setController(slot: number, state: DeviceStateValue, name: string): void {
+    this.controllers[slot] = { state, name };
+    this.mailbox.send(H2C.DEVICE, [CONTROLLER_KIND + slot, state, ...encodeText(name, 20)]);
+    this.options.onDevices?.(this.devices, this.controllers);
+  }
+
+  /** Merges controller buttons into PICO-8 player 0 without clobbering touch/gamepad bits. */
+  private applyController(now: number): void {
+    const buttons = this.options.buttons;
+    const bits = this.input.bits();
+    if (buttons) {
+      buttons[0] = ((buttons[0] ?? 0) & ~this.appliedBits) | bits;
+      this.appliedBits = bits;
+    }
+    for (const event of this.input.takeEvents(now)) this.mailbox.send(H2C.INPUT, [event]);
   }
 
   toast(text: string): void {
@@ -122,7 +202,7 @@ export class Host {
   private setDevice(kind: SensorKind, state: DeviceStateValue, name: string): void {
     this.devices[kind] = { state, name };
     this.sendDevice(kind);
-    this.options.onDevices?.(this.devices);
+    this.options.onDevices?.(this.devices, this.controllers);
   }
 
   private sendDevice(kind: SensorKind): void {
@@ -146,12 +226,17 @@ export class Host {
       case C2H.HELLO:
         this.mailbox.send(H2C.HELLO, [PROTOCOL_VERSION]);
         for (const k of SENSOR_KINDS) if (this.devices[k].state !== DeviceState.NONE) this.sendDevice(k);
+        this.controllers.forEach((c, slot) => {
+          if (c.state !== DeviceState.NONE) this.mailbox.send(H2C.DEVICE, [CONTROLLER_KIND + slot, c.state, ...encodeText(c.name, 20)]);
+        });
         break;
       case C2H.CONNECT:
         if (kind) void this.connect(kind);
+        else if (payload[0] === CONTROLLER_KIND) void this.connectController();
         break;
       case C2H.DISCONNECT:
         if (kind) this.disconnect(kind);
+        else if ((payload[0] ?? 0) >= CONTROLLER_KIND) this.disconnectController((payload[0] ?? 0) - CONTROLLER_KIND);
         break;
       case C2H.SCREENSHOT:
         this.options.onScreenshot?.();

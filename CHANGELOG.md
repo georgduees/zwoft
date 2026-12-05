@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Zwift Click controllers (v1 and the two-pod v2 set, experimental): pair
+  each pod on the start page, test the buttons there, and control the whole
+  cart from the handlebars – D-pad/A/B act as PICO-8 buttons, Y pauses a
+  ride, plus/minus send shift and lane events for the coming virtual
+  gearing. Includes a mock for tests.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added

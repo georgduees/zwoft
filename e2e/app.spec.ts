@@ -57,3 +57,37 @@ test('connect mock sensors, start the cart and ride with trainer control', async
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'test-results/ride.png' });
 });
+
+test('a Zwift Click set drives the whole cart', async ({ page }) => {
+  await page.goto('./?mock=1');
+  const clickButton = page.getByRole('button', { name: /zwift click/i });
+  await clickButton.click();
+  await clickButton.click();
+  await expect(page.locator('[data-state="controller"]')).toHaveText('✔ Zwift Click L · ✔ Zwift Click R');
+  const tap = async (pod: number, button: string, times = 1) => {
+    for (let i = 0; i < times; i++) {
+      await page.evaluate(([p, b]) => window.__zwoft?.mockClick?.press(p as number, b as never), [pod, button]);
+      await page.waitForTimeout(80);
+      await page.evaluate(([p, b]) => window.__zwoft?.mockClick?.release(p as number, b as never), [pod, button]);
+      await page.waitForTimeout(120);
+    }
+  };
+  // test line on the start page
+  await page.evaluate(() => window.__zwoft?.mockClick?.press(1, 'a'));
+  await expect(page.locator('#zw-click-buttons')).toHaveText('A');
+  await page.evaluate(() => window.__zwoft?.mockClick?.release(1, 'a'));
+
+  await page.getByRole('button', { name: /start riding/i }).click();
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await tap(1, 'a'); // RIDE -> devices
+  await tap(0, 'down', 5); // CONTINUE
+  await tap(1, 'a'); // -> route
+  await tap(1, 'a'); // START -> ride cart
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(2);
+  await expect.poll(() => pin(page, 21)).toBe(1); // riding
+  await page.waitForTimeout(800);
+  await tap(1, 'y'); // pause
+  await expect.poll(() => pin(page, 21)).toBe(2);
+  await page.screenshot({ path: 'test-results/click-pause.png' });
+});
