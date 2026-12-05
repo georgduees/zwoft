@@ -189,18 +189,21 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
 | 0.2.0 | **M1a Steuerung & Stil**: Demake-Stil (Zwift-artige UI/Farben, eigene Assets), Zwift Click als Eingabe, automatisches Wiederverbinden, Koppeln im Cart, virtuelles Schalten | Solofahrt mit Click und Trainer |
 | 0.3.0 | **M1b Solo komplett**: Physik im Host, Aufzeichnung + Recovery, Auswertung, FIT/TCX, Teilen-Bild 1080×1080 | komplette Solofahrt |
 | 0.4.0 | **M1.5 Teilen & Plattformen**: Fahrtenliste, Dashboard-Seite und -Bild, Live-Bilder mit GIF-Zeitraffer, Strava-Upload (Uberspace), PWA | teilbar und online |
-| 0.5.0 | **M2 AUSFAHRT**: Net-Schicht, Signaling auf Uberspace, Räume mit `#CODE` und Join-Links mit OG-Vorschau, Host-Wahl, Windschatten, Interest-Management, Lobby | gemeinsames Fahren |
+| 0.5.0 | **M2 AUSFAHRT**: Net-Schicht (austauschbarer Transport), Räume per WebSocket-Relay auf Uberspace, `#CODE` und Join-Links mit OG-Vorschau, Windschatten, Interest-Management, Lobby | gemeinsames Fahren |
 | 0.6.0 | **M3 CRIT**: Rennphasen, Items, Bots, ARCADE/REAL, Trainereffekte, Laps pro Rennen | Arcade-Rennen |
 | 0.7.0 | **M4 Events**: Fahrplan (JSON), Startblöcke, Ergebnisse teilen | Abendrennen |
 | 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
 
 **Stand 05.12.2026:** M0 als **0.1.0**, M1a als **0.2.0**, M1b als
-**0.3.0** und M1.5 als **0.4.0** veröffentlicht (M1 wurde dafür in M1a/M1b
+**0.3.0**, M1.5 als **0.4.0** und M2 als **0.5.0** veröffentlicht (M1 wurde dafür in M1a/M1b
 geteilt; 0.3.0 enthält zusätzlich die Hardware-Debug-Seite). Strava-Upload
 mit echtem Konto verifiziert. Die Join-Links mit OG-Vorschau sind zu 0.5.0
 gewandert, weil sie Räume brauchen. Offen: Test mit echtem Trainer,
 Feinabstimmung von virtuellem Schalten, Referenz-CdA und Trainer-
-Schwierigkeit, Upload-Test bei Garmin Connect.
+Schwierigkeit, Upload-Test bei Garmin Connect. M2 nutzt statt WebRTC mit
+Host-Wahl ein WebSocket-Relay (der Server ist der Raum); WebRTC kann für
+CRIT als weiterer Transport dazukommen. Gruppenfahrt mit zwei Browsern über
+den echten Server getestet, noch nicht mit echter Hardware.
 
 Jeder Meilenstein: `feature/*`-Branches → `develop`, danach
 `release/X.Y.0` → `main` mit Tag, Eintrag im CHANGELOG.
