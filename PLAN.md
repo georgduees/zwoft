@@ -1,0 +1,210 @@
+# Zwoft – Projektplan
+
+Stand: 05.12.2026 · Version des Plans: 0.1
+
+Zwoft ist ein PICO-8-Indoor-Cycling-Spiel für den Browser. Man verbindet
+Smart-Trainer und Sensoren über Web Bluetooth und fährt allein, in offenen
+Gruppenausfahrten oder in Arcade-Rundkursrennen (CRIT) mit Power-ups –
+zusammen mit anderen und mit Bots.
+
+Stil: HUD-Aufbau gängiger Indoor-Cycling-Apps (Leistung oben, Fahrerliste
+rechts, Höhenprofil unten), Pseudo-3D-Straße wie in pZwift und
+Kart-Racer-Charme. **Welten, Strecken, Figuren, Grafik und Sounds sind
+eigene Entwürfe**; keine Namen, Logos oder Assets anderer Spiele und Apps.
+
+## 1. Entscheidungen
+
+| Thema | Entscheidung |
+|---|---|
+| Hosting Client | GitHub Pages, rein statisch, HTTPS erzwungen: `https://www.duees.de/zwoft/` (eigene Domain des Accounts; `georgduees.github.io/zwoft/` leitet weiter; Repo `georgduees/zwoft`, öffentlich) |
+| Hilfsdienste | Uberspace 8 des Nutzers: Signaling, Lobby, Relay-Fallback, Strava-Token-Tausch. Öffentliche Dienste nur als Fallback. |
+| Oberfläche | **komplett im PICO-8-Cart**; die HTML-Seite verbindet nur Sensoren und startet ins Cart |
+| Sprache UI | Englisch |
+| Browser-Code | TypeScript + Vite |
+| Code-Basis | Zwoft-Carts, UI-Framework und JS-Module aus `../pZwift`, Item-/Bot-Logik aus `../pedal-rally` übernehmen und umbauen; die Quellprojekte bleiben unverändert |
+| Lizenz | MIT; Mechaniken aus Kart-Racern wie SuperTuxKart nur als Idee, **kein GPL-Code** |
+| Plattformen | Strava (Direkt-Upload über OAuth, Token-Tausch auf Uberspace), Garmin Connect (FIT-Import); FIT-Download immer |
+| Versionierung | SemVer, git-flow (`main`, `develop`, `feature/*`, `release/*`, `hotfix/*`), Tags `vX.Y.Z` auf `main` |
+
+## 2. Architektur
+
+```text
+┌──────────────── Browser (GitHub Pages) ─────────────────┐      ┌── Uberspace 8 ──┐
+│ HTML-Startseite: Sensoren verbinden → "Ins Cart starten"│      │ Signaling (WS)  │
+│                                                         │      │ Lobby-Ankündig. │
+│ PICO-8-Carts: lobby / ride / summary (gesamte UI)       │      │ Relay-Fallback  │
+│        ▲ GPIO 128 Byte: LIVE + MAILBOX ▼                │      │ Strava-OAuth    │
+│ TypeScript-Host                                         │◄────►│                 │
+│  ├ ble/      FTMS, Cycling Power, CSC, Herzfrequenz     │      └─────────────────┘
+│  ├ physics/  Leistung→Geschwindigkeit, Windschatten     │             ▲
+│  ├ race/     Strecke, Platzierung, Items, Bots, Phasen  │   WebRTC    │ Signaling
+│  ├ net/      Net-Schnittstelle: WebRTC | BroadcastCh.   │◄──────────► andere Browser
+│  ├ record/   1-Hz-Aufzeichnung, IndexedDB, Recovery     │
+│  ├ export/   FIT, TCX, .zwo                             │
+│  ├ share/    Teilen-Bilder (Canvas), Web Share API      │
+│  └ bridge/   GPIO-Protokoll (Live + Mailbox)            │
+└─────────────────────────────────────────────────────────┘
+```
+
+Grundsatz: **Das Cart zeigt an und nimmt Eingaben entgegen, der Host
+rechnet.** Physik, Netzwerk, Bots, Items, Aufzeichnung und Export laufen in
+TypeScript; so bleibt das Token-Budget der Carts (8192 Tokens, 15 360 Byte
+komprimiert pro Cart) für Darstellung und Menüs frei.
+
+### 2.1 Startseite und Fernsteuerung
+
+- Startseite: Buttons „Trainer“, „Herzfrequenz“, optional „Kadenz/Power“,
+  dann „Ins Cart starten“ (auch ohne Sensoren). Der Klick schaltet zugleich
+  Vollbild ein.
+- `…/#CODE` in der URL wird gelesen und an das Cart übergeben (Direktbeitritt).
+- Das Cart steuert den Host über die Mailbox: Raum erstellen/beitreten,
+  Lobby-Seiten, Export, Teilen, Link kopieren, Sensor neu verbinden,
+  Trainer-Modus.
+- Browser-Grenzen: Der Bluetooth-Auswahldialog wird vom Browser gezeichnet.
+  Verbinden, Teilen und Zwischenablage brauchen eine Nutzer-Geste – das Cart
+  löst den Befehl direkt nach einem Tastendruck aus, der Host ruft die
+  Browser-Funktion innerhalb der Aktivierungsfrist auf. Gamepad-Tasten
+  zählen nicht als Geste.
+- Texteingabe (Name, Raumcode) im Cart über den PICO-8-Tastaturmodus
+  (`poke(0x5f2d,1)`, `stat(31)`) oder Buchstabenwahl.
+- QR-Code für Einladungen: Host erzeugt die Matrix, überträgt sie über die
+  Mailbox, das Cart zeichnet sie.
+
+### 2.2 GPIO-Protokoll (Entwurf, wird versioniert)
+
+```text
+0x00–0x3F  LIVE (jeder Frame)
+           Leistung, Kadenz, HR, Geschwindigkeit, Steigung, Status,
+           6–8 Fahrer-Snapshots (ID, Distanz, Spur, Art, Effekt, Trikot),
+           Platz, Runde, Phase
+0x40–0x7F  MAILBOX (Pakete mit Sequenznummer und Bestätigung)
+           Cart→Host: CREATE_ROOM, JOIN, LOBBY_PAGE, EXPORT_FIT, SHARE,
+                      COPY_LINK, RECONNECT, SET_TRAINER, …
+           Host→Cart: ROOM_INFO, LOBBY_LIST, NAMES, QR, RESULTS, TOAST,
+                      ACK/ERR
+```
+
+Byte-genaue Belegung: [docs/gpio.md](docs/gpio.md), umgesetzt in
+`src/bridge/` und `cart/lib/bridge.lua`.
+
+### 2.3 Carts
+
+| Cart | Inhalt |
+|---|---|
+| `zwoft.p8` | Boot, Profil/Onboarding, Lobby, Räume, Training, Settings, Verlauf |
+| `zwoft-ride.p8` | Straße, HUD, AUSFAHRT und CRIT, Pause |
+| `zwoft-sum.p8` | Zusammenfassung, Ergebnisliste, Teilen/Export |
+
+Gemeinsam: `cart/ui/*` (Atomic-Design-Framework aus pZwift),
+`cart/lib/bridge.lua`, `cart/zwoft/common.lua`. Wechsel mit
+`ui.load()` (Fade) und Parameterübergabe über `stat(6)`.
+
+## 3. Spielmodi
+
+### 3.1 Solo
+Freie Fahrt oder Workout (ERG) auf einer Strecke, optional mit Bots als
+Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
+
+### 3.2 AUSFAHRT (Gruppenfahrt, Simulation)
+- Offen, beliebig viele Fahrer, Beitritt jederzeit (am Start oder bei einem
+  Mitfahrer).
+- Realistische Physik (W/kg), Windschatten, Steigung an den Trainer.
+- Jeder rechnet seine eigene Physik und sendet seinen Zustand.
+- Interest-Management: Fahrer in der Nähe (±300 m) mit 5 Hz, entfernte mit
+  0,2–1 Hz. Ab vielen Teilnehmern Relay über Uberspace.
+- Allein im Raum: Bots als Begleiter.
+
+### 3.3 CRIT (Arcade-Rundkursrennen)
+- **Raum = Rennen = Startfeld** fester Größe (8/12/16), Bots füllen bei
+  jedem Start auf.
+- Dauerschleife: AUFWÄRMEN → COUNTDOWN → RENNEN → ERGEBNIS → AUFWÄRMEN.
+  Neue Rennen automatisch alle X Minuten oder per Host-Start.
+- Beitritt während eines Rennens: Aufwärmen ohne Items und ohne Wertung,
+  beim nächsten Start regulär im Feld.
+- Fairness pro Raum: **ARCADE** (Leistung relativ zur eigenen FTP, Standard)
+  oder **REAL** (W/kg).
+- Host-Browser ist Schiedsrichter (Item-Boxen, Treffer, Runden, Platzierung,
+  Bots), automatische Host-Wahl und Migration. Zufall über gemeinsamen Seed.
+- Verbindungsabbruch: Fahrer wird zum Bot, bei Rückkehr wieder Mensch.
+- Items auf Basis von pedal-rally (Reserve, Turbo, Feld ablegen, Platten,
+  Service, Schutz, Windschatten), ergänzt um Kart-Racer-Mechaniken:
+  Item-Gewichtung nach Platzierung, Windschatten-Boost, Start-Boost bei
+  „GO“, „Gegenwind“ für den Führenden, sanftes, abschaltbares Aufholen.
+- **Trainerwirkung:** Power-downs machen den Trainer kurz schwerer,
+  Power-ups (Turbo) kurz leichter. Gedeckelt, pro Spieler abschaltbar,
+  Watchdog setzt bei Abbruch zurück.
+- Bots: Leistungsprofile (FTP/W/kg, Sprinter/Kletterer, W′bal-Ermüdung),
+  Stufen grün/gelb/rot nach Feldstärke, Entscheidungen zu Items, Spur und
+  Taktik.
+
+### 3.4 Räume und Lobby
+- Jeder Raum hat einen Code (5–6 Zeichen ohne verwechselbare Zeichen),
+  Beitritt über `…/zwoft/#K7F2Q`, QR-Code und „Link kopieren“.
+- Öffentliche Räume erscheinen in der Lobby, private nur per Link.
+- Räume bestehen, solange mindestens ein Fahrer darin ist.
+- Lobby-Liste über Ankündigungen am Uberspace-Dienst (Fallback: Nostr).
+  Lokal und in Tests: `BroadcastChannel`.
+
+## 4. Aufzeichnung, Export, Teilen
+
+- 1-Hz-Datenpunkte (Zeit, Leistung, Kadenz, HR, Geschwindigkeit, Distanz,
+  Höhe, Steigung, Modus/Zielwatt, Intervall), Rohwerte.
+- Laufende Sicherung in IndexedDB, Wiederaufnahme nach Absturz.
+- Laps pro Workout-Intervall bzw. pro CRIT-Rennen; eine Datei pro Sitzung.
+- Auswertung: Ø/Max-Leistung, NP, IF, TSS, kJ, kcal, Zonen, Bestwerte
+  5 s / 1 min / 5 min / 20 min.
+- Export: **FIT** (`sport=cycling`, `sub_sport=virtual_activity`), TCX,
+  `.zwo`; keine GPS-Koordinaten.
+- Strava: Direkt-Upload (OAuth, Token-Tausch auf Uberspace). Garmin Connect:
+  FIT-Import von Hand.
+- Teilen-Bilder im Pixel-Stil per Canvas: 1080×1080, 1080×1920, transparentes
+  Overlay; Web Share API oder Download.
+- Fahrtenliste lokal, Backup als Datei.
+
+## 5. Teilbarkeit (OpenGraph)
+
+- Build setzt Meta- und OG-Tags fest ins HTML: `og:title`, `og:description`,
+  `og:type`, `og:url`, `og:image` (absolut, 1200×630), `og:image:alt`,
+  `og:site_name`, `og:locale`, `twitter:card=summary_large_image`,
+  `description`, `theme-color`, Favicon, optional JSON-LD.
+- OG-Bilder aus Cart-Screenshots (pixelgenau skaliert, mit Rahmen).
+- Statische Unterseiten pro Strecke/Welt mit eigenem OG-Bild.
+- Raum-Links (`#CODE`) zeigen die allgemeine Vorschau.
+- PWA: Manifest + Service Worker (installierbar, offline).
+
+## 6. Werkzeuge
+
+| Bereich | Werkzeug |
+|---|---|
+| Build | Vite + TypeScript; Skript für PICO-8-Export (lokal), OG-Einbau, OG-Bilder |
+| Tests | Vitest (Protokoll, Physik, Rennsimulation mit Seed), Playwright (Bluetooth-Mock, Multiplayer mit zwei Kontexten), native PICO-8-Tests |
+| CI/CD | GitHub Actions: Typprüfung, Tests, Vite-Build, Deployment auf Pages. PICO-8-Exporte werden lokal erzeugt und committet. |
+| Server | kleiner Node-Dienst auf Uberspace 8 (separater Ordner `services/`) |
+
+## 7. Meilensteine
+
+| Version | Meilenstein | Ergebnis |
+|---|---|---|
+| 0.1.0 | **M0 Fundament**: Vite/TS, Carts und Module übernommen, GPIO-Protokoll v1, Startseite, Build mit OG-Tags, Tests, Bluetooth-Mock | `npm run dev` startet Startseite + Cart |
+| 0.2.0 | **M1 Solo**: Fahrt, HUD, SIM/ERG, Workouts, Aufzeichnung + Recovery, Auswertung, FIT/TCX, Teilen-Bild 1080×1080 | komplette Solofahrt |
+| 0.3.0 | **M1.5 Teilen & Plattformen**: Story/Overlay, Fahrtenliste, Strava-Upload (Uberspace), PWA, OG-Unterseiten, Pages-Deployment | teilbar und online |
+| 0.4.0 | **M2 AUSFAHRT**: Net-Schicht, Signaling auf Uberspace, Räume mit `#CODE`, Host-Wahl, Windschatten, Interest-Management, Lobby | gemeinsames Fahren |
+| 0.5.0 | **M3 CRIT**: Rennphasen, Items, Bots, ARCADE/REAL, Trainereffekte, Laps pro Rennen | Arcade-Rennen |
+| 0.6.0 | **M4 Events**: Fahrplan (JSON), Startblöcke, Ergebnisse teilen | Abendrennen |
+| 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
+
+**Stand 05.12.2026:** M0 als **0.1.0** veröffentlicht. Offen aus M0: Test
+mit echten Geräten.
+
+Jeder Meilenstein: `feature/*`-Branches → `develop`, danach
+`release/X.Y.0` → `main` mit Tag, Eintrag im CHANGELOG.
+
+## 8. Offene Punkte und Prüfaufgaben
+
+- Uberspace 8: Node-Dienste/WebSocket-Backend, UDP für TURN möglich? Doku
+  prüfen, SSH-Zugang über Schlüssel (M1.5/M2).
+- Chrome: Status von `navigator.bluetooth.getDevices()` (Wiederverbinden
+  ohne Dialog).
+- Trystero bzw. WebRTC-Bibliothek und Nostr-Relays als Fallback bewerten.
+- FIT-Encoder: `@garmin/fitsdk` vs. eigener Encoder.
+- Strava-API: Upload-Ablauf und Rate-Limits, App-Registrierung.
