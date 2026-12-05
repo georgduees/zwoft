@@ -1,0 +1,152 @@
+-- zwoft menu cart: tabs, pairing, route,
+-- ride history. rides start via load()
+local evs={
+ {"18:00","GROUP RIDE","PIXEL ISLE","C",BLU,1},
+ {"19:30","SPRINT RACE","PIXEL ISLE","B",GRN,2},
+ {"20:15","TEMPO RIDE","PIXEL ISLE","D",YEL,1},
+ {"21:00","CLIMB RACE","PIXEL ISLE","A",RED,3}}
+local tbs={{"HOME","home"},{"TRAIN","chart"},{"EVENTS","cal"},{"ME","user"}}
+
+-- training stress: minutes * IF^2 / 60 * 100
+local function tss(s)
+ local d,t=split(s),0
+ for i=1,#d,2 do t+=d[i]*(d[i+1]/100)^2*100/60 end
+ return flr(t+.5)
+end
+local function wchart(s,x,y,w,h)
+ local d=split(s)
+ local tot=0
+ for i=1,#d,2 do tot+=d[i] end
+ local cx=x
+ for i=1,#d,2 do
+  local bw=d[i]/tot*w
+  local bh=d[i+1]/130*h
+  rectfill(cx,y+h-bh,cx+bw-1,y+h,zc[zr(d[i+1]/100)])
+  cx+=bw
+ end
+end
+
+-- ## home tabs ##
+local function tab_home()
+ local r=routes[Z.rs]
+ local km=dk(dget(21)/10)
+ M.card(3,15,122,52)
+ A.text("CONTINUE",9,19,SUB)
+ A.text(r.n,9,26)
+ A.text(dd(r.k),119,19,SUB2,2)
+ chart(r,8,37,112,26)
+ M.button("RIDE",3,71,122,16,true,"bolt")
+ M.card(3,91,122,17)
+ A.text("WEEKLY GOAL",9,94,SUB)
+ A.text(flr(km).."/"..flr(dk(ZK.goal))..du(),119,94,TXT,2)
+ A.bar(9,102,110,km/dk(ZK.goal))
+end
+local function tab_train(s)
+ O.list(wks,s.ts,3,16,122,13,2,function(w,x,y,ww,h,f)
+  M.row(x,y,ww,h,f,"chart",w[1],tss(w[2]).."TSS")
+ end)
+ M.card(3,63,122,44)
+ A.text("X START",119,66,ACC,2)
+ wchart(wks[s.ts.s][2],8,74,112,28)
+end
+local function tab_events(s)
+ O.list(evs,s.es,3,16,122,19,2,function(e,x,y,w,h,f)
+  M.card(x,y,w,h,f)
+  A.text(e[1],8,y+3,ACC)
+  A.text(e[2],34,y+3)
+  A.text(e[3].." "..dd(routes[e[6]].k),34,y+11,SUB)
+  A.chip(e[4],110,y+6,e[5])
+ end)
+ A.text("X JOIN",64,101,SUB,1)
+end
+local function tab_me()
+ M.card(3,16,122,40)
+ A.dot(20,36,12,ACC,TXT)
+ A.icon("user",16,32,ONACC)
+ A.text("ZWOFTER",38,22)
+ A.text("LEVEL "..lvl(),38,30,ACC)
+ A.bar(38,38,80,xpf())
+ A.text("FTP "..ftp().."W",38,46,SUB)
+ M.stat("W/KG",flr(ftp()/ui.get"kg"*10)/10,3,60,59,24)
+ M.stat("TOTAL "..du(),flr(dk(dget(16)/10)),66,60,59,24)
+ M.button("SETTINGS",3,90,122,16,true,"gear")
+ A.text("V RIDES",64,110,SUB,1)
+end
+local tabs={tab_home,tab_train,tab_events,tab_me}
+
+ui.use{p={
+ home={
+  init=function(s)
+   s.ts=ui.menu(#wks) s.es=ui.menu(#evs)
+   -- restore last selection (slots 3 route, 4 tab, 8 workout)
+   Z.rs=mid(dget(3),1,#routes) Z.tab=mid(dget(4),1,4)
+   s.ts.s=mid(dget(8),1,#wks)
+  end,
+  update=function(s)
+   if btnp(0) then Z.tab=(Z.tab-2)%4+1 end
+   if btnp(1) then Z.tab=Z.tab%4+1 end
+   if Z.tab==2 then ui.nav(s.ts) elseif Z.tab==3 then ui.nav(s.es) end
+   if Z.tab==4 and btnp(3) then ui.open("history") end
+   if btnp(5) then
+    dset(4,Z.tab) dset(8,s.ts.s)
+    Z.wk=Z.tab==2 and s.ts.s or 0
+    ui.open(Z.tab==4 and "settings" or "pairing")
+   end
+  end,
+  draw=function(s)
+   T.tabs("ZWOFTER","LV"..lvl(),xpf(),tbs,Z.tab)
+   tabs[Z.tab](s)
+  end},
+ pairing={
+  init=function(s) s.m=ui.menu(6) end,
+  update=function(s)
+   ui.nav(s.m)
+   local c=s.m.s
+   if btnp(4) then ui.back() end
+   if c==5 and (btnp(0) or btnp(1)) then ui.set("mode",1-ui.get"mode") end
+   if btnp(5) then
+    -- the host opens the browser device chooser
+    if c<5 then br.send(2,{c-1}) elseif c==6 then ui.open("route") end
+   end
+  end,
+  draw=function(s)
+   T.screen("DEVICES",1,br.on() and "X PAIR  O BACK" or "NO HOST: DEMO DATA")
+   O.list(split"TRAINER,POWER,CADENCE,HEART RATE",s.m,3,15,122,13,2,function(v,x,y,w,h,f,i)
+    local d=br.dev[i]
+    local st=d[1]+1
+    M.row(x,y,w,h,f,split"bolt,bolt,gear,heart"[i],v,({"X PAIR","...",sub(d[2],1,14),"ERROR"})[st],({SUB,SUB,GRN,RED})[st])
+   end)
+   M.row(3,77,122,12,s.m.s==5,"gear","TRAINER MODE","< "..ui.lbl"mode".." >",ACC)
+   M.button("CONTINUE",3,93,122,16,s.m.s==6,"bolt")
+  end},
+ route={
+  update=function(s)
+   if btnp(2) then Z.rs=(Z.rs-2)%#routes+1 end
+   if btnp(3) then Z.rs=Z.rs%#routes+1 end
+   if btnp(4) then ui.back() end
+   if btnp(5) then
+    dset(3,Z.rs)
+    -- hand route + workout to the ride cart
+    ui.load("zwoft-ride.p8",Z.rs..","..Z.wk)
+   end
+  end,
+  draw=function(s)
+   T.screen("CHOOSE ROUTE",1,"O BACK")
+   O.list(routes,{s=Z.rs},3,15,122,12,2,function(r,x,y,w,h,f)
+    M.row(x,y,w,h,f,"pin",r.n,dd(r.k))
+   end)
+   M.card(3,59,122,41)
+   chart(routes[Z.rs],8,64,112,32)
+   M.button("START",3,103,122,14,true)
+  end},
+ history={
+  update=function()
+   if btnp(4) then ui.back() end
+  end,
+  draw=function()
+   T.screen("RECENT RIDES",1,"O BACK")
+   for i=0,5 do
+    local g=dget(22+i*3)
+    if g>0 then M.row(3,16+i*17,122,15,i==0,"pin",tm(dget(23+i*3)).." "..dd(g/10),flr(dget(24+i*3)).."W") end
+   end
+  end}}}

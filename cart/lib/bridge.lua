@@ -1,0 +1,75 @@
+-- gpio bridge v1 (docs/gpio.md): live
+-- sensors from the host, ride state to
+-- the host, mailbox messages both ways.
+-- twin of src/bridge/mailbox.ts
+-- br.dev[kind+1]={state,name}: kind 0
+-- trainer,1 power,2 cadence,3 hr;
+-- state 0 none,1 connecting,2 ok,3 error
+br={dev={{0},{0},{0},{0}},tt=0}
+local g=0x5f80
+
+function br.init(id)
+ poke(g+2,id)
+ -- resync after load(): the host's
+ -- current frame counts as seen + acked
+ br.ls=peek(g+96) poke(g+65,br.ls)
+ br.q={} br.pt={}
+ br.send(1,{id})
+ br.ride(0,0,0,0)
+end
+-- host present?
+function br.on() return peek(g)>0 end
+-- host flag bits: 1 trainer,2 power
+-- meter,4 cadence,8 hr,16 mock
+function br.has(b) return peek(g+3)&b>0 end
+-- measured power available?
+function br.real() return br.has(3) end
+function br.pw() return peek2(g+4) end
+function br.cad() return peek(g+6) end
+function br.hr() return peek(g+7) end
+-- ride state: grade %, mode (0 off,
+-- 1 sim,2 erg), erg watts, scene (0 menu,
+-- 1 riding,2 paused,3 summary)
+function br.ride(gr,m,w,sc)
+ poke2(g+16,mid(gr,-300,300)*100)
+ poke(g+18,m) poke2(g+19,w) poke(g+21,sc)
+end
+-- screenshot request: br.send(4)
+-- queue a message (payload <=28 bytes)
+function br.send(t,b) add(br.q,{t,b or {}}) end
+-- call once per frame
+function br.update()
+ br.tt=max(br.tt-1,0)
+ local s=peek(g+96)
+ if s>0 and s!=br.ls then
+  br.ls=s
+  local t=peek(g+98)
+  for i=0,min(peek(g+99),28)-1 do add(br.pt,peek(g+100+i)) end
+  poke(g+65,s)
+  if t<128 then br.msg(t,br.pt) br.pt={} end
+ end
+ local m,q=peek(g+64),br.q[1]
+ if q and (m==0 or peek(g+97)==m) then
+  deli(br.q,1)
+  poke(g+66,q[1]) poke(g+67,#q[2])
+  for i,v in ipairs(q[2]) do poke(g+67+i,v) end
+  poke(g+64,m%255+1)
+ end
+end
+local function txt(b,i)
+ local s=""
+ for k=i,#b do s..=chr(b[k]) end
+ return s
+end
+-- host messages: 2 device, 3 toast
+function br.msg(t,b)
+ if t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
+ elseif t==3 then br.toast=txt(b,1) br.tt=120 end
+end
+-- toast banner, call at the end of _draw
+function br.draw()
+ if br.tt>0 then
+  rectfill(0,0,127,8,1)
+  print(br.toast,64-#br.toast*2,2,7)
+ end
+end
