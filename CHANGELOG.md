@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - Zwift Click controllers (v1 and the two-pod v2 set, experimental): pair
@@ -64,5 +66,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions: CI (typecheck, unit and browser tests) and GitHub Pages
   deployment for releases on `main`.
 
-[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/georgduees/zwoft/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/georgduees/zwoft/releases/tag/v0.1.0
