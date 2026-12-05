@@ -31,7 +31,7 @@ describe('SensorHub', () => {
 
 describe('TrainerControl', () => {
   const ride = (over: Partial<Parameters<TrainerControl['next']>[0]>) => ({
-    gradePct: 0, trainerMode: TrainerMode.SIM, targetPowerW: 0, scene: Scene.RIDING, ...over,
+    gradePct: 0, trainerMode: TrainerMode.SIM, targetPowerW: 0, scene: Scene.RIDING, gear: 0, ...over,
   });
 
   it('sends grade changes at most once per second and skips tiny changes', () => {

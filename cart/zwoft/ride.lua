@@ -43,6 +43,10 @@ local function hud_top(s,gr)
  local pr=min(d/r.k,1)
  -- stats + big power
  A.shade(26,0,74,26)
+ -- gear: number + position bar, flashes on a shift
+ A.shade(0,0,25,13)
+ A.text("G"..s.ge,3,2,s.gf>0 and ACC or TXT)
+ A.bar(2,8,21,s.ge/24)
  A.text(s.dv..(ui.get"unit"==1 and "MPH" or "KMH"),29,2,TXT)
  A.text(dd(d),52,2,TXT)
  A.text(tm(s.et),76,2,TXT)
@@ -169,6 +173,8 @@ ui.use{p={
    Z.rs=tonum(p[1]) or 1 Z.wk=tonum(p[2]) or 0
    s.r=routes[Z.rs] s.d=0 s.et=0
    s.hud=ui.get"hud" s.pg=1
+   -- virtual gear 1-24, 12 = real grade
+   s.ge=12 s.gf=0
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
    s.rw={} s.rh={} s.iv=1 s.nx=0
@@ -181,6 +187,13 @@ ui.use{p={
   update=function(s)
    if btnp(4) then s.hud=(s.hud+1)%3 end
    if btnp(5) then s.pg=s.pg%3+1 end
+   -- shift: click +/- or left/right
+   local sh=(br.key(1) or btnp(1)) and 1 or (br.key(2) or btnp(0)) and -1 or 0
+   if sh!=0 then
+    local n=mid(1,s.ge+sh,24)
+    if n!=s.ge then s.ge=n s.gf=20 end
+   end
+   s.gf=max(s.gf-1,0)
    -- up or click y: pause
    if btnp(2) or br.key(5) then ui.open("pause",s) return end
    s.et+=1/60
@@ -217,7 +230,7 @@ ui.use{p={
    s.cad=rl and br.cad() or 85+sin(s.et/7)*5
    local gr=grade(s)
    -- erg only in workouts with trainer mode erg, else sim
-   br.ride(gr,Z.wk>0 and ui.get"mode"==0 and 2 or 1,tw,1)
+   br.ride(gr,Z.wk>0 and ui.get"mode"==0 and 2 or 1,tw,1,s.ge)
    local ds=rl and 1 or ZK.ds
    local v=max(8,20+s.w/ftp()*15-gr*1.5)
    s.v=v
