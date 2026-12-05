@@ -31,6 +31,7 @@ Requirements: Node.js 22+. Re-exporting the carts also needs
 ```sh
 npm install
 npm run dev            # http://localhost:5173/  (add ?mock=1 for fake devices)
+                       # http://localhost:5173/debug.html  hardware debug page
 npm run check          # typecheck + unit tests + production build
 npm run test:e2e       # Playwright browser tests (mock devices)
 ```

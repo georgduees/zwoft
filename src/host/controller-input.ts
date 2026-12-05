@@ -87,6 +87,11 @@ export class ControllerInput {
     return out;
   }
 
+  /** Buttons currently held on one pod (debug page). */
+  pod(pod: number): ClickButtons {
+    return { ...(this.pods[pod] ?? noButtons()) };
+  }
+
   /** Names of the buttons currently pressed (for the start page test line). */
   pressedNames(): ClickButton[] {
     return CLICK_BUTTONS.filter((b) => this.pressed[b]);

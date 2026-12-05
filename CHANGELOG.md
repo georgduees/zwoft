@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Hardware debug page (`debug.html`, also with `?mock=1`): pair trainer,
+  power meter, cadence, heart rate and both Click pods through the same
+  host as the game; see device state, IDs and automatic reconnects, Click
+  buttons lighting up with their PICO-8 mapping, events and raw frames,
+  heart rate with a chart, virtual shifting with the grade sent to the
+  trainer, trainer data raw and smoothed, every FTMS control point command
+  and response in plain text and hex, and a log to copy or download.
+- Bluetooth trace hook (`src/ble/trace.ts`) for byte-level debugging.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
