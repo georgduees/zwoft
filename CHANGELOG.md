@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   too); on the first start of a visit with nothing paired the cart opens
   its device page. The HTML device buttons remain as a collapsible fallback.
 
+- Demake look: the cart now defaults to a dark theme (deep navy, navy
+  cards, blue selection, orange accent, white text); the ride HUD uses dark
+  panels, a grey road and an orange row for you on the leaderboard. The
+  light theme stays selectable in SETTINGS.
+- `npm run screens` captures the main cart screens for design review.
+
 ### Fixed
 
 - Click input stopped working in the cart after a pod disconnected and
