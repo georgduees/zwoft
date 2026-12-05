@@ -9,20 +9,27 @@ import {
 } from '../ble/devices';
 import { openClick, pickClick, type ClickConnection } from '../ble/zwift-click';
 import {
-  C2H, CartId, CONTROLLER_KIND, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
+  C2H, CartId, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
-import { readRideState, writeSensors } from '../bridge/live';
-import { Mailbox, encodeText } from '../bridge/mailbox';
+import { readRideState, readU16, writeSensors, writeU16 } from '../bridge/live';
+import { Mailbox, decodeText, encodeText } from '../bridge/mailbox';
 import { ControllerInput } from './controller-input';
 import { Link } from './link';
 import { SensorHub } from './sensors';
 import { TrainerControl } from './trainer-control';
+import { gearRatio } from './gears';
+import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride';
+import { Recorder } from '../record/recorder';
+import type { Ride } from '../record/ride';
+import type { RideStore } from '../record/store';
 
 export type DeviceStateValue = (typeof DeviceState)[keyof typeof DeviceState];
 
 export interface DeviceInfo {
   state: DeviceStateValue;
   name: string;
+  /** browser device id, when known */
+  id?: string;
 }
 
 export interface HostOptions {
@@ -35,6 +42,14 @@ export interface HostOptions {
   onControllerLocked?: () => void;
   /** the browser's device chooser closed (give the cart its keyboard focus back) */
   onChooserClosed?: () => void;
+  /** a controller event (shift, lane, Y, Z) was produced */
+  onInputEvent?: (code: number) => void;
+  /** where rides are recorded; no recording without */
+  store?: RideStore;
+  /** the cart asked to export a finished ride */
+  onExport?: (ride: Ride, format: number) => void;
+  /** wall clock for recordings, injectable for tests */
+  clock?: () => number;
   /** the cart asked for a screenshot */
   onScreenshot?: () => void;
   log?: (message: string, error?: unknown) => void;
@@ -56,6 +71,10 @@ export class Host {
   private readonly control = new TrainerControl();
   private readonly now: () => number;
   private appliedBits = 0;
+  readonly physics = new RidePhysics();
+  profile: RiderProfile = { ...DEFAULT_PROFILE };
+  private lastTick: number | null = null;
+  readonly recorder: Recorder | null;
   private greetedMenu = false;
   private tickCount = 0;
 
@@ -66,6 +85,10 @@ export class Host {
   ) {
     this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H);
     this.now = options.now ?? (() => performance.now());
+    this.control.difficultyPct = this.profile.difficultyPct;
+    this.recorder = options.store
+      ? new Recorder(options.store, options.clock, (error) => options.log?.('saving the ride failed', error))
+      : null;
   }
 
   get hasBluetooth(): boolean {
@@ -86,7 +109,11 @@ export class Host {
     writeSensors(g, this.hub.live(now));
     for (const message of this.mailbox.poll()) this.handle(message.type, message.payload);
     this.applyButtons();
-    for (const event of this.input.takeEvents(now)) this.mailbox.send(H2C.INPUT, [event]);
+    this.ride(now);
+    for (const event of this.input.takeEvents(now)) {
+      this.mailbox.send(H2C.INPUT, [event]);
+      this.options.onInputEvent?.(event);
+    }
     this.driveTrainer(now);
   }
 
@@ -125,12 +152,12 @@ export class Host {
       {
         up: (connection, again) => {
           if (kind === 'trainer') this.control.reset();
-          this.setDevice(kind, DeviceState.CONNECTED, connection.name);
+          this.setDevice(kind, DeviceState.CONNECTED, connection.name, connection.deviceId);
           if (again) this.toast(`${kind} back`);
         },
         down: () => {
           this.hub.drop(kind);
-          this.setDevice(kind, DeviceState.CONNECTING, device.name ?? kind);
+          this.setDevice(kind, DeviceState.CONNECTING, device.name ?? kind, device.id);
           this.toast(`${kind} lost, reconnecting`);
         },
       },
@@ -191,13 +218,13 @@ export class Host {
       ),
       {
         up: (click, again) => {
-          this.setController(slot, DeviceState.CONNECTED, click.name);
+          this.setController(slot, DeviceState.CONNECTED, click.name, click.deviceId);
           if (again) this.toast('controller back');
         },
         down: () => {
           // a sleeping pod must not leave a button stuck
           this.input.clear(slot, this.now());
-          this.setController(slot, DeviceState.CONNECTING, device.name ?? 'click');
+          this.setController(slot, DeviceState.CONNECTING, device.name ?? 'click', device.id);
         },
       },
     );
@@ -250,14 +277,14 @@ export class Host {
     this.toast(name === 'SecurityError' ? 'blocked: press again' : toast);
   }
 
-  private setDevice(kind: SensorKind, state: DeviceStateValue, name: string): void {
-    this.devices[kind] = { state, name };
+  private setDevice(kind: SensorKind, state: DeviceStateValue, name: string, id?: string): void {
+    this.devices[kind] = { state, name, id };
     this.sendDevice(SENSOR_KINDS.indexOf(kind), this.devices[kind]);
     this.options.onDevices?.(this.devices, this.controllers);
   }
 
-  private setController(slot: number, state: DeviceStateValue, name: string): void {
-    this.controllers[slot] = { state, name };
+  private setController(slot: number, state: DeviceStateValue, name: string, id?: string): void {
+    this.controllers[slot] = { state, name, id };
     this.sendDevice(CONTROLLER_KIND + slot, { state, name });
     this.options.onDevices?.(this.devices, this.controllers);
   }
@@ -298,11 +325,67 @@ export class Host {
         if (kind) this.disconnect(kind);
         else if (kindIndex >= CONTROLLER_KIND) this.disconnectController(kindIndex - CONTROLLER_KIND);
         break;
+      case C2H.PROFILE: {
+        const [kg, cm, bike, difficulty, ftp] = payload;
+        if (kg && cm !== undefined && bike && difficulty !== undefined) {
+          this.setProfile({ riderKg: kg, heightCm: cm + 100, bikeKg: bike, difficultyPct: difficulty, ftpW: ftp ? ftp * 5 : this.profile.ftpW });
+        }
+        this.recorder?.setTitle(decodeText(payload.slice(5)).toUpperCase().trim());
+        break;
+      }
+      case C2H.EXPORT: {
+        const ride = this.recorder?.last;
+        if (ride) this.options.onExport?.(ride, payload[0] ?? 0);
+        else this.toast('no ride to export');
+        break;
+      }
       case C2H.SCREENSHOT:
         this.options.onScreenshot?.();
         break;
       default:
         this.options.log?.(`unknown cart message ${type}`);
+    }
+  }
+
+  setProfile(profile: RiderProfile): void {
+    this.profile = profile;
+    this.control.difficultyPct = profile.difficultyPct;
+  }
+
+  /**
+   * Virtual rider speed: physics from the power the cart rides with; with a
+   * cadence sensor but no power source, wheel speed from cadence and gear.
+   * Zero when not riding.
+   */
+  private ride(now: number): void {
+    const dt = this.lastTick === null ? 0 : Math.min((now - this.lastTick) / 1000, 0.25);
+    this.lastTick = now;
+    const state = readRideState(this.gpio);
+    if (state.scene !== Scene.RIDING) {
+      this.physics.stop();
+    } else {
+      const cadence = this.hub.current('cadenceRpm', now);
+      const power = this.hub.current('powerW', now);
+      if (power === undefined && cadence !== undefined && state.gear) {
+        this.physics.fromCadence(cadence, gearRatio(state.gear), dt);
+      } else {
+        this.physics.step(readU16(this.gpio, PIN.RIDER_POWER), state.gradePct, dt, this.profile);
+      }
+    }
+    writeU16(this.gpio, PIN.RIDE_SPEED, Math.round(this.physics.speedMps * 3.6 * 100));
+    const recorder = this.recorder;
+    if (recorder) {
+      const finished = recorder.last;
+      recorder.tick({
+        scene: state.scene,
+        gradePct: state.gradePct,
+        gear: state.gear,
+        powerW: readU16(this.gpio, PIN.RIDER_POWER),
+        cadenceRpm: this.hub.current('cadenceRpm', now) ?? 0,
+        heartRate: this.hub.current('heartRate', now) ?? 0,
+        speedKmh: this.physics.speedMps * 3.6,
+      }, this.profile);
+      if (recorder.last !== finished) this.toast('ride saved: up = export fit');
     }
   }
 

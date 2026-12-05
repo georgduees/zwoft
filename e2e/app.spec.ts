@@ -131,3 +131,49 @@ test('everything from the cart: the device page opens first and pairs sensors', 
   await press(page, 'x'); // START
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(2);
 });
+
+test('a ride is recorded, exported as FIT from the summary and listed after a reload', async ({ page }) => {
+  await page.goto('./?mock=1');
+  await page.getByText('Connect devices here instead').click();
+  await page.getByRole('button', { name: /smart trainer/i }).click();
+  await expect(page.locator('[data-state="trainer"]')).toContainText('Mock Trainer');
+  await page.locator('#zw-go').click();
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await press(page, 'x'); // RIDE -> devices
+  await press(page, 'ArrowDown', 6);
+  await press(page, 'x'); // CONTINUE -> route
+  await press(page, 'x'); // START
+  await expect.poll(() => pin(page, 21), { timeout: 20_000 }).toBe(1);
+  await page.waitForTimeout(4000);
+  await press(page, 'ArrowUp'); // pause
+  await press(page, 'ArrowDown', 2);
+  await press(page, 'x'); // FINISH -> summary cart
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(3);
+  await page.waitForTimeout(500);
+  const download = page.waitForEvent('download');
+  await press(page, 'ArrowUp'); // export FIT
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^zwoft-.*\.fit$/);
+  const bytes = await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c));
+  expect(bytes.subarray(8, 12).toString()).toBe('.FIT');
+  expect(bytes.length).toBeGreaterThan(100);
+
+  // O on the summary: the 1080x1080 share card from the recording
+  const png = page.waitForEvent('download');
+  await press(page, 'z');
+  const image = await png;
+  expect(image.suggestedFilename()).toMatch(/\.png$/);
+  await image.saveAs('test-results/share-card.png');
+
+  // TCX from the rides list on the start page
+  await page.reload();
+  await page.locator('#zw-rides summary').click();
+  const tcx = page.waitForEvent('download');
+  await page.locator('#zw-ride-list').getByRole('button', { name: 'TCX' }).click();
+  expect((await tcx).suggestedFilename()).toMatch(/\.tcx$/);
+
+  await expect(page.locator('#zw-rides')).toBeVisible();
+  await expect(page.locator('#zw-ride-list li')).toHaveCount(1);
+  await expect(page.locator('#zw-ride-list li')).toContainText('PIXEL PARK LOOP');
+});

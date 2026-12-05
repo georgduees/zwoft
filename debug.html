@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Zwoft – hardware debug</title>
+<link rel="icon" href="./label.png">
+<link rel="stylesheet" href="/src/debug/debug.css">
+</head>
+<body>
+<header>
+  <h1>Zwoft <span>hardware debug</span></h1>
+  <p id="env"></p>
+  <p class="links"><a href="./">← back to the game</a> · <a id="mock-link" href="?mock=1">try with simulated devices</a></p>
+</header>
+
+<main>
+  <section class="card" id="devices-card">
+    <h2>Connections</h2>
+    <table id="devices">
+      <thead><tr><th>Device</th><th></th><th>State</th><th>Name</th><th>ID</th><th title="automatic reconnects">Re</th><th class="mock-only"></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="card" id="click-card">
+    <h2>Zwift Click</h2>
+    <p id="click-locked" class="warn" hidden>A pod reported it is locked: unlock it once in the Zwift app, then pair again.</p>
+    <div class="pods">
+      <div class="pod" data-pod="0">
+        <div class="pod-name">Left</div>
+        <div class="dpad">
+          <b data-btn="up">▲</b><b data-btn="left">◀</b><b data-btn="right">▶</b><b data-btn="down">▼</b>
+        </div>
+        <b class="pm" data-btn="minus">−</b>
+      </div>
+      <div class="pod" data-pod="1">
+        <div class="pod-name">Right</div>
+        <div class="abyz">
+          <b data-btn="y">Y</b><b data-btn="z">Z</b><b data-btn="b">B</b><b data-btn="a">A</b>
+        </div>
+        <b class="pm" data-btn="plus">+</b>
+      </div>
+    </div>
+    <p class="mock-only hint">Mock: hold a button above to press it.</p>
+    <p>PICO-8 buttons: <code id="p8bits">–</code></p>
+    <table class="map">
+      <tr><td>D-pad</td><td>PICO-8 arrows</td></tr>
+      <tr><td>A / B</td><td>❎ (confirm) / 🅾️ (back)</td></tr>
+      <tr><td>+ / − short</td><td>shift up / down</td></tr>
+      <tr><td>+ / − held ½ s</td><td>lane right / left</td></tr>
+      <tr><td>Y / Z</td><td>pause / power-up</td></tr>
+    </table>
+    <p>Events: <code id="events">–</code></p>
+    <h3>Raw frames</h3>
+    <pre id="click-raw" class="mini"></pre>
+  </section>
+
+  <section class="card" id="hr-card">
+    <h2>Heart rate</h2>
+    <div class="big"><span id="hr">–</span> <small>bpm</small></div>
+    <canvas id="hr-chart" width="320" height="80"></canvas>
+  </section>
+
+  <section class="card" id="gear-card">
+    <h2>Virtual shifting</h2>
+    <div class="gear-row">
+      <button type="button" id="gear-down">−</button>
+      <div class="big"><span id="gear">12</span><small>/24</small></div>
+      <button type="button" id="gear-up">+</button>
+    </div>
+    <p>Ratio <code id="ratio"></code> · keys <kbd>−</kbd>/<kbd>+</kbd> or <kbd>←</kbd>/<kbd>→</kbd>, Click +/−</p>
+    <label>Road grade <code id="grade-val"></code>
+      <input type="range" id="grade" min="-10" max="20" step="0.1" value="0">
+    </label>
+    <label>Trainer difficulty <code id="diff-val"></code>
+      <input type="range" id="diff" min="0" max="100" step="10" value="50">
+    </label>
+    <p>Grade sent to the trainer (SIM): <code id="shifted"></code></p>
+    <p>Virtual speed (physics, 75 kg / 178 cm): <code id="vspeed"></code></p>
+  </section>
+
+  <section class="card" id="trainer-card">
+    <h2>Trainer (FTMS)</h2>
+    <div class="modes">
+      <label><input type="radio" name="mode" value="0" checked> Off</label>
+      <label><input type="radio" name="mode" value="1"> SIM</label>
+      <label><input type="radio" name="mode" value="2"> ERG</label>
+    </div>
+    <label>ERG target <code id="erg-val"></code>
+      <input type="range" id="erg" min="50" max="600" step="5" value="200">
+    </label>
+    <table class="vals">
+      <thead><tr><th></th><th>raw</th><th>3 s</th></tr></thead>
+      <tbody>
+        <tr><td>Power</td><td id="pw-raw">–</td><td id="pw">–</td></tr>
+        <tr><td>Cadence</td><td id="cad-raw">–</td><td id="cad">–</td></tr>
+        <tr><td>Speed</td><td id="spd-raw">–</td><td id="spd">–</td></tr>
+      </tbody>
+    </table>
+    <h3>Control point</h3>
+    <pre id="cp" class="mini"></pre>
+  </section>
+
+  <section class="card wide" id="log-card">
+    <h2>Log</h2>
+    <p class="tools">
+      <button type="button" id="log-copy">Copy</button>
+      <button type="button" id="log-save">Download</button>
+      <button type="button" id="log-clear">Clear</button>
+      <label><input type="checkbox" id="log-data" checked> sensor data</label>
+    </p>
+    <pre id="log"></pre>
+  </section>
+</main>
+<script type="module" src="/src/debug/debug.ts"></script>
+</body>
+</html>

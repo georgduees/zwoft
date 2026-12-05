@@ -19,14 +19,16 @@ Sources of truth: `src/bridge/layout.ts` (host), `cart/lib/bridge.lua`
 | 6 | 1 | H | cadence in rpm, 3 s average |
 | 7 | 1 | H | heart rate in bpm |
 | 8–9 | 2 | H | trainer speed in km/h × 10, u16 LE |
-| 10–15 | | | reserved (host) |
+| 10–11 | 2 | H | virtual rider speed from the host physics, km/h × 100, u16 LE (0 when not riding) |
+| 12–15 | | | reserved (host) |
 | 16–17 | 2 | C | road grade in % × 100, s16 LE (two's complement) |
 | 18 | 1 | C | trainer mode: 0 off, 1 SIM (grade), 2 ERG (target power) |
 | 19–20 | 2 | C | ERG target power in W, u16 LE |
 | 21 | 1 | C | scene: 0 menu, 1 riding, 2 paused, 3 summary |
 | 22 | 1 | C | virtual gear 1..24 (12 = real grade), 0 = virtual shifting off. In SIM mode the host adds 6 % grade per doubling of the gear ratio (34/34 … 50/11), clamped to −10 … 20 % |
-| 22–23 | | | reserved (cart) |
-| 24–63 | | | reserved: rider snapshots (group rides, crit) |
+| 23 | | | reserved (cart) |
+| 24–25 | 2 | C | watts the cart rides with (measured or demo), u16 LE: input for the host physics |
+| 26–63 | | | reserved: rider snapshots (group rides, crit) |
 | 64–95 | 32 | C | mailbox cart → host |
 | 96–127 | 32 | H | mailbox host → cart |
 
@@ -66,6 +68,8 @@ capital letters.
 | 2 | CONNECT | sensor kind, or 4 for a controller | opens the browser's Bluetooth chooser |
 | 3 | DISCONNECT | sensor kind, or 4/5 for controller slot 0/1 | drops the connection |
 | 4 | SCREENSHOT | – | host downloads the canvas as PNG |
+| 5 | PROFILE | rider kg, height cm − 100, bike kg, trainer difficulty %, FTP / 5 | sent by the ride cart at start; feeds the physics and the trainer grade (docs/physics.md) |
+| 6 | EXPORT | format (0 = TCX, 1 = FIT) | host downloads the last finished ride |
 
 Sensor kinds: 0 trainer, 1 power meter, 2 cadence sensor, 3 heart rate;
 4 and 5 are the two Zwift Click pods (controller slots 0 and 1).

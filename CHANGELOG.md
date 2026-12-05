@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
+### Added
+
+- Hardware debug page (`debug.html`, also with `?mock=1`): pair trainer,
+  power meter, cadence, heart rate and both Click pods through the same
+  host as the game; see device state, IDs and automatic reconnects, Click
+  buttons lighting up with their PICO-8 mapping, events and raw frames,
+  heart rate with a chart, virtual shifting with the grade sent to the
+  trainer, trainer data raw and smoothed, every FTMS control point command
+  and response in plain text and hex, and a log to copy or download.
+- Bluetooth trace hook (`src/ble/trace.ts`) for byte-level debugging.
+- Ride physics in the host: speed from the watts, grade, rider and bike
+  weight and a drag area scaled from height and weight; riders accelerate,
+  coast and carry momentum. Without a power source, speed comes from
+  cadence and gear. See `docs/physics.md` (with sources).
+- Trainer difficulty (default 50 %) scales the grade sent to the trainer in
+  SIM mode, descents are softened further; the speed is not affected.
+- Settings: height, bike weight and trainer difficulty; the settings page
+  scrolls.
+- Ride recording: the host records one sample per second (power, cadence,
+  heart rate, speed, distance, altitude, gear) and saves to IndexedDB every
+  10 s; a ride cut off by a reload or crash is recovered on the next visit.
+  Pauses leave a gap, DISCARD drops the ride.
+- FIT and TCX export (Garmin Connect, Strava, TrainingPeaks,
+  intervals.icu): press up on the ride summary for FIT, or use "Your rides"
+  on the start page (FIT, TCX, delete). The FIT file is a cycling / virtual
+  activity with power, cadence, heart rate, speed, distance, altitude,
+  pauses as timer stops, one lap and one session; own encoder, tested
+  against Garmin's FIT SDK (dev dependency only).
+- Share card: 1080x1080 pixel-art image of a ride (distance, time, average
+  power, elevation, zone-coloured power chart with heart rate and FTP line,
+  max power, heart rate, kJ) with Zwoft's own 3x5 pixel font. O on the
+  summary saves it; "IMG" in "Your rides" opens the share sheet on phones
+  or downloads it. The cart sends the FTP and the route or workout name
+  with the rider profile; the name titles the card and the rides list.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
@@ -66,6 +103,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions: CI (typecheck, unit and browser tests) and GitHub Pages
   deployment for releases on `main`.
 
-[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/georgduees/zwoft/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/georgduees/zwoft/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/georgduees/zwoft/releases/tag/v0.1.0

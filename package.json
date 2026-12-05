@@ -1,6 +1,6 @@
 {
   "name": "zwoft",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "PICO-8 indoor-trainer cycling game for the browser",
   "type": "module",
@@ -22,6 +22,7 @@
     "node": ">=22"
   },
   "devDependencies": {
+    "@garmin/fitsdk": "^21.223.0",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "@types/web-bluetooth": "^0.0.22",
