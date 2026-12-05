@@ -61,7 +61,10 @@ export function headTags(version: string): string {
   return [
     `<link rel="canonical" href="${site.url}">`,
     '<link rel="icon" type="image/png" href="label.png">',
-    '<link rel="apple-touch-icon" href="label.png">',
+    '<link rel="apple-touch-icon" href="icon-192.png">',
+    '<link rel="manifest" href="manifest.webmanifest">',
+    '<meta name="theme-color" content="#111d35">',
+    '<meta name="mobile-web-app-capable" content="yes">',
     ...meta.map(([attr, key, value]) => `<meta ${attr}="${key}" content="${escapeHtml(value)}">`),
     `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>`,
   ].join('\n');
