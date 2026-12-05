@@ -30,7 +30,7 @@ Sources of truth: `src/bridge/layout.ts` (host), `cart/lib/bridge.lua`
 | 24–25 | 2 | C | watts the cart rides with (measured or demo), u16 LE: input for the host physics |
 | 26 | 1 | H | group ride status: 0 off, 1 connecting, 2 in the room, 3 error |
 | 27 | 1 | H | other riders in the room |
-| 28–63 | 6 × 6 | H | the 6 nearest other riders: id (0 = empty slot), jersey 0–6, distance to you in dm s16 LE (+ ahead), W/kg × 10, flags (1 paused) |
+| 28–63 | 6 × 6 | H | the 6 nearest other riders: id (0 = empty slot), jersey 0–6, distance to you in dm s16 LE (+ ahead), W/kg × 10, cadence ÷ 2 in bits 0–6 and 128 = paused |
 | 64–95 | 32 | C | mailbox cart → host |
 | 96–127 | 32 | H | mailbox host → cart |
 

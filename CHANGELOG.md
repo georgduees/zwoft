@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Speed you can see: the road marks lie fixed on the ground (4 m long, in
+  the same perspective as the other riders) and pass by at your real speed
+  instead of a fixed rhythm.
+- Real time everywhere: no more 10x distance speed-up with demo power, and
+  workout steps last their real minutes (they were compressed 30x).
+- Pedalling: a 4-step pedal stroke (left leg down, middle, right leg down,
+  middle) driven by the crank angle, so it follows cadence changes
+  smoothly; other riders pedal at their own cadence (sent in the rider
+  slots).
+- Cadence without a sensor comes from speed, gear and a 2.1 m wheel, so
+  shifting changes how fast the legs turn; coasting with real power shows
+  still legs. Without a trainer the ride starts in a flat-road gear (17);
+  with a trainer in the neutral gear 12 (real grade).
+
 ## [0.5.0] - 2026-12-05
 
 ### Added
