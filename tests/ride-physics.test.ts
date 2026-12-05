@@ -57,7 +57,7 @@ describe('Host ride speed', () => {
     const host = new Host(gpio, undefined, { now: () => now });
     const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
     host.start();
-    cart.send(C2H.PROFILE, [62, 68, 7, 80, 52, ...[...'harbor flats'].map((c) => c.charCodeAt(0))]);
+    cart.send(C2H.PROFILE, [62, 68, 7, 80, 52, 0, 1, ...[...'harbor flats'].map((c) => c.charCodeAt(0))]);
     gpio[PIN.SCENE] = Scene.RIDING;
     writeU16(gpio, PIN.RIDER_POWER, 220);
     for (let i = 0; i < 60 * 30; i++) {

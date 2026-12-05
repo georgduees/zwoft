@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   slipstream (DRAFT), they draft too, wait while you pause and appear on
   the leaderboard with their gaps. Group rides switch them off. Riders right beside you are
   drawn too.
+- Setting COMPANIONS (ON/OFF), sent with the rider profile (PROFILE byte 6;
+  the ride title now starts at byte 7).
+- Roadside scenery every 10 m, a mix per route (park: trees, bushes,
+  flowers; harbour: houses, fences; summit: rocks and pines), sprites
+  adapted from pZwift, and clouds drifting by.
 
 ### Changed
 - Ride HUD in the style of the big indoor game, laid out after the PICO-8

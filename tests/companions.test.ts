@@ -78,4 +78,21 @@ describe('companions on the host', () => {
     for (let i = 0; i < 30; i++) { now += 16; cart.poll(); host.tick(now); }
     expect(host.companions.active).toBe(false);
   });
+
+  it('stay home when the rider switched COMPANIONS off', () => {
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    let now = 0;
+    const host = new Host(gpio, undefined, { now: () => now });
+    const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+    host.start();
+    const frames = (n: number) => { for (let i = 0; i < n; i++) { now += 16; cart.poll(); host.tick(now); } };
+    cart.send(C2H.HELLO, [CartId.RIDE]);
+    frames(5);
+    cart.send(C2H.PROFILE, [75, 78, 8, 50, 50, 2, 0]);
+    frames(5);
+    gpio[PIN.SCENE] = Scene.RIDING;
+    frames(30);
+    expect(host.companions.active).toBe(false);
+    expect(slots(gpio)).toEqual([]);
+  });
 });
