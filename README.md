@@ -64,3 +64,8 @@ docs/        GPIO protocol
   `vX.Y.Z`, deployed to GitHub Pages), `develop` is the integration branch,
   work happens on `feature/<name>`, releases on `release/X.Y.Z`, urgent
   fixes on `hotfix/X.Y.Z`.
+
+## License
+
+[MIT](LICENSE). PICO-8 is a product of Lexaloffle Games; the exported
+player in `public/cart/` is distributed as permitted for PICO-8 web exports.

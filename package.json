@@ -4,7 +4,7 @@
   "private": true,
   "description": "PICO-8 indoor-trainer cycling game for the browser",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
