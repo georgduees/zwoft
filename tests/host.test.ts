@@ -86,7 +86,10 @@ describe('Host with a simulated cart', () => {
     expect(gpio[PIN.VERSION]).toBe(1);
     cart.send(C2H.HELLO, [1]);
     frames(4);
-    expect(received[0]).toEqual({ type: H2C.HELLO, payload: [1] });
+    expect(received[0]).toEqual({ type: H2C.HELLO, payload: [1, 1] }); // first menu boot
+    cart.send(C2H.HELLO, [1]);
+    frames(4);
+    expect(received.filter((m) => m.type === H2C.HELLO).at(-1)).toEqual({ type: H2C.HELLO, payload: [1, 0] });
 
     cart.send(C2H.CONNECT, [3]); // hr
     frames(4);

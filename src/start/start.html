@@ -8,20 +8,24 @@
       Web Bluetooth is not available in this browser. Use Chrome or Edge on desktop or Android
       to connect sensors &ndash; or ride with demo data.
     </p>
+    <button type="button" id="zw-go" class="zw-go">&#9654; Start</button>
+    <p class="zw-hint">Pair your trainer, heart rate and Zwift Click inside the cart (DEVICES).
+      Keys: arrows, Z/C = &#127358;, X/V = &#10062;. Enter starts.</p>
+    <details class="zw-more">
+      <summary>Connect devices here instead</summary>
     <ul class="zw-devices">
-      <li><button type="button" data-kind="trainer"><span class="zw-ico">&#9889;</span> Smart trainer</button><span class="zw-state" data-state="trainer">not connected</span></li>
-      <li><button type="button" data-kind="hr"><span class="zw-ico">&#9829;</span> Heart rate</button><span class="zw-state" data-state="hr">not connected</span></li>
-      <li class="zw-opt"><button type="button" data-kind="power"><span class="zw-ico">&#9881;</span> Power meter</button><span class="zw-state" data-state="power">optional</span></li>
-      <li class="zw-opt"><button type="button" data-kind="cadence"><span class="zw-ico">&#8635;</span> Cadence</button><span class="zw-state" data-state="cadence">optional</span></li>
-      <li class="zw-opt"><button type="button" data-kind="controller"><span class="zw-ico">&#10010;</span> Zwift Click</button><span class="zw-state" data-state="controller">optional &ndash; pair each pod</span></li>
-    </ul>
-    <p id="zw-click-test" class="zw-click" hidden>Press Click buttons to test: <b id="zw-click-buttons">&ndash;</b></p>
-    <p id="zw-click-locked" class="zw-warn" hidden>
-      This Click pod does not send buttons yet. Open the Zwift app once with the Click paired to unlock it,
-      close Zwift, then pair it here again.
-    </p>
-    <button type="button" id="zw-go" class="zw-go">&#9654; Start riding</button>
-    <p class="zw-hint">Everything else happens inside the cart. Keys: arrows, Z/C = &#127358;, X/V = &#10062;</p>
+        <li><button type="button" data-kind="trainer"><span class="zw-ico">&#9889;</span> Smart trainer</button><span class="zw-state" data-state="trainer">not connected</span></li>
+        <li><button type="button" data-kind="hr"><span class="zw-ico">&#9829;</span> Heart rate</button><span class="zw-state" data-state="hr">not connected</span></li>
+        <li class="zw-opt"><button type="button" data-kind="power"><span class="zw-ico">&#9881;</span> Power meter</button><span class="zw-state" data-state="power">optional</span></li>
+        <li class="zw-opt"><button type="button" data-kind="cadence"><span class="zw-ico">&#8635;</span> Cadence</button><span class="zw-state" data-state="cadence">optional</span></li>
+        <li class="zw-opt"><button type="button" data-kind="controller"><span class="zw-ico">&#10010;</span> Zwift Click</button><span class="zw-state" data-state="controller">optional &ndash; pair each pod</span></li>
+      </ul>
+      <p id="zw-click-test" class="zw-click" hidden>Press Click buttons to test: <b id="zw-click-buttons">&ndash;</b></p>
+      <p id="zw-click-locked" class="zw-warn" hidden>
+        This Click pod does not send buttons yet. Open the Zwift app once with the Click paired to unlock it,
+        close Zwift, then pair it here again.
+      </p>
+    </details>
     <p class="zw-foot">v%VERSION% &middot; <a href="https://github.com/georgduees/zwoft" target="_blank" rel="noopener">source</a><span id="zw-mock" hidden> &middot; mock devices</span></p>
   </div>
 </div>
@@ -58,6 +62,8 @@
   .zw-go.zw-go { width: 100%; padding: 12px; font-size: 18px; letter-spacing: 3px; background: #ff004d; }
   .zw-go.zw-go:hover { background: #ff77a8; }
   .zw-hint { color: #c2c3c7; font-size: 12px; }
+  .zw-more { margin: 18px 0 8px; text-align: left; }
+  .zw-more summary { cursor: pointer; color: #29adff; text-align: center; margin-bottom: 12px; }
   .zw-click { font-size: 13px; color: #c2c3c7; margin: -8px 0 16px; }
   .zw-click b { color: #ffec27; }
   .zw-foot { color: #83769c; font-size: 12px; }

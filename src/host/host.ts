@@ -9,7 +9,7 @@ import {
 } from '../ble/devices';
 import { openClick, pickClick, type ClickConnection } from '../ble/zwift-click';
 import {
-  C2H, CONTROLLER_KIND, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
+  C2H, CartId, CONTROLLER_KIND, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
 import { readRideState, writeSensors } from '../bridge/live';
 import { Mailbox, encodeText } from '../bridge/mailbox';
@@ -56,6 +56,7 @@ export class Host {
   private readonly control = new TrainerControl();
   private readonly now: () => number;
   private appliedBits = 0;
+  private greetedMenu = false;
   private tickCount = 0;
 
   constructor(
@@ -272,6 +273,7 @@ export class Host {
     if (this.connection('cadence')) f |= HostFlag.CADENCE_SENSOR;
     if (this.hub.current('heartRate', now) !== undefined) f |= HostFlag.HEART_RATE;
     if (this.options.mock) f |= HostFlag.MOCK;
+    if (this.clickLinks.some((l) => l?.connection)) f |= HostFlag.CONTROLLER;
     return f;
   }
 
@@ -279,11 +281,15 @@ export class Host {
     const kindIndex = payload[0] ?? -1;
     const kind = SENSOR_KINDS[kindIndex];
     switch (type) {
-      case C2H.HELLO:
-        this.mailbox.send(H2C.HELLO, [PROTOCOL_VERSION]);
+      case C2H.HELLO: {
+        // the menu cart opens the device page on the first boot of a visit
+        const first = payload[0] === CartId.MENU && !this.greetedMenu;
+        if (payload[0] === CartId.MENU) this.greetedMenu = true;
+        this.mailbox.send(H2C.HELLO, [PROTOCOL_VERSION, first ? 1 : 0]);
         SENSOR_KINDS.forEach((k, i) => { if (this.devices[k].state !== DeviceState.NONE) this.sendDevice(i, this.devices[k]); });
         this.controllers.forEach((c, slot) => { if (c.state !== DeviceState.NONE) this.sendDevice(CONTROLLER_KIND + slot, c); });
         break;
+      }
       case C2H.CONNECT:
         if (kind) void this.connect(kind);
         else if (kindIndex >= CONTROLLER_KIND) void this.connectController();
