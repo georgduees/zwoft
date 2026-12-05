@@ -46,10 +46,10 @@ export const MAILBOX = {
   MORE: 0x80,
 } as const;
 
-/** One rider slot: id (0 = empty), jersey, distance to you s16 LE in decimeters (+ = ahead), W/kg * 10, RiderFlag bits. */
+/** One rider slot: id (0 = empty), jersey, distance to you s16 LE in decimeters (+ = ahead), W/kg * 10, cadence / 2 (bits 0-6) | RiderFlag. */
 export const RIDER_SLOTS = 6;
 export const RIDER_BYTES = 6;
-export const RiderFlag = { PAUSED: 1 } as const;
+export const RiderFlag = { PAUSED: 0x80 } as const;
 export const NetStatus = { OFF: 0, CONNECTING: 1, JOINED: 2, ERROR: 3, INVITE: 4 } as const;
 /** C2H.ROOM actions */
 export const RoomAction = { JOIN: 1, LEAVE: 2, LOBBY: 3 } as const;

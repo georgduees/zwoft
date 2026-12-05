@@ -5,6 +5,8 @@ local slots={{"HR","SPD"},{"AVG","NP"},{"W'BAL","KCAL"}}
 local rv={{"BOLT",1.12},{"PIXIE",1.05},{"TURBO",.96},{"MOSS",.9},{"COG",.8}}
 -- jersey colours (setting JERSEY)
 local jc={ACC,BLU,RED,GRN,YEL,ONACC,TXT}
+-- pedal stroke: left down, mid, right down, mid
+local pf={36,32,38,32}
 
 local function wint(s)
  local a=0
@@ -160,11 +162,16 @@ local function road(s)
  end
  for x=0,127 do line(x,60,x,s.r.hh[x],HILL) end
  rectfill(0,60,127,127,GRASS)
- for y=60,127 do
+ -- road marks fixed on the ground, 4 m long:
+ -- a row shows the road 416/(y-60)-8 m
+ -- ahead (same view as the riders), so
+ -- they pass by at the real speed
+ local m=d%.008*1000
+ for y=61,127 do
   local p=(y-60)/67
   local wd=3+p*55
   local cx=64+sin(d*3+(1-p)*.1)*20*(1-p)
-  local st=flr((y-60)/6+et*20*p)%2
+  local st=p<.06 and 0 or flr((416/(y-60)-8+m)/4)%2
   line(cx-wd,y,cx+wd,y,st==0 and DARK or SUB2)
   line(cx-wd,y,cx-wd+2,y,TXT)
   line(cx+wd-2,y,cx+wd,y,TXT)
@@ -183,8 +190,11 @@ local function road(s)
    local p=(y-60)/67
    local z=16*k
    local x=64+sin(d*3+(1-p)*.1)*20*(1-p)+(o.id*3%5-2)*(3+p*55)*.3
+   -- each rider pedals at its own cadence
+   local q=(s.op[o.id] or 0)+o.c/1800
+   s.op[o.id]=q%1
    pal(9,jc[o.j%7+1])
-   sspr(o.p and 0 or flr(et*4+o.id)%2*16,16,16,16,x-z/2,y-z,z,z)
+   sspr(pf[flr(q*4)%4+1]%16*8,16,16,16,x-z/2,y-z,z,z)
    pal(9,9)
    if r<25 then
     local n=br.nm[o.id] or ""
@@ -193,7 +203,7 @@ local function road(s)
   end
  end
  pal(9,jc[ui.get"jer"+1])
- spr(flr(et*s.cad/30)%2==0 and 32 or 34,56,96,2,2)
+ spr(pf[flr(s.ph*4)+1],56,96,2,2)
  pal(9,9)
 end
 
@@ -214,8 +224,9 @@ ui.use{p={
    end
    s.r=routes[Z.rs] s.d=0 s.et=0
    s.hud=ui.get"hud" s.pg=1
-   -- virtual gear 1-24, 12 = real grade
-   s.ge=12 s.gf=0
+   -- virtual gear 1-24, 12 = real grade on a
+   -- trainer; demo starts in a flat-road gear
+   s.ge=br.real() and 12 or 17 s.gf=0 s.ph=0 s.op={}
    -- rider profile for the host physics
    -- + ride title (workout or route name)
    local pf={ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff",ui.get"ftp"\5,ui.get"snap"}
@@ -278,17 +289,20 @@ ui.use{p={
    end
    s.hr+=(ZK.hr0+s.w/ftp()*(ZK.hrm-ZK.hr0)*.8-s.hr)*.01
    if br.has(8) then s.hr=br.hr() end
-   s.cad=rl and br.cad() or 85+sin(s.et/7)*5
+   -- cadence: sensor; coasting 0; else from
+   -- speed and gear (2.1 m wheel, 34/34..50/11)
+   local gc=s.v/3.6/(2.1*(50/11)^((s.ge-1)/23))*60
+   s.cad=rl and br.cad()>0 and br.cad() or rl and s.w<5 and 0 or mid(0,gc,140)
+   -- crank angle, one turn = 4 frames
+   s.ph=(s.ph+s.cad/3600)%1
    local gr=grade(s)
    -- erg only in workouts with trainer mode erg, else sim
    br.ride(gr,Z.wk>0 and ui.get"mode"==0 and 2 or 1,tw,1,s.ge,max(s.w))
-   -- demo speed-up only when riding alone
-   local ds=(rl or s.gc) and 1 or ZK.ds
    -- speed: host physics, else a rough stand-in
    local v=br.on() and br.spd() or max(8,20+s.w/ftp()*15-gr*1.5)
    s.v=v
-   s.d+=v/3600/60*ds
-   if gr>0 then s.el+=gr/100*v/3.6/60*ds end
+   s.d+=v/3600/60
+   if gr>0 then s.el+=gr/100*v/3.6/60 end
    s.av+=(s.w-s.av)/(s.wn+1) s.wn=min(s.wn+1,30000) s.mx=max(s.mx,s.w) s.kj+=s.w/60/1000
    -- w'bal: drains above ftp, recovers below
    s.bl=mid(s.bl-(s.w-ftp())/ftp()*.4,0,100)

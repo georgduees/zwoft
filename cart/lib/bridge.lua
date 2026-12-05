@@ -94,12 +94,13 @@ function br.msg(t,b)
 end
 -- nearest other riders (group ride):
 -- id, jersey, r = metres ahead (- behind),
--- w = w/kg, p = paused
+-- w = w/kg, c = cadence, p = paused
 function br.riders()
  local l={}
  for i=0,5 do
   local a=g+28+i*6
-  if peek(a)>0 then add(l,{id=peek(a),j=peek(a+1),r=%(a+2)/10,w=peek(a+4)/10,p=peek(a+5)&1>0}) end
+  local f=peek(a+5)
+  if peek(a)>0 then add(l,{id=peek(a),j=peek(a+1),r=%(a+2)/10,w=peek(a+4)/10,c=(f&127)*2,p=f>127}) end
  end
  return l
 end

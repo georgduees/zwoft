@@ -2,8 +2,8 @@
 -- data, helpers and the settings defs
 Z={rs=1,tab=1,wk=0}
 -- tunables: xp per level, weekly goal km, hr rest/max,
--- demo speed-up, demo secs per workout minute, km->mi
-ZK={xpl=500,goal=120,hr0=95,hrm=190,ds=10,wm=2,mi=.621}
+-- secs per workout minute, km->mi
+ZK={xpl=500,goal=120,hr0=95,hrm=190,wm=60,mi=.621}
 local routes={
  {n="PIXEL PARK LOOP",k=12.3,a=1,f=.9},
  {n="HARBOR FLATS",k=20,a=.25,f=.5},

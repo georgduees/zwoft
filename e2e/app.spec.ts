@@ -91,11 +91,13 @@ test('a Zwift Click set drives the whole cart', async ({ page }) => {
   await expect.poll(() => pin(page, 21)).toBe(1); // riding
   await page.waitForTimeout(800);
   // virtual shifting: + on the right pod, - on the left pod
-  expect(await pin(page, 22)).toBe(12);
+  // without a trainer (demo power) the ride starts in a flat-road gear
+  const gear = await pin(page, 22);
+  expect(gear).toBe(17);
   await tap(1, 'plus', 2);
-  await expect.poll(() => pin(page, 22)).toBe(14);
+  await expect.poll(() => pin(page, 22)).toBe(gear + 2);
   await tap(0, 'minus');
-  await expect.poll(() => pin(page, 22)).toBe(13);
+  await expect.poll(() => pin(page, 22)).toBe(gear + 1);
   // the right pod falls asleep for a while, then wakes up again
   await page.evaluate(() => {
     window.__zwoft?.mockRadio?.setAvailable('mock-click-1', false);
