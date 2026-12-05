@@ -4,8 +4,10 @@ A small stateless Node service (`server/zwoft-api.mjs`, no dependencies)
 at **https://andor.uber.space/zwoft-api**. It keeps no tokens and no rides:
 it exchanges Strava's sign-in code for tokens, refreshes them and forwards
 FIT uploads, because the Strava client secret must not be in the browser.
-The tokens stay in the rider's browser (localStorage). Later it will also
-carry the room signaling for AUSFAHRT.
+The tokens stay in the rider's browser (localStorage). It also runs the
+group-ride rooms (AUSFAHRT): riders send their state over a WebSocket, the
+server relays it to the others in the room. Nothing is stored; a room lives
+while somebody is in it.
 
 | Route | Purpose |
 |---|---|
@@ -15,6 +17,26 @@ carry the room signaling for AUSFAHRT.
 | `POST /strava/refresh` | `{refresh_token}` → fresh tokens |
 | `POST /strava/upload?name=&id=` | FIT body, `Authorization: Bearer` → Strava upload (trainer ride) |
 | `GET /strava/upload/:id` | upload status |
+| `WS /rooms/ws` | group-ride rooms, binary protocol v1 (`server/protocol.mjs`) |
+| `GET /rooms` | public rooms for the lobby: `[{code, route, riders}]` |
+| `GET /r/:code` | link preview (OpenGraph title, who is riding) that forwards to `…/zwoft/#CODE` |
+
+### Rooms
+
+- **Protocol** (`server/protocol.mjs`, shared with the browser): byte 0 is
+  the type. JOIN (version, code, route, jersey, public, name), STATE
+  (12 bytes: distance dm, speed, power, heart rate, cadence, W/kg, flags),
+  LEAVE; the server answers WELCOME (your id, the room's route), PEER,
+  GONE, STATE of others (14 bytes) and ERROR (version, full, bad code).
+- **Relay with interest management** (`server/rooms.mjs`): clients send
+  5 times a second; riders within 300 m get every update, riders further
+  away one per second. Up to 50 riders per room.
+- **WebSocket** (`server/websocket.mjs`): own minimal RFC 6455 server side,
+  only from Zwoft origins, messages up to 1 KB, ping every 20 s, silent
+  connections are dropped after 60 s.
+- WebRTC data channels can later be added as another transport in the
+  browser (`src/net/transport.ts`), with this WebSocket as signaling and
+  fallback.
 
 Return URLs and CORS are limited to `https://www.duees.de` and the local
 dev/preview ports (`ALLOWED_ORIGINS`).

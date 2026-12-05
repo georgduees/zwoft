@@ -1,0 +1,157 @@
+// The browser side of a group-ride room: joins by code, sends our state,
+// keeps the other riders with their latest state and reconnects (rejoins)
+// after a dropped connection.
+
+import { ErrorCode, MsgType, decode, encode, type RiderState } from '../../server/protocol.mjs';
+import { NetStatus } from '../bridge/layout';
+import type { Transport, TransportFactory } from './transport';
+
+export type NetStatusValue = (typeof NetStatus)[keyof typeof NetStatus];
+
+export interface JoinRequest {
+  code: string;
+  route: number;
+  name: string;
+  jersey: number;
+  public: boolean;
+}
+
+export interface Peer {
+  id: number;
+  name: string;
+  jersey: number;
+  state: RiderState | null;
+  /** when the state arrived (ms, client clock) */
+  at: number;
+}
+
+export const RETRY_MS = [1000, 2000, 5000, 10000];
+/** how far a peer's position is extrapolated without news */
+export const EXTRAPOLATE_MAX_MS = 2000;
+
+export interface RoomEvents {
+  onStatus?: (status: NetStatusValue) => void;
+  onPeer?: (peer: Peer, joined: boolean) => void;
+}
+
+export class RoomClient {
+  status: NetStatusValue = NetStatus.OFF;
+  id = 0;
+  code = '';
+  route = 0;
+  error = 0;
+  readonly peers = new Map<number, Peer>();
+  private transport: Transport | null = null;
+  private request: JoinRequest | null = null;
+  private attempt = 0;
+  private retry: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    private readonly factory: TransportFactory,
+    private readonly events: RoomEvents = {},
+    private readonly now: () => number = () => performance.now(),
+  ) {}
+
+  join(request: JoinRequest): void {
+    if (this.request && this.request.code === request.code && this.status !== NetStatus.ERROR) return;
+    this.leave();
+    this.request = request;
+    this.connect();
+  }
+
+  leave(): void {
+    this.request = null;
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = null;
+    if (this.transport) {
+      this.transport.send(encode({ type: MsgType.LEAVE }));
+      const t = this.transport;
+      this.transport = null;
+      t.close();
+    }
+    this.id = 0;
+    this.setStatus(NetStatus.OFF);
+    this.dropPeers();
+  }
+
+  sendState(state: RiderState): void {
+    if (this.status === NetStatus.JOINED) this.transport?.send(encode({ type: MsgType.STATE, state }));
+  }
+
+  /** A peer's distance now, extrapolated from its last state and speed. */
+  distanceOf(peer: Peer, now = this.now()): number | null {
+    const s = peer.state;
+    if (!s) return null;
+    if (s.flags & 1) return s.distanceM;
+    return s.distanceM + (s.speedKmh / 3.6) * Math.min(now - peer.at, EXTRAPOLATE_MAX_MS) / 1000;
+  }
+
+  private connect(): void {
+    const request = this.request;
+    if (!request) return;
+    this.setStatus(NetStatus.CONNECTING);
+    const t = this.factory();
+    this.transport = t;
+    t.onopen = () => {
+      if (this.transport !== t) return;
+      t.send(encode({ type: MsgType.JOIN, ...request }));
+    };
+    t.onmessage = (bytes) => { if (this.transport === t) this.receive(bytes); };
+    t.onclose = () => {
+      if (this.transport !== t) return;
+      this.transport = null;
+      if (this.request && this.status !== NetStatus.ERROR) this.setStatus(NetStatus.CONNECTING);
+      this.dropPeers();
+      if (!this.request || this.status === NetStatus.ERROR) return;
+      const delay = RETRY_MS[Math.min(this.attempt++, RETRY_MS.length - 1)] as number;
+      this.retry = setTimeout(() => { this.retry = null; this.connect(); }, delay);
+    };
+  }
+
+  private receive(bytes: Uint8Array): void {
+    const msg = decode(bytes);
+    if (!msg) return;
+    switch (msg.type) {
+      case MsgType.WELCOME:
+        this.id = msg.id;
+        this.route = msg.route;
+        this.code = msg.code;
+        this.attempt = 0;
+        this.error = 0;
+        this.setStatus(NetStatus.JOINED);
+        break;
+      case MsgType.PEER: {
+        const peer: Peer = { id: msg.id, name: msg.name, jersey: msg.jersey, state: null, at: 0 };
+        this.peers.set(peer.id, peer);
+        this.events.onPeer?.(peer, true);
+        break;
+      }
+      case MsgType.PEER_STATE: {
+        const peer = this.peers.get(msg.id);
+        if (peer) { peer.state = msg.state; peer.at = this.now(); }
+        break;
+      }
+      case MsgType.GONE: {
+        const peer = this.peers.get(msg.id);
+        if (peer) { this.peers.delete(msg.id); this.events.onPeer?.(peer, false); }
+        break;
+      }
+      case MsgType.ERROR:
+        this.error = msg.code;
+        this.setStatus(NetStatus.ERROR);
+        if (msg.code !== ErrorCode.BAD) this.transport?.close();
+        break;
+    }
+  }
+
+  private dropPeers(): void {
+    for (const peer of this.peers.values()) this.events.onPeer?.(peer, false);
+    this.peers.clear();
+  }
+
+  private setStatus(status: NetStatusValue): void {
+    if (status === this.status) return;
+    this.status = status;
+    this.events.onStatus?.(status);
+  }
+}

@@ -5,7 +5,7 @@
 -- br.dev[kind+1]={state,name}: kind 0
 -- trainer,1 power,2 cadence,3 hr,4-5 click;
 -- state 0 none,1 connecting,2 ok,3 error
-br={dev={{0},{0},{0},{0},{0},{0}},tt=0,inp={}}
+br={dev={{0},{0},{0},{0},{0},{0}},tt=0,inp={},nm={},lob={}}
 local g=0x5f80
 
 function br.init(id)
@@ -64,21 +64,44 @@ function br.update()
   poke(g+64,m%255+1)
  end
 end
-local function txt(b,i)
+local function txt(b,i,j)
  local s=""
- for k=i,#b do s..=chr(b[k]) end
+ for k=i,j or #b do s..=chr(b[k]) end
  return s
 end
 -- host messages: 1 hello (b[2]=1: first
 -- boot of this visit -> br.first), 2 device (kinds 4-5 =
 -- click pods), 3 toast, 4 controller
 -- event (1/2 shift up/down, 3/4 lane
--- right/left, 5 y, 6 z)
+-- right/left, 5 y, 6 z), 5 room
+-- {status 0 off,1 connecting,2 in,3 error,
+-- 4 invite -> br.inv; route, id, code},
+-- 6 lobby {route,riders,code}, 7 rider name
 function br.msg(t,b)
  if t==1 then br.first=b[2]==1
  elseif t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
  elseif t==3 then br.toast=txt(b,1) br.tt=120
- elseif t==4 then add(br.inp,b[1]) end
+ elseif t==4 then add(br.inp,b[1])
+ elseif t==5 then
+  if b[1]==4 then br.inv=txt(b,4) else br.net={b[1],b[2],txt(b,4)} end
+ elseif t==6 then
+  br.lob={}
+  for i=0,b[1]-1 do
+   local k=2+i*8
+   add(br.lob,{b[k],b[k+1],txt(b,k+2,k+7)})
+  end
+ elseif t==7 then br.nm[b[1]]=sub(txt(b,3),1,7) end
+end
+-- nearest other riders (group ride):
+-- id, jersey, r = metres ahead (- behind),
+-- w = w/kg, p = paused
+function br.riders()
+ local l={}
+ for i=0,5 do
+  local a=g+28+i*6
+  if peek(a)>0 then add(l,{id=peek(a),j=peek(a+1),r=%(a+2)/10,w=peek(a+4)/10,p=peek(a+5)&1>0}) end
+ end
+ return l
 end
 -- true if controller event e arrived this frame
 function br.key(e) return count(br.inp,e)>0 end

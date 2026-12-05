@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Group rides (AUSFAHRT): the menu's GROUP tab starts a new public or
+  private ride (5-character room code), lists public rooms (lobby) and
+  offers the room from a link (`…/zwoft/#CODE`). Everyone in the room rides
+  the same route endlessly; the other riders appear on the road in their
+  jersey colour, nearby ones with their name, and in the leaderboard. The
+  HUD shows the room code, riders and DRAFT.
+- Slipstream: riding close behind others saves air drag (about 25 % on the
+  wheel, more in a bunch), so you get faster at the same power.
+- Rider name (start page) and jersey colour (setting JERSEY).
+- zwoft-api 0.2.0: rooms over a WebSocket with a small binary protocol,
+  relay with interest management, lobby list and link previews
+  (`/r/CODE`) that name who is riding.
+- `scripts/tokens.mjs` counts PICO-8 tokens per cart.
+
+### Changed
+- The menu's EVENTS tab (example dates without function) became GROUP.
+- No 10× demo speed-up in group rides (positions are shared).
+
 ## [0.4.0] - 2026-12-05
 
 ### Added

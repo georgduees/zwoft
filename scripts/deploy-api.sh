@@ -8,7 +8,7 @@ PORT=3210
 cd "$(dirname "$0")/.."
 
 ssh "$HOST" 'mkdir -p ~/zwoft-api && chmod 700 ~/zwoft-api'
-scp -q server/zwoft-api.mjs "$HOST:zwoft-api/zwoft-api.mjs"
+scp -q server/zwoft-api.mjs server/protocol.mjs server/rooms.mjs server/websocket.mjs "$HOST:zwoft-api/"
 ssh "$HOST" bash -s <<REMOTE
 set -euo pipefail
 cd ~/zwoft-api
