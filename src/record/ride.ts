@@ -1,0 +1,60 @@
+// A recorded ride: one sample per second while riding (pauses leave a gap).
+
+import type { RiderProfile } from '../physics/ride';
+
+export type RideStatus = 'recording' | 'done' | 'recovered';
+
+export interface Sample {
+  /** wall clock, ms since epoch */
+  t: number;
+  powerW: number;
+  cadenceRpm: number;
+  heartRate: number;
+  speedKmh: number;
+  /** total distance, m */
+  distanceM: number;
+  /** altitude above the start, m */
+  altitudeM: number;
+  gear: number;
+}
+
+export interface Ride {
+  id: string;
+  startedAt: number;
+  status: RideStatus;
+  profile: RiderProfile;
+  samples: Sample[];
+}
+
+export interface RideSummary {
+  durationS: number;
+  distanceM: number;
+  avgPowerW: number;
+  maxPowerW: number;
+  avgHeartRate: number;
+  energyKj: number;
+  elevationGainM: number;
+}
+
+export function summarize(ride: Ride): RideSummary {
+  const s = ride.samples;
+  const last = s.at(-1);
+  let gain = 0;
+  let hrSum = 0;
+  let hrN = 0;
+  for (let i = 1; i < s.length; i++) {
+    const up = (s[i]?.altitudeM ?? 0) - (s[i - 1]?.altitudeM ?? 0);
+    if (up > 0) gain += up;
+  }
+  for (const x of s) if (x.heartRate > 0) { hrSum += x.heartRate; hrN++; }
+  const energyJ = s.reduce((sum, x) => sum + x.powerW, 0); // one sample per second
+  return {
+    durationS: s.length,
+    distanceM: last?.distanceM ?? 0,
+    avgPowerW: s.length ? energyJ / s.length : 0,
+    maxPowerW: s.reduce((m, x) => Math.max(m, x.powerW), 0),
+    avgHeartRate: hrN ? hrSum / hrN : 0,
+    energyKj: energyJ / 1000,
+    elevationGainM: gain,
+  };
+}
