@@ -175,4 +175,5 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
 
   await expect(page.locator('#zw-rides')).toBeVisible();
   await expect(page.locator('#zw-ride-list li')).toHaveCount(1);
+  await expect(page.locator('#zw-ride-list li')).toContainText('PIXEL PARK LOOP');
 });

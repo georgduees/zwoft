@@ -113,7 +113,7 @@ async function renderRides(): Promise<void> {
     const li = document.createElement('li');
     const when = new Date(ride.startedAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
     const info = document.createElement('span');
-    info.textContent = `${when} · ${Math.round(sum.durationS / 60)} min · ${(sum.distanceM / 1000).toFixed(1)} km · ${Math.round(sum.avgPowerW)} W`
+    info.textContent = `${when}${ride.title ? ` · ${ride.title}` : ''} · ${Math.round(sum.durationS / 60)} min · ${(sum.distanceM / 1000).toFixed(1)} km · ${Math.round(sum.avgPowerW)} W`
       + (ride.status === 'recovered' ? ' · recovered' : ride.status === 'recording' ? ' · riding' : '');
     const [fit, tcx] = ['FIT', 'TCX'].map((label, i) => {
       const button = document.createElement('button');
@@ -155,7 +155,7 @@ function shareImage(ride: Ride): Promise<Blob> {
   drawShareImage((x, y, w, h, color) => {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
-  }, ride, { ftpW: ride.profile.ftpW ?? 250 });
+  }, ride, { ftpW: ride.profile.ftpW ?? 250, title: ride.title || undefined });
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'));
 }
 

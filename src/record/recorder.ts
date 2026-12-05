@@ -22,6 +22,8 @@ export interface RecorderInput {
 
 export class Recorder {
   ride: Ride | null = null;
+  /** title for the next ride (route or workout name) */
+  title = '';
   /** the last finished ride (export from the summary) */
   last: Ride | null = null;
   private lastScene: number = Scene.MENU;
@@ -36,6 +38,16 @@ export class Recorder {
     private readonly clock: () => number = () => Date.now(),
     private readonly onError: (error: unknown) => void = () => {},
   ) {}
+
+  /**
+   * Title for the ride (route or workout name). The cart's message can
+   * arrive a few frames after riding started, so a running ride without a
+   * title takes it too.
+   */
+  setTitle(title: string): void {
+    this.title = title;
+    if (this.ride && !this.ride.title) this.ride.title = title || undefined;
+  }
 
   /** Call every host tick. */
   tick(input: RecorderInput, profile: RiderProfile): void {
@@ -64,7 +76,7 @@ export class Recorder {
   }
 
   private begin(now: number, profile: RiderProfile): void {
-    this.ride = { id: `ride-${now}`, startedAt: now, status: 'recording', profile: { ...profile }, samples: [] };
+    this.ride = { id: `ride-${now}`, startedAt: now, status: 'recording', profile: { ...profile }, title: this.title || undefined, samples: [] };
     this.distanceM = 0;
     this.altitudeM = 0;
     this.nextSample = now;

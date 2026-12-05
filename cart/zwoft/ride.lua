@@ -176,7 +176,11 @@ ui.use{p={
    -- virtual gear 1-24, 12 = real grade
    s.ge=12 s.gf=0
    -- rider profile for the host physics
-   br.send(5,{ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff",ui.get"ftp"\5})
+   -- + ride title (workout or route name)
+   local pf={ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff",ui.get"ftp"\5}
+   local nm=Z.wk>0 and wks[Z.wk][1] or s.r.n
+   for i=1,min(#nm,22) do add(pf,ord(nm,i)) end
+   br.send(5,pf)
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
    s.rw={} s.rh={} s.iv=1 s.nx=0

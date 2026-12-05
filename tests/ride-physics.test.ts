@@ -57,7 +57,7 @@ describe('Host ride speed', () => {
     const host = new Host(gpio, undefined, { now: () => now });
     const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
     host.start();
-    cart.send(C2H.PROFILE, [62, 68, 7, 80, 52]);
+    cart.send(C2H.PROFILE, [62, 68, 7, 80, 52, ...[...'harbor flats'].map((c) => c.charCodeAt(0))]);
     gpio[PIN.SCENE] = Scene.RIDING;
     writeU16(gpio, PIN.RIDER_POWER, 220);
     for (let i = 0; i < 60 * 30; i++) {
@@ -65,6 +65,7 @@ describe('Host ride speed', () => {
       now += 1000 / 60;
       host.tick(now);
     }
+    expect(host.recorder).toBeNull(); // no store in this test
     expect(host.profile).toEqual({ riderKg: 62, heightCm: 168, bikeKg: 7, difficultyPct: 80, ftpW: 260 });
     const kmh = readU16(gpio, PIN.RIDE_SPEED) / 100;
     expect(kmh).toBeGreaterThan(28);
