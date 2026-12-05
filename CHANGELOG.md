@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Gears change your speed like on a real bike. The demo rider (no
+  devices) holds about 88 rpm: a bigger gear drags the legs down, so it
+  pushes harder and rides faster, up to its limit (gear 12 ~23 km/h,
+  17 ~32 km/h, 22 ~40 km/h with the cadence dropping). The mock trainer
+  (`?mock=1`) now behaves like a real smart trainer: its rider pedals
+  ~88 rpm against the simulated road (SIM grade including the virtual
+  gear) or holds the ERG target, so shifting up costs watts and gives
+  speed.
 - Speed you can see: the road marks lie fixed on the ground (4 m long, in
   the same perspective as the other riders) and pass by at your real speed
   instead of a fixed rhythm.

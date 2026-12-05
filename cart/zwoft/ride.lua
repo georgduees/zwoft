@@ -229,7 +229,7 @@ ui.use{p={
    s.hud=ui.get"hud" s.pg=1
    -- virtual gear 1-24, 12 = real grade on a
    -- trainer; demo starts in a flat-road gear
-   s.ge=br.real() and 12 or 17 s.gf=0 s.ph=0 s.op={}
+   s.ge=br.real() and 12 or 17 s.dt=ftp()*.7 s.gf=0 s.ph=0 s.op={}
    -- rider profile for the host physics
    -- + ride title (workout or route name)
    local pf={ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff",ui.get"ftp"\5,ui.get"snap"}
@@ -265,7 +265,15 @@ ui.use{p={
    if s.gc and n and n[1]==2 and n[2]>0 and n[2]!=Z.rs and s.d<.05 then Z.rs=n[2] s.r=routes[Z.rs] end
    poke4(0x5f8c,s.d)
    s.et+=1/60
-   local tw=ftp()*(.8+.35*sin(s.et/25))
+   -- cadence from speed and gear (2.1 m wheel,
+   -- 34/34..50/11); the demo rider holds ~88 rpm:
+   -- pushes harder when the gear drags the legs
+   -- down, eases off when they spin, so a bigger
+   -- gear means more watts and more speed
+   local gc=s.v/3.6/(2.1*(50/11)^((s.ge-1)/23))*60
+   local e=88+4*sin(s.et/20)-gc
+   s.dt=mid(30,s.dt+e*.02,ftp()*1.4)
+   local tw=mid(0,s.dt+e*10,ftp()*1.6)
    if Z.wk>0 then
     local i=wint(s)
     if not i then fin(s) return end
@@ -295,9 +303,7 @@ ui.use{p={
    end
    s.hr+=(ZK.hr0+s.w/ftp()*(ZK.hrm-ZK.hr0)*.8-s.hr)*.01
    if br.has(8) then s.hr=br.hr() end
-   -- cadence: sensor; coasting 0; else from
-   -- speed and gear (2.1 m wheel, 34/34..50/11)
-   local gc=s.v/3.6/(2.1*(50/11)^((s.ge-1)/23))*60
+   -- cadence: sensor; coasting 0; else from gear
    s.cad=rl and br.cad()>0 and br.cad() or rl and s.w<5 and 0 or mid(0,gc,140)
    -- crank angle, one turn = 4 frames
    s.ph=(s.ph+s.cad/3600)%1
