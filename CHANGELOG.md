@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- CRIT against bots (GROUP → CRIT VS BOTS): 3 laps of the new 1.6 km CRIT
+  CIRCUIT against seven bots riding 84–108 % of your FTP. A race goes
+  warm-up → countdown on the line → race → result, then again. The HUD
+  shows place, lap, countdown, your item, effects and the result list.
+  The road shows the start/finish gantry and item boxes. Items: TURBO,
+  TACKS (flat for the next rider), SHIELD (also repairs), DRAFT, WIND
+  (headwind for the leader), weighted by place. Your trainer feels them
+  (capped at ±3 %, setting ITEM FX). Fire with ⬇️ or Click Z.
+  Rules: docs/crit.md.
+- The referee (`server/crit.mjs`) is pure and seeded, ready to run in the
+  room server for races with people.
+
 ## [0.6.0] - 2026-12-05
 
 ### Added

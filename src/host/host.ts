@@ -9,7 +9,7 @@ import {
 } from '../ble/devices';
 import { openClick, pickClick, type ClickConnection } from '../ble/zwift-click';
 import {
-  C2H, CartId, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, NetStatus, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
+  C2H, CartId, CritAction, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, NetStatus, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
 import { readRideState, readU16, writeSensors, writeU16 } from '../bridge/live';
 import { Mailbox, decodeText, encodeText } from '../bridge/mailbox';
@@ -22,6 +22,8 @@ import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride
 import { Recorder, SNAP_EVERY_S } from '../record/recorder';
 import { GroupRide, type GroupOptions } from './group';
 import { Companions } from './companions';
+import { CritSession } from './crit';
+import { Phase } from '../../server/crit.mjs';
 import type { Ride } from '../record/ride';
 import type { RideStore } from '../record/store';
 
@@ -83,7 +85,10 @@ export class Host {
   readonly recorder: Recorder | null;
   readonly group: GroupRide | null;
   readonly companions: Companions;
+  readonly crit: CritSession;
   private wantCompanions = false;
+  /** when the ride cart said hello: companions wait a moment for a CRIT start */
+  private rideHelloAt = 0;
   /** the rider's COMPANIONS setting (PROFILE) */
   private companionsOn = true;
   private greetedMenu = false;
@@ -97,6 +102,7 @@ export class Host {
     this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H);
     this.group = options.group ? new GroupRide(gpio, this.mailbox, { toast: (t) => this.toast(t), now: options.now, ...options.group }) : null;
     this.companions = new Companions(gpio, this.mailbox);
+    this.crit = new CritSession(gpio, this.mailbox, (t) => this.toast(t));
     this.now = options.now ?? (() => performance.now());
     this.control.difficultyPct = this.profile.difficultyPct;
     this.recorder = options.store
@@ -332,7 +338,9 @@ export class Host {
         this.group?.hello(payload[0] === CartId.RIDE, payload[0] === CartId.MENU);
         // companions join a new solo ride once it rolls
         this.wantCompanions = payload[0] === CartId.RIDE && this.options.companions !== false;
+        this.rideHelloAt = this.now();
         this.companions.stop();
+        this.crit.stop();
         break;
       }
       case C2H.CONNECT:
@@ -342,6 +350,13 @@ export class Host {
       case C2H.DISCONNECT:
         if (kind) this.disconnect(kind);
         else if (kindIndex >= CONTROLLER_KIND) this.disconnectController(kindIndex - CONTROLLER_KIND);
+        break;
+      case C2H.CRIT:
+        if (payload[0] === CritAction.START) {
+          this.companions.stop();
+          this.crit.start(payload[1] !== 0);
+        } else if (payload[0] === CritAction.USE) this.crit.use();
+        else if (payload[0] === CritAction.STOP) this.crit.stop();
         break;
       case C2H.PROFILE: {
         const [kg, cm, bike, difficulty, ftp, snap, companions] = payload;
@@ -373,6 +388,7 @@ export class Host {
 
   /** drag saved in the slipstream of companions or group riders */
   private get draft(): number {
+    if (this.crit.active) return this.crit.draft;
     return this.companions.active ? this.companions.draft : this.group?.draft ?? 0;
   }
 
@@ -390,7 +406,8 @@ export class Host {
     const dt = this.lastTick === null ? 0 : Math.min((now - this.lastTick) / 1000, 0.25);
     this.lastTick = now;
     const state = readRideState(this.gpio);
-    if (state.scene !== Scene.RIDING) {
+    if (state.scene !== Scene.RIDING || this.crit.phase === Phase.COUNTDOWN) {
+      // CRIT countdown: everybody stands on the line
       this.physics.stop();
     } else {
       const cadence = this.hub.current('cadenceRpm', now);
@@ -398,7 +415,7 @@ export class Host {
       if (power === undefined && cadence !== undefined && state.gear) {
         this.physics.fromCadence(cadence, gearRatio(state.gear), dt);
       } else {
-        this.physics.step(readU16(this.gpio, PIN.RIDER_POWER), state.gradePct, dt, this.profile, this.draft);
+        this.physics.step(readU16(this.gpio, PIN.RIDER_POWER) * this.crit.powerFactor, state.gradePct, dt, this.profile, this.draft);
       }
     }
     writeU16(this.gpio, PIN.RIDE_SPEED, Math.round(this.physics.speedMps * 3.6 * 100));
@@ -413,8 +430,10 @@ export class Host {
     // companions only in solo rides; a room switches them off
     const solo = !this.group || this.group.client.status === NetStatus.OFF;
     if (!solo) this.companions.stop();
-    else if (this.wantCompanions && this.companionsOn && !this.companions.active && state.scene === Scene.RIDING) this.companions.start();
+    else if (this.wantCompanions && this.companionsOn && !this.companions.active && !this.crit.active && state.scene === Scene.RIDING && now - this.rideHelloAt >= 1500) this.companions.start();
     this.companions.tick(dt, state.scene, state.gradePct, this.profile);
+    this.crit.tick(dt, state.scene, state.gradePct, this.profile);
+    this.control.offsetPct = this.crit.gradeOffsetPct;
     const recorder = this.recorder;
     if (recorder) {
       const finished = recorder.last;

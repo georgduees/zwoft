@@ -73,6 +73,7 @@ capital letters.
 | 5 | PROFILE | rider kg, height cm − 100, bike kg, trainer difficulty %, FTP / 5, snapshot (0 off, 1 = 10 s, 2 = 30 s, 3 = 60 s), companions in solo rides (0 off, 1 on), then up to 21 bytes ride title | sent by the ride cart at start; feeds the physics and the trainer grade (docs/physics.md), the ride title and the live pictures |
 | 6 | EXPORT | format (0 = TCX, 1 = FIT) | host downloads the last finished ride |
 | 7 | ROOM | 1 join: route, public (0/1), jersey, code (5–6 chars); 2 leave; 3 lobby | group rides; the host also leaves the room when the menu or summary cart says HELLO |
+| 8 | CRIT | 1 start: item effects on the trainer (0/1); 2 use the held item; 3 stop | CRIT against bots ([crit.md](crit.md)); a new cart HELLO stops it too |
 
 Sensor kinds: 0 trainer, 1 power meter, 2 cadence sensor, 3 heart rate;
 4 and 5 are the two Zwift Click pods (controller slots 0 and 1).
@@ -90,7 +91,9 @@ after a user gesture. Keyboard keys count, gamepad buttons do not.
 | 4 | INPUT | controller event: 1 shift up, 2 shift down, 3 lane right, 4 lane left, 5 Y, 6 Z |
 | 5 | ROOM | status (0 off, 1 connecting, 2 in, 3 error, 4 invite from the page link), room route, your id, code | after joins and status changes; INVITE goes to the menu cart |
 | 6 | LOBBY | count, then per room: route, riders, code (6 bytes, space padded) | answer to ROOM/lobby, up to 6 public rooms |
-| 7 | RIDER | id, jersey, name (up to 8) | a rider joined your room |
+| 7 | RIDER | id, jersey, name (up to 8) |
+| 8 | RACE | phase (0 off, 1 warm-up, 2 countdown, 3 race, 4 result), seconds left, lap, laps, your place, field size, held item (0 none, 1 turbo, 2 tacks, 3 shield, 4 draft, 5 wind), effect bits (1 turbo, 2 flat, 4 shield, 8 draft, 16 wind) | on every change; in the countdown the cart holds you on the line (distance 0) |
+| 9 | RESULT | count, then rider ids in finishing order (0 = you) | when a race ends | a rider joined your room |
 
 ## Controllers (Zwift Click)
 

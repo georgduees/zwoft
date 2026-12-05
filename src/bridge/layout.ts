@@ -84,10 +84,14 @@ export const C2H = {
   CONNECT: 0x02, // [kind]  opens the browser device chooser (kind 4 = controller)
   DISCONNECT: 0x03, // [kind]
   SCREENSHOT: 0x04, // []  save the current frame as PNG
-  PROFILE: 0x05, // [riderKg, heightCm - 100, bikeKg, difficultyPct, ftpW / 5, ...ride title text]
+  PROFILE: 0x05, // [riderKg, heightCm - 100, bikeKg, difficultyPct, ftpW / 5, snapshot, companions, ...ride title text]
   EXPORT: 0x06, // [format]  0 = TCX, 1 = FIT: download the last finished ride
   ROOM: 0x07, // [RoomAction.JOIN, route, public, jersey, ...code] | [LEAVE] | [LOBBY]
+  CRIT: 0x08, // [CritAction.START, itemFx 0/1] | [USE] | [STOP]
 } as const;
+
+/** C2H.CRIT actions */
+export const CritAction = { START: 1, USE: 2, STOP: 3 } as const;
 
 /** Host -> cart message types. */
 export const H2C = {
@@ -98,6 +102,8 @@ export const H2C = {
   ROOM: 0x05, // [NetStatus, route, your id, ...code]  (INVITE: code from the page link)
   LOBBY: 0x06, // [count, then per room: route, riders, code padded to 6 bytes]
   RIDER: 0x07, // [id, jersey, ...name]  a rider in your room
+  RACE: 0x08, // [phase, seconds left, lap, laps, place, field, item, fx bits]  CRIT state, on change
+  RESULT: 0x09, // [count, ...rider ids in finishing order (0 = you)]
 } as const;
 
 export type Gpio = number[];
