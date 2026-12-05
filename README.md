@@ -5,7 +5,9 @@ trainer and heart-rate sensor via Web Bluetooth, then ride solo, on group
 rides, or in arcade crit races with power-ups — together with friends and
 bots.
 
-Status: early development (M0 foundation). See [PLAN.md](PLAN.md) for
+Status: early development (0.6.0): solo rides with companions, group
+rides (AUSFAHRT), FIT/TCX export and Strava upload work; crit races are
+next. Tested with the built-in mock only, not yet with real hardware. See [PLAN.md](PLAN.md) for
 architecture and milestones and [CHANGELOG.md](CHANGELOG.md) for released
 versions.
 
