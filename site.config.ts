@@ -8,7 +8,7 @@ export const site = {
     'Ride your smart trainer through a PICO-8 world: group rides and arcade crit races '
     + 'with friends and bots, right in the browser via Web Bluetooth.',
   /** canonical URL, must end with a slash */
-  url: 'https://georgduees.github.io/zwoft/',
+  url: 'https://www.duees.de/zwoft/',
   /** relative to `url` */
   image: 'og/zwoft.png',
   imageWidth: 1200,
