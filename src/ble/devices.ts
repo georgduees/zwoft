@@ -92,20 +92,27 @@ async function readSupportedRange(service: BluetoothRemoteGATTService, uuid: num
   }
 }
 
+/** Opens the browser device chooser for a sensor kind (needs a user gesture). */
+export function pickDevice(kind: SensorKind, bluetooth: BluetoothLike): Promise<BluetoothDevice> {
+  return bluetooth.requestDevice({ filters: [{ services: [SERVICE_OF[kind]] }] });
+}
+
 /**
- * Opens the browser device chooser (needs a user gesture) and connects.
- * `onData` receives parsed values, `onDisconnect` fires once when the link drops.
+ * Connects to an already chosen device. Works again after the link dropped,
+ * without a user gesture. `onData` receives parsed values, `onDisconnect`
+ * fires once when this connection ends (listeners are removed then).
  */
-export async function connectSensor(
+export async function openSensor(
   kind: SensorKind,
-  bluetooth: BluetoothLike,
+  device: BluetoothDevice,
   onData: (data: SensorData) => void,
   onDisconnect: () => void = () => {},
 ): Promise<Connection | TrainerConnection> {
   const serviceId = SERVICE_OF[kind];
-  const device = await bluetooth.requestDevice({ filters: [{ services: [serviceId] }] });
+  const cleanups: (() => void)[] = [];
   const disconnected = () => {
     device.removeEventListener('gattserverdisconnected', disconnected);
+    for (const cleanup of cleanups.splice(0)) cleanup();
     onDisconnect();
   };
   device.addEventListener('gattserverdisconnected', disconnected);
@@ -117,10 +124,12 @@ export async function connectSensor(
     const service = await server.getPrimaryService(serviceId);
     const listen = async (uuid: number, parse: (view: DataView) => SensorData | null) => {
       const characteristic = await service.getCharacteristic(uuid);
-      characteristic.addEventListener('characteristicvaluechanged', (event) => {
+      const listener = (event: Event) => {
         const data = parse(valueOf(event));
         if (data) onData(data);
-      });
+      };
+      characteristic.addEventListener('characteristicvaluechanged', listener);
+      cleanups.push(() => characteristic.removeEventListener('characteristicvaluechanged', listener));
       await characteristic.startNotifications();
     };
 
@@ -154,9 +163,20 @@ export async function connectSensor(
     return base;
   } catch (error) {
     device.removeEventListener('gattserverdisconnected', disconnected);
+    for (const cleanup of cleanups.splice(0)) cleanup();
     if (gatt.connected) gatt.disconnect();
     throw error;
   }
+}
+
+/** Chooser + connect in one step. */
+export async function connectSensor(
+  kind: SensorKind,
+  bluetooth: BluetoothLike,
+  onData: (data: SensorData) => void,
+  onDisconnect: () => void = () => {},
+): Promise<Connection | TrainerConnection> {
+  return openSensor(kind, await pickDevice(kind, bluetooth), onData, onDisconnect);
 }
 
 function pickBikeData(d: IndoorBikeData): SensorData {

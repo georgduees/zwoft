@@ -186,15 +186,17 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
 | Version | Meilenstein | Ergebnis |
 |---|---|---|
 | 0.1.0 | **M0 Fundament**: Vite/TS, Carts und Module übernommen, GPIO-Protokoll v1, Startseite, Build mit OG-Tags, Tests, Bluetooth-Mock | `npm run dev` startet Startseite + Cart |
-| 0.2.0 | **M1 Solo**: Fahrt, HUD, SIM/ERG, Workouts, Aufzeichnung + Recovery, Auswertung, FIT/TCX, Teilen-Bild 1080×1080 | komplette Solofahrt |
-| 0.3.0 | **M1.5 Teilen & Plattformen**: Story/Overlay, Fahrtenliste, Strava-Upload (Uberspace), PWA, OG-Unterseiten, Pages-Deployment | teilbar und online |
-| 0.4.0 | **M2 AUSFAHRT**: Net-Schicht, Signaling auf Uberspace, Räume mit `#CODE`, Host-Wahl, Windschatten, Interest-Management, Lobby | gemeinsames Fahren |
-| 0.5.0 | **M3 CRIT**: Rennphasen, Items, Bots, ARCADE/REAL, Trainereffekte, Laps pro Rennen | Arcade-Rennen |
-| 0.6.0 | **M4 Events**: Fahrplan (JSON), Startblöcke, Ergebnisse teilen | Abendrennen |
+| 0.2.0 | **M1a Steuerung & Stil**: Demake-Stil (Zwift-artige UI/Farben, eigene Assets), Zwift Click als Eingabe, automatisches Wiederverbinden, Koppeln im Cart, virtuelles Schalten | Solofahrt mit Click und Trainer |
+| 0.3.0 | **M1b Solo komplett**: Physik im Host, Aufzeichnung + Recovery, Auswertung, FIT/TCX, Teilen-Bild 1080×1080 | komplette Solofahrt |
+| 0.4.0 | **M1.5 Teilen & Plattformen**: Story/Overlay, Fahrtenliste, Strava-Upload (Uberspace), PWA, OG-Unterseiten | teilbar und online |
+| 0.5.0 | **M2 AUSFAHRT**: Net-Schicht, Signaling auf Uberspace, Räume mit `#CODE`, Host-Wahl, Windschatten, Interest-Management, Lobby | gemeinsames Fahren |
+| 0.6.0 | **M3 CRIT**: Rennphasen, Items, Bots, ARCADE/REAL, Trainereffekte, Laps pro Rennen | Arcade-Rennen |
+| 0.7.0 | **M4 Events**: Fahrplan (JSON), Startblöcke, Ergebnisse teilen | Abendrennen |
 | 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
 
-**Stand 05.12.2026:** M0 als **0.1.0** veröffentlicht. Offen aus M0: Test
-mit echten Geräten.
+**Stand 05.12.2026:** M0 als **0.1.0** und M1a als **0.2.0** veröffentlicht
+(M1 wurde dafür in M1a/M1b geteilt). Offen: Test mit echtem Trainer,
+Feinabstimmung des virtuellen Schaltens.
 
 Jeder Meilenstein: `feature/*`-Branches → `develop`, danach
 `release/X.Y.0` → `main` mit Tag, Eintrag im CHANGELOG.

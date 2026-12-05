@@ -3,9 +3,9 @@
 -- the host, mailbox messages both ways.
 -- twin of src/bridge/mailbox.ts
 -- br.dev[kind+1]={state,name}: kind 0
--- trainer,1 power,2 cadence,3 hr;
+-- trainer,1 power,2 cadence,3 hr,4-5 click;
 -- state 0 none,1 connecting,2 ok,3 error
-br={dev={{0},{0},{0},{0}},tt=0}
+br={dev={{0},{0},{0},{0},{0},{0}},tt=0,inp={}}
 local g=0x5f80
 
 function br.init(id)
@@ -20,7 +20,7 @@ end
 -- host present?
 function br.on() return peek(g)>0 end
 -- host flag bits: 1 trainer,2 power
--- meter,4 cadence,8 hr,16 mock
+-- meter,4 cadence,8 hr,16 mock,64 click
 function br.has(b) return peek(g+3)&b>0 end
 -- measured power available?
 function br.real() return br.has(3) end
@@ -30,9 +30,10 @@ function br.hr() return peek(g+7) end
 -- ride state: grade %, mode (0 off,
 -- 1 sim,2 erg), erg watts, scene (0 menu,
 -- 1 riding,2 paused,3 summary)
-function br.ride(gr,m,w,sc)
+-- gear: virtual gear 1-24 (nil = off)
+function br.ride(gr,m,w,sc,ge)
  poke2(g+16,mid(gr,-300,300)*100)
- poke(g+18,m) poke2(g+19,w) poke(g+21,sc)
+ poke(g+18,m) poke2(g+19,w) poke(g+21,sc) poke(g+22,ge or 0)
 end
 -- screenshot request: br.send(4)
 -- queue a message (payload <=28 bytes)
@@ -40,6 +41,8 @@ function br.send(t,b) add(br.q,{t,b or {}}) end
 -- call once per frame
 function br.update()
  br.tt=max(br.tt-1,0)
+ -- controller events live for one frame
+ br.inp={}
  local s=peek(g+96)
  if s>0 and s!=br.ls then
   br.ls=s
@@ -61,11 +64,19 @@ local function txt(b,i)
  for k=i,#b do s..=chr(b[k]) end
  return s
 end
--- host messages: 2 device, 3 toast
+-- host messages: 1 hello (b[2]=1: first
+-- boot of this visit -> br.first), 2 device (kinds 4-5 =
+-- click pods), 3 toast, 4 controller
+-- event (1/2 shift up/down, 3/4 lane
+-- right/left, 5 y, 6 z)
 function br.msg(t,b)
- if t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
- elseif t==3 then br.toast=txt(b,1) br.tt=120 end
+ if t==1 then br.first=b[2]==1
+ elseif t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
+ elseif t==3 then br.toast=txt(b,1) br.tt=120
+ elseif t==4 then add(br.inp,b[1]) end
 end
+-- true if controller event e arrived this frame
+function br.key(e) return count(br.inp,e)>0 end
 -- toast banner, call at the end of _draw
 function br.draw()
  if br.tt>0 then

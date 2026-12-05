@@ -1,6 +1,6 @@
 // Decides which FTMS command to send from the cart's ride state, rate
 // limited so the trainer is not flooded (one command per MIN_INTERVAL_MS).
-//  - riding in SIM: grade, when it changed by >= GRADE_STEP or every
+//  - riding in SIM: grade (shifted by the virtual gear), when it changed by >= GRADE_STEP or every
 //    KEEPALIVE_MS
 //  - riding in ERG: target power, when it changed by >= POWER_STEP
 //  - not riding (menu, pause, summary): flat road once, which also
@@ -8,6 +8,7 @@
 
 import { Scene, TrainerMode } from '../bridge/layout';
 import type { RideState } from '../bridge/live';
+import { shiftedGrade } from './gears';
 
 export const MIN_INTERVAL_MS = 1000;
 export const KEEPALIVE_MS = 10_000;
@@ -33,7 +34,7 @@ export class TrainerControl {
     if (riding && state.trainerMode === TrainerMode.ERG) {
       wanted = { kind: 'power', watts: Math.round(state.targetPowerW) };
     } else if (riding && state.trainerMode === TrainerMode.SIM) {
-      wanted = { kind: 'grade', gradePct: Math.round(state.gradePct * 10) / 10 };
+      wanted = { kind: 'grade', gradePct: Math.round(shiftedGrade(state.gradePct, state.gear) * 10) / 10 };
     } else {
       wanted = { kind: 'grade', gradePct: 0 };
     }

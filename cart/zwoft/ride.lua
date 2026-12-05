@@ -43,6 +43,10 @@ local function hud_top(s,gr)
  local pr=min(d/r.k,1)
  -- stats + big power
  A.shade(26,0,74,26)
+ -- gear: number + position bar, flashes on a shift
+ A.shade(0,0,25,13)
+ A.text("G"..s.ge,3,2,s.gf>0 and ACC or TXT)
+ A.bar(2,8,21,s.ge/24)
  A.text(s.dv..(ui.get"unit"==1 and "MPH" or "KMH"),29,2,TXT)
  A.text(dd(d),52,2,TXT)
  A.text(tm(s.et),76,2,TXT)
@@ -68,7 +72,7 @@ local function hud_top(s,gr)
   x+=zw
  end
  -- minimap: loop, dot = position
- A.glass(100,0,28,26)
+ A.shade(100,0,28,26)
  if not r.mp then
   r.mp={}
   for k=0,47 do
@@ -78,11 +82,11 @@ local function hud_top(s,gr)
   end
  end
  for k=0,47 do
-  pset(r.mp[k][1],r.mp[k][2],k/48<pr and ACC or DARK)
+  pset(r.mp[k][1],r.mp[k][2],k/48<pr and ACC or SUB)
  end
  local rr=8+3*sin(pr*3+r.f)
- circfill(114+cos(pr)*rr*1.3,13+sin(pr)*rr,1,CARD)
- A.text(flr(max(gr,0)).."%",126,19,CARD,2)
+ circfill(114+cos(pr)*rr*1.3,13+sin(pr)*rr,1,TXT)
+ A.text(flr(max(gr,0)).."%",126,19,TXT,2)
 end
 -- rivals ride at fixed speed factors; rank by distance
 local function board(s)
@@ -98,36 +102,37 @@ end
 local function hud_bottom(s)
  if Z.wk>0 then
   local i,a,b=wint(s)
-  A.glass(0,28,27,38)
+  A.shade(0,28,27,38)
   if i then
    A.text(flr(ftp()*s.wb[i+1]/100).."W",3,30,ACC)
-   A.text(tm((b-s.et)/ZK.wm*60),3,37,DARK)
+   A.text(tm((b-s.et)/ZK.wm*60),3,37,SUB)
    for k=0,2 do
     local j=i+k*2
     if s.wb[j] then
      rectfill(3,45+k*7,24,50+k*7,zc[zr(s.wb[j+1]/100)])
-     A.text(s.wb[j]/ZK.wm.."M",4,45+k*7,CARD)
+     A.text(s.wb[j]/ZK.wm.."M",4,45+k*7,DARK)
     end
    end
   end
  end
- A.glass(99,28,29,47)
+ A.shade(99,28,29,47)
  local lb=s.lb
  for k=1,6 do
   local y=29+(k-1)*7
   local me=lb[k][1]=="YOU"
-  if me then A.box(99,y,29,7,BLU) end
-  A.text(lb[k][1],101,y+1,me and TXT or CARD)
+  -- you: orange row, like the big games
+  if me then A.box(99,y,29,7,ACC) end
+  A.text(lb[k][1],101,y+1,me and ONACC or TXT)
  end
- A.glass(0,112,128,16)
+ A.shade(0,112,128,16)
  local sl=slots[s.pg]
  local a,b=s.da[s.pg],s.db[s.pg]
- A.text(sl[1]..":"..a,3,113,CARD)
- A.text(sl[2]..":"..b,44,113,CARD)
- A.text(s.de.."M",100,113,DARK)
+ A.text(sl[1]..":"..a,3,113,TXT)
+ A.text(sl[2]..":"..b,44,113,TXT)
+ A.text(s.de.."M",100,113,SUB)
  chart(s.r,2,120,124,7)
  local mx=2+min(s.d/s.r.k,1)*123
- line(mx,119,mx,127,CARD)
+ line(mx,119,mx,127,TXT)
 end
 local hz={0x5050,0x5a5a}
 local function road(s)
@@ -151,7 +156,7 @@ local function road(s)
   local wd=3+p*55
   local cx=64+sin(d*3+(1-p)*.1)*20*(1-p)
   local st=flr((y-60)/6+et*20*p)%2
-  line(cx-wd,y,cx+wd,y,st==0 and SEL or SUB2)
+  line(cx-wd,y,cx+wd,y,st==0 and DARK or SUB2)
   line(cx-wd,y,cx-wd+2,y,TXT)
   line(cx+wd-2,y,cx+wd,y,TXT)
  end
@@ -168,6 +173,8 @@ ui.use{p={
    Z.rs=tonum(p[1]) or 1 Z.wk=tonum(p[2]) or 0
    s.r=routes[Z.rs] s.d=0 s.et=0
    s.hud=ui.get"hud" s.pg=1
+   -- virtual gear 1-24, 12 = real grade
+   s.ge=12 s.gf=0
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
    s.rw={} s.rh={} s.iv=1 s.nx=0
@@ -180,7 +187,15 @@ ui.use{p={
   update=function(s)
    if btnp(4) then s.hud=(s.hud+1)%3 end
    if btnp(5) then s.pg=s.pg%3+1 end
-   if btnp(2) then ui.open("pause",s) return end
+   -- shift: click +/- or left/right
+   local sh=(br.key(1) or btnp(1)) and 1 or (br.key(2) or btnp(0)) and -1 or 0
+   if sh!=0 then
+    local n=mid(1,s.ge+sh,24)
+    if n!=s.ge then s.ge=n s.gf=20 end
+   end
+   s.gf=max(s.gf-1,0)
+   -- up or click y: pause
+   if btnp(2) or br.key(5) then ui.open("pause",s) return end
    s.et+=1/60
    local tw=ftp()*(.8+.35*sin(s.et/25))
    if Z.wk>0 then
@@ -215,7 +230,7 @@ ui.use{p={
    s.cad=rl and br.cad() or 85+sin(s.et/7)*5
    local gr=grade(s)
    -- erg only in workouts with trainer mode erg, else sim
-   br.ride(gr,Z.wk>0 and ui.get"mode"==0 and 2 or 1,tw,1)
+   br.ride(gr,Z.wk>0 and ui.get"mode"==0 and 2 or 1,tw,1,s.ge)
    local ds=rl and 1 or ZK.ds
    local v=max(8,20+s.w/ftp()*15-gr*1.5)
    s.v=v

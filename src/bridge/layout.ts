@@ -21,6 +21,7 @@ export const PIN = {
   TRAINER_MODE: 18, // C TrainerMode
   TARGET_POWER: 19, // C u16 LE, ERG target watts
   SCENE: 21, // C Scene
+  GEAR: 22, // C virtual gear 1..24, 0 = virtual shifting off
   // 24..63 reserved for rider snapshots (M2)
   C2H: 64, // cart -> host mailbox
   H2C: 96, // host -> cart mailbox
@@ -48,6 +49,7 @@ export const HostFlag = {
   HEART_RATE: 1 << 3,
   MOCK: 1 << 4,
   TRAINER_CONTROL: 1 << 5,
+  CONTROLLER: 1 << 6, // at least one Click pod connected
 } as const;
 
 export const TrainerMode = { OFF: 0, SIM: 1, ERG: 2 } as const;
@@ -55,22 +57,26 @@ export const Scene = { MENU: 0, RIDING: 1, PAUSED: 2, SUMMARY: 3 } as const;
 
 /** Sensor kinds in the order the cart uses (payload byte of CONNECT/DEVICE). */
 export const SENSOR_KINDS = ['trainer', 'power', 'cadence', 'hr'] as const;
+/** CONNECT/DEVICE kind for controllers: CONTROLLER_KIND + slot (0, 1). */
+export const CONTROLLER_KIND = 4;
+export const CONTROLLER_SLOTS = 2;
 
 export const DeviceState = { NONE: 0, CONNECTING: 1, CONNECTED: 2, ERROR: 3 } as const;
 
 /** Cart -> host message types. */
 export const C2H = {
   HELLO: 0x01, // [cartId]
-  CONNECT: 0x02, // [kind]  opens the browser device chooser
+  CONNECT: 0x02, // [kind]  opens the browser device chooser (kind 4 = controller)
   DISCONNECT: 0x03, // [kind]
   SCREENSHOT: 0x04, // []  save the current frame as PNG
 } as const;
 
 /** Host -> cart message types. */
 export const H2C = {
-  HELLO: 0x01, // [version]
+  HELLO: 0x01, // [version, first]  first = 1 for the first menu cart boot of this page visit
   DEVICE: 0x02, // [kind, DeviceState, ...name]
   TOAST: 0x03, // [...text]
+  INPUT: 0x04, // [InputEvent]  controller event (shift, lane, Y, Z)
 } as const;
 
 export type Gpio = number[];

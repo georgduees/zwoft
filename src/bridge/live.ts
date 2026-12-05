@@ -43,6 +43,8 @@ export interface RideState {
   trainerMode: number;
   targetPowerW: number;
   scene: number;
+  /** virtual gear 1..24, 0 = off */
+  gear: number;
 }
 
 export function readRideState(gpio: Gpio): RideState {
@@ -51,5 +53,6 @@ export function readRideState(gpio: Gpio): RideState {
     trainerMode: gpio[PIN.TRAINER_MODE] ?? 0,
     targetPowerW: readU16(gpio, PIN.TARGET_POWER),
     scene: gpio[PIN.SCENE] ?? 0,
+    gear: gpio[PIN.GEAR] ?? 0,
   };
 }

@@ -9,10 +9,26 @@ import {
 } from './ftms';
 import { CSC_SERVICE, CSC_MEASUREMENT } from './csc';
 import type { BluetoothLike } from './devices';
+import {
+  CLICK_ASYNC, CLICK_BITMAP, CLICK_SYNC_RX, CLICK_SYNC_TX, CLICK_V2_SERVICE, type ClickButton,
+} from './zwift-click';
 
 export interface MockLog {
   writes: number[][];
-  requests: number[];
+  requests: (number | string)[];
+}
+
+/** Simulates radio problems: drop a link, make a device unreachable. */
+export interface MockRadio {
+  /** the link of a device drops as if out of range */
+  drop(id: string): void;
+  /** while false, connecting to the device fails */
+  setAvailable(id: string, available: boolean): void;
+}
+
+export interface MockClick {
+  press(pod: number, button: ClickButton): void;
+  release(pod: number, button: ClickButton): void;
 }
 
 type Emitter = EventTarget & {
@@ -39,20 +55,25 @@ function characteristic(onWrite?: (bytes: number[], self: Emitter) => void, valu
 
 const u16 = (v: number) => [v & 0xff, (v >> 8) & 0xff];
 
-export function createMockBluetooth(log: MockLog = { writes: [], requests: [] }): BluetoothLike & { log: MockLog } {
+export function createMockBluetooth(
+  log: MockLog = { writes: [], requests: [] },
+): BluetoothLike & { log: MockLog; click: MockClick; radio: MockRadio } {
+  const unavailable = new Set<string>();
+  const all = new Map<string, BluetoothDevice>();
   const t0 = Date.now();
   const watts = () => Math.round(200 + 60 * Math.sin((Date.now() - t0) / 9000));
   const cadence = () => Math.round(88 + 6 * Math.sin((Date.now() - t0) / 5000));
 
-  const make = (name: string, id: string, chars: Record<number, Emitter>, tick: () => void) => {
+  const make = (name: string, id: string, chars: Record<number | string, Emitter>, tick: () => void) => {
     const device = new EventTarget() as BluetoothDevice;
     let timer: ReturnType<typeof setInterval> | undefined;
     const gatt = {
       connected: false,
       connect: async () => {
+        if (unavailable.has(id)) throw new DOMException('Connection failed.', 'NetworkError');
         gatt.connected = true;
         timer = setInterval(tick, 250);
-        return { getPrimaryService: async () => ({ getCharacteristic: async (uuid: number) => chars[uuid] }) };
+        return { getPrimaryService: async () => ({ getCharacteristic: async (uuid: number | string) => chars[uuid] }) };
       },
       disconnect: () => {
         clearInterval(timer);
@@ -61,6 +82,7 @@ export function createMockBluetooth(log: MockLog = { writes: [], requests: [] })
       },
     };
     Object.assign(device, { name, id, gatt });
+    all.set(id, device);
     return device;
   };
 
@@ -98,12 +120,42 @@ export function createMockBluetooth(log: MockLog = { writes: [], requests: [] })
     hr[HR_MEASUREMENT]?.emit([0, Math.round(120 + watts() / 8)]);
   });
 
+  // Zwift Click v2 pods: left (D-pad, minus) and right (buttons, plus)
+  const pods = [0, 1].map((pod) => {
+    const chars: Record<string, Emitter> = {
+      [CLICK_ASYNC]: characteristic(),
+      [CLICK_SYNC_RX]: characteristic((bytes) => log.writes.push(bytes)),
+      [CLICK_SYNC_TX]: characteristic(),
+    };
+    const pressed = new Set<ClickButton>();
+    const emit = () => {
+      let bitmap = 0x11ff;
+      for (const b of pressed) bitmap &= ~CLICK_BITMAP[b];
+      chars[CLICK_ASYNC]?.emit([0x23, 0x08, (bitmap & 0x7f) | 0x80, bitmap >> 7]);
+    };
+    const device = make(`Zwift Click ${pod ? 'R' : 'L'}`, `mock-click-${pod}`, chars, () => {});
+    return { device, pressed, emit };
+  });
+  let nextPod = 0;
+  const click: MockClick = {
+    press: (pod, button) => { pods[pod]?.pressed.add(button); pods[pod]?.emit(); },
+    release: (pod, button) => { pods[pod]?.pressed.delete(button); pods[pod]?.emit(); },
+  };
+
+  const radio: MockRadio = {
+    drop: (id) => all.get(id)?.gatt?.disconnect(),
+    setAvailable: (id, available) => { if (available) unavailable.delete(id); else unavailable.add(id); },
+  };
+
   return {
     log,
+    click,
+    radio,
     requestDevice: async (options) => {
       const filters = 'filters' in options ? options.filters ?? [] : [];
-      const service = filters[0]?.services?.[0] as number | undefined;
+      const service = filters[0]?.services?.[0] as number | string | undefined;
       log.requests.push(service ?? 0);
+      if (service === CLICK_V2_SERVICE) return (pods[nextPod++ % 2] as (typeof pods)[number]).device;
       if (service === FTMS_SERVICE) return trainerDevice;
       if (service === CYCLING_POWER_SERVICE) return powerDevice;
       if (service === CSC_SERVICE) return cadenceDevice;

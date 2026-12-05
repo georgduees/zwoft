@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
+### Added
+
+- Zwift Click controllers (v1 and the two-pod v2 set, experimental): pair
+  each pod on the start page, test the buttons there, and control the whole
+  cart from the handlebars – D-pad/A/B act as PICO-8 buttons, Y pauses a
+  ride, plus/minus send shift and lane events for the coming virtual
+  gearing. Includes a mock for tests.
+- Automatic reconnect for sensors and Click pods: when a link drops (pod
+  asleep, strap out of range) Zwoft reconnects in the background without a
+  new device chooser and reports "lost"/"back" in the cart.
+- Device page in the cart: a CLICK row pairs the pods and shows how many are
+  connected.
+- Cart-first start: the start page is a single Start button (Enter works
+  too); on the first start of a visit with nothing paired the cart opens
+  its device page. The HTML device buttons remain as a collapsible fallback.
+
+- Demake look: the cart now defaults to a dark theme (deep navy, navy
+  cards, blue selection, orange accent, white text); the ride HUD uses dark
+  panels, a grey road and an orange row for you on the leaderboard. The
+  light theme stays selectable in SETTINGS.
+- `npm run screens` captures the main cart screens for design review.
+
+- Virtual shifting: 24 virtual gears (2x12 road range), shifted with
+  Click +/- or the left/right keys while riding; gear 12 rides the real
+  grade, other gears make the simulated grade steeper or flatter. Gear
+  shown top left in the ride HUD.
+
+### Fixed
+
+- Click input stopped working in the cart after a pod disconnected and
+  reconnected: held buttons are released when a pod drops, the cart gets
+  its keyboard focus back after the device chooser closes, and Click
+  buttons are re-applied right after the player's gamepad polling, which
+  rewrites PICO-8's button state every frame.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added
@@ -29,5 +66,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions: CI (typecheck, unit and browser tests) and GitHub Pages
   deployment for releases on `main`.
 
-[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/georgduees/zwoft/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/georgduees/zwoft/releases/tag/v0.1.0

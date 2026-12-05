@@ -11,16 +11,17 @@ versions.
 
 ## How it works
 
-The start page only connects your sensors; everything else happens inside
-the PICO-8 cart. The cart and the browser talk through PICO-8's 128 GPIO
+Press Start and everything happens inside the PICO-8 cart, including
+pairing your trainer, heart-rate strap and Zwift Click (DEVICES page). The cart and the browser talk through PICO-8's 128 GPIO
 pins: live sensor values flow into the cart, grade and ERG targets flow
 back to the trainer, and a small mailbox carries commands such as "connect
 heart rate" ([protocol](docs/gpio.md)).
 
 - **Browsers:** Web Bluetooth needs Chrome or Edge (desktop or Android) and
   HTTPS or `localhost`. Without it you can still ride with demo data.
-- **Devices:** FTMS smart trainers, BLE power meters, cadence sensors and
-  heart-rate straps. Only tested with the built-in mock so far.
+- **Devices:** FTMS smart trainers, BLE power meters, cadence sensors,
+  heart-rate straps and Zwift Click controllers (both pods of the v2 set
+  steer the cart). Only tested with the built-in mock so far.
 
 ## Development
 
