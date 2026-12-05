@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-05
+
 ### Added
 - Companions in solo rides: MOSS, PIXIE and TURBO ride with you on the
   road at 68, 80 and 92 % of your FTP, with your weight and bike in the
@@ -202,7 +204,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions: CI (typecheck, unit and browser tests) and GitHub Pages
   deployment for releases on `main`.
 
-[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/georgduees/zwoft/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/georgduees/zwoft/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/georgduees/zwoft/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/georgduees/zwoft/compare/v0.2.0...v0.3.0
