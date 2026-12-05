@@ -9,6 +9,7 @@ import { summarize, type Ride } from './record/ride';
 import { IndexedDbRideStore, MemoryRideStore, type RideStore } from './record/store';
 import { fitFileName, toFit } from './record/fit';
 import { tcxFileName, toTcx } from './record/tcx';
+import { SHARE_SIZE, drawShareImage } from './share/share-image';
 import { Host, type DeviceInfo } from './host/host';
 import { parseRoomCode } from './host/room-code';
 
@@ -129,7 +130,12 @@ async function renderRides(): Promise<void> {
     del.addEventListener('click', () => {
       if (confirm('Delete this ride?')) void store.delete(ride.id).then(renderRides);
     });
-    li.append(info, fit, tcx, del);
+    const img = document.createElement('button');
+    img.type = 'button';
+    img.textContent = 'IMG';
+    img.title = 'share image';
+    img.addEventListener('click', () => void shareRide(ride));
+    li.append(info, img, fit, tcx, del);
     list.append(li);
   }
 }
@@ -139,7 +145,43 @@ void recoverRides(store).then((n) => {
   return renderRides();
 }).catch((error: unknown) => console.warn('[zwoft] loading rides failed', error));
 
+/** Renders the 1080x1080 share card of a ride as PNG. */
+function shareImage(ride: Ride): Promise<Blob> {
+  const canvas = document.createElement('canvas');
+  canvas.width = SHARE_SIZE;
+  canvas.height = SHARE_SIZE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return Promise.reject(new Error('no 2d canvas'));
+  drawShareImage((x, y, w, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }, ride, { ftpW: ride.profile.ftpW ?? 250 });
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'));
+}
+
+/** Shares the card (phones: share sheet, e.g. straight to Instagram or Strava) or downloads it. */
+async function shareRide(ride: Ride): Promise<void> {
+  const blob = await shareImage(ride);
+  const name = tcxFileName(ride).replace(/\.tcx$/, '.png');
+  const file = new File([blob], name, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'Zwoft ride' });
+      return;
+    } catch (error) {
+      if ((error as Error).name === 'AbortError') return;
+    }
+  }
+  download(name, 'image/png', blob);
+}
+
 function screenshot(): void {
+  // after a ride: the share card from the recording, else the cart frame
+  const ride = host.recorder?.last;
+  if (ride) {
+    void shareRide(ride).catch((error: unknown) => console.warn('[zwoft] share image failed', error));
+    return;
+  }
   const canvas = document.querySelector<HTMLCanvasElement>('#canvas');
   if (!canvas) return;
   const link = document.createElement('a');
