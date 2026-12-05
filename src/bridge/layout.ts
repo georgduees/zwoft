@@ -1,0 +1,75 @@
+// GPIO protocol v1: byte layout of the 128 PICO-8 GPIO pins (0x5f80-0x5fff).
+// Indices are relative to 0x5f80. H = written by the host (browser),
+// C = written by the cart. See docs/gpio.md.
+
+export const PROTOCOL_VERSION = 1;
+export const GPIO_SIZE = 128;
+
+export const PIN = {
+  // header
+  VERSION: 0, // H protocol version, 0 = no host
+  HOST_TICK: 1, // H increments every host poll
+  CART_ID: 2, // C which cart is running (CartId)
+  FLAGS: 3, // H HostFlag bits
+  // live sensors, host -> cart
+  POWER: 4, // H u16 LE, watts (3 s average)
+  CADENCE: 6, // H rpm
+  HEART_RATE: 7, // H bpm
+  SPEED: 8, // H u16 LE, trainer speed km/h * 10
+  // live ride state, cart -> host
+  GRADE: 16, // C s16 LE, road grade % * 100
+  TRAINER_MODE: 18, // C TrainerMode
+  TARGET_POWER: 19, // C u16 LE, ERG target watts
+  SCENE: 21, // C Scene
+  // 24..63 reserved for rider snapshots (M2)
+  C2H: 64, // cart -> host mailbox
+  H2C: 96, // host -> cart mailbox
+} as const;
+
+/** Mailbox frame: seq, ack, type, len, then payload bytes. */
+export const MAILBOX = {
+  SEQ: 0,
+  ACK: 1,
+  TYPE: 2,
+  LEN: 3,
+  PAYLOAD: 4,
+  SIZE: 32,
+  MAX_PAYLOAD: 28,
+  /** set on a chunk's type when more chunks of the same message follow */
+  MORE: 0x80,
+} as const;
+
+export const CartId = { NONE: 0, MENU: 1, RIDE: 2, SUMMARY: 3 } as const;
+
+export const HostFlag = {
+  TRAINER: 1 << 0,
+  POWER_METER: 1 << 1,
+  CADENCE_SENSOR: 1 << 2,
+  HEART_RATE: 1 << 3,
+  MOCK: 1 << 4,
+  TRAINER_CONTROL: 1 << 5,
+} as const;
+
+export const TrainerMode = { OFF: 0, SIM: 1, ERG: 2 } as const;
+export const Scene = { MENU: 0, RIDING: 1, PAUSED: 2, SUMMARY: 3 } as const;
+
+/** Sensor kinds in the order the cart uses (payload byte of CONNECT/DEVICE). */
+export const SENSOR_KINDS = ['trainer', 'power', 'cadence', 'hr'] as const;
+
+export const DeviceState = { NONE: 0, CONNECTING: 1, CONNECTED: 2, ERROR: 3 } as const;
+
+/** Cart -> host message types. */
+export const C2H = {
+  HELLO: 0x01, // [cartId]
+  CONNECT: 0x02, // [kind]  opens the browser device chooser
+  DISCONNECT: 0x03, // [kind]
+} as const;
+
+/** Host -> cart message types. */
+export const H2C = {
+  HELLO: 0x01, // [version]
+  DEVICE: 0x02, // [kind, DeviceState, ...name]
+  TOAST: 0x03, // [...text]
+} as const;
+
+export type Gpio = number[];
