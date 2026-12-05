@@ -194,9 +194,11 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
 | 0.7.0 | **M4 Events**: Fahrplan (JSON), Startblöcke, Ergebnisse teilen | Abendrennen |
 | 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
 
-**Stand 05.12.2026:** M0 als **0.1.0** und M1a als **0.2.0** veröffentlicht
-(M1 wurde dafür in M1a/M1b geteilt). Offen: Test mit echtem Trainer,
-Feinabstimmung des virtuellen Schaltens.
+**Stand 05.12.2026:** M0 als **0.1.0**, M1a als **0.2.0** und M1b als
+**0.3.0** veröffentlicht (M1 wurde dafür in M1a/M1b geteilt; 0.3.0 enthält
+zusätzlich die Hardware-Debug-Seite). Offen: Test mit echtem Trainer,
+Feinabstimmung von virtuellem Schalten, Referenz-CdA und Trainer-
+Schwierigkeit, Upload-Test der FIT/TCX-Dateien bei Strava und Garmin.
 
 Jeder Meilenstein: `feature/*`-Branches → `develop`, danach
 `release/X.Y.0` → `main` mit Tag, Eintrag im CHANGELOG.
