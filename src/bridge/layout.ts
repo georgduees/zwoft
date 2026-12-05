@@ -21,6 +21,7 @@ export const PIN = {
   TRAINER_MODE: 18, // C TrainerMode
   TARGET_POWER: 19, // C u16 LE, ERG target watts
   SCENE: 21, // C Scene
+  GEAR: 22, // C virtual gear 1..24, 0 = virtual shifting off
   // 24..63 reserved for rider snapshots (M2)
   C2H: 64, // cart -> host mailbox
   H2C: 96, // host -> cart mailbox

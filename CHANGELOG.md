@@ -29,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   light theme stays selectable in SETTINGS.
 - `npm run screens` captures the main cart screens for design review.
 
+- Virtual shifting: 24 virtual gears (2x12 road range), shifted with
+  Click +/- or the left/right keys while riding; gear 12 rides the real
+  grade, other gears make the simulated grade steeper or flatter. Gear
+  shown top left in the ride HUD.
+
 ### Fixed
 
 - Click input stopped working in the cart after a pod disconnected and

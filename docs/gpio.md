@@ -24,6 +24,7 @@ Sources of truth: `src/bridge/layout.ts` (host), `cart/lib/bridge.lua`
 | 18 | 1 | C | trainer mode: 0 off, 1 SIM (grade), 2 ERG (target power) |
 | 19–20 | 2 | C | ERG target power in W, u16 LE |
 | 21 | 1 | C | scene: 0 menu, 1 riding, 2 paused, 3 summary |
+| 22 | 1 | C | virtual gear 1..24 (12 = real grade), 0 = virtual shifting off. In SIM mode the host adds 6 % grade per doubling of the gear ratio (34/34 … 50/11), clamped to −10 … 20 % |
 | 22–23 | | | reserved (cart) |
 | 24–63 | | | reserved: rider snapshots (group rides, crit) |
 | 64–95 | 32 | C | mailbox cart → host |
