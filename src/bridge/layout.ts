@@ -63,6 +63,7 @@ export const C2H = {
   HELLO: 0x01, // [cartId]
   CONNECT: 0x02, // [kind]  opens the browser device chooser
   DISCONNECT: 0x03, // [kind]
+  SCREENSHOT: 0x04, // []  save the current frame as PNG
 } as const;
 
 /** Host -> cart message types. */

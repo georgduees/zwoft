@@ -10,6 +10,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "carts": "node scripts/export-carts.mjs",
+    "label": "node scripts/make-label.mjs",
+    "og": "node scripts/og-image.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
