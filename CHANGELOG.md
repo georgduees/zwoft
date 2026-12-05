@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   game, the cart, the debug page and all assets; pages are network-first
   (fresh after a release), everything else cache-first; a new release
   replaces the old cache.
+- Strava upload: "Strava" in "Your rides" connects the account once
+  (Strava consent page) and uploads the ride as FIT (trainer ride, route
+  name as title), then links to the activity. Runs through zwoft-api, a
+  small stateless service on Uberspace (`server/`, `docs/server.md`,
+  `scripts/deploy-api.sh`); the tokens stay in the browser. Hidden until the
+  Strava app credentials are set on the server.
 
 ## [0.3.0] - 2026-12-05
 

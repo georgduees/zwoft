@@ -10,6 +10,8 @@ import { IndexedDbRideStore, MemoryRideStore, type RideStore } from './record/st
 import { fitFileName, toFit } from './record/fit';
 import { tcxFileName, toTcx } from './record/tcx';
 import { SHARE_SIZE, drawShareImage } from './share/share-image';
+import { Strava } from './platforms/strava';
+import { site } from '../site.config.ts';
 import { Host, type DeviceInfo } from './host/host';
 import { parseRoomCode } from './host/room-code';
 
@@ -101,12 +103,53 @@ try {
   store = new MemoryRideStore();
 }
 
+const strava = new Strava(site.api);
+let stravaReady = false;
+let stravaChecked = false;
+const stravaReturn = strava.takeFromHash(location.hash);
+if (stravaReturn) {
+  history.replaceState(null, '', location.pathname + location.search);
+  setTimeout(() => alert(stravaReturn === 'connected' ? 'Strava connected: upload rides from "Your rides".' : `Strava: ${stravaReturn}`));
+}
+
+/** Uploads a ride to Strava (connects first if needed). */
+async function toStrava(ride: Ride, button: HTMLButtonElement): Promise<void> {
+  if (!strava.connected) {
+    location.href = strava.loginUrl(location.origin + location.pathname + location.search);
+    return;
+  }
+  button.disabled = true;
+  button.textContent = '…';
+  try {
+    const result = await strava.upload(toFit(ride), ride.title || 'Zwoft ride', ride.id, () => { button.textContent = '…'; });
+    if (result.activityId) {
+      ride.strava = result.activityId;
+      await store.put(ride);
+    } else if (result.error) {
+      alert(`Strava: ${result.error}`);
+    } else {
+      alert('Strava is still processing the ride; it will show up in your feed shortly.');
+    }
+  } catch (error) {
+    alert(`Strava: ${(error as Error).message}`);
+  }
+  void renderRides();
+}
+
 async function renderRides(): Promise<void> {
   const rides = await store.list();
   const box = $('#zw-rides');
   const list = $('#zw-ride-list');
   if (!box || !list) return;
   box.hidden = rides.length === 0;
+  // ask the server about Strava only once there is something to upload
+  if (rides.length && !stravaChecked) {
+    stravaChecked = true;
+    void strava.available().then((ok) => {
+      stravaReady = ok;
+      if (ok) void renderRides();
+    });
+  }
   list.textContent = '';
   for (const ride of rides) {
     const sum = summarize(ride);
@@ -135,7 +178,23 @@ async function renderRides(): Promise<void> {
     img.textContent = 'IMG';
     img.title = 'share image';
     img.addEventListener('click', () => void shareRide(ride));
-    li.append(info, img, fit, tcx, del);
+    const extra: HTMLElement[] = [];
+    if (ride.strava) {
+      const link = document.createElement('a');
+      link.href = `https://www.strava.com/activities/${ride.strava}`;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'on Strava';
+      extra.push(link);
+    } else if (stravaReady) {
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.textContent = 'Strava';
+      up.title = strava.connected ? 'upload to Strava' : 'connect Strava, then upload';
+      up.addEventListener('click', () => void toStrava(ride, up));
+      extra.push(up);
+    }
+    li.append(info, img, fit, tcx, ...extra, del);
     list.append(li);
   }
 }

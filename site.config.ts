@@ -9,6 +9,8 @@ export const site = {
     + 'with friends and bots, right in the browser via Web Bluetooth.',
   /** canonical URL, must end with a slash */
   url: 'https://www.duees.de/zwoft/',
+  /** zwoft-api on Uberspace (server/zwoft-api.mjs): Strava upload, later rooms */
+  api: 'https://andor.uber.space/zwoft-api',
   /** relative to `url` */
   image: 'og/zwoft.png',
   imageWidth: 1200,
