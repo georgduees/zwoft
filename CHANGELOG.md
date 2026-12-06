@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-06
+
 ### Added
 - Watch live (`watch.html`): public rooms to pick, or `watch.html#CODE`
   for any room. The course with every rider on it, standings with gap,
@@ -265,7 +267,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions: CI (typecheck, unit and browser tests) and GitHub Pages
   deployment for releases on `main`.
 
-[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/georgduees/zwoft/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/georgduees/zwoft/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/georgduees/zwoft/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/georgduees/zwoft/compare/v0.6.0...v0.7.0
