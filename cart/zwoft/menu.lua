@@ -1,6 +1,23 @@
 -- zwoft menu cart: tabs, pairing, route,
 -- ride history. rides start via load()
 local tbs={{"HOME","home"},{"TRAIN","chart"},{"GROUP","user"},{"ME","user"}}
+-- menu messages: 6 lobby {route,riders,
+-- code}, 11 events {route,minutes,code,name}
+function br.h(t,b)
+ if t==6 then
+  br.lob={}
+  for i=0,b[1]-1 do
+   local k=2+i*8
+   add(br.lob,{b[k],b[k+1],txt(b,k+2,k+7)})
+  end
+ elseif t==11 then
+  br.ev={}
+  for i=0,b[1]-1 do
+   local k=2+i*24
+   add(br.ev,{b[k],b[k+1],txt(b,k+2,k+7),txt(b,k+8,k+23)})
+  end
+ end
+end
 
 -- training stress: minutes * IF^2 / 60 * 100
 local function tss(s)
@@ -190,7 +207,7 @@ ui.use{p={
     dset(3,Z.rs)
     -- hand route, workout, room code and
     -- public flag to the ride cart
-    ui.load("zwoft-ride.p8",Z.rs..","..Z.wk..","..(Z.gc or "")..","..(Z.gp or 0)..","..(Z.cr or 0))
+    ui.load((Z.cr==1 or routes[Z.rs].c) and "zwoft-race.p8" or "zwoft-ride.p8",Z.rs..","..Z.wk..","..(Z.gc or "")..","..(Z.gp or 0)..","..(Z.cr or 0))
    end
   end,
   draw=function(s)

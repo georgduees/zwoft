@@ -1,11 +1,13 @@
+import type { Track } from './tracks.mjs';
 export const Phase: { OFF: 0; WARMUP: 1; COUNTDOWN: 2; RACE: 3; RESULT: 4 };
 export const Item: { NONE: 0; TURBO: 1; TACKS: 2; SHIELD: 3; DRAFT: 4; WIND: 5 };
+export const DEFAULT_TRACK: number;
 export const Fx: { TURBO: 1; FLAT: 2; SHIELD: 4; DRAFT: 8; WIND: 16; BOOST: 32 };
 export const CRIT: {
   lapM: number; laps: number; warmupS: number; countdownS: number; resultS: number; closeS: number; botCloseS: number;
   boxesM: number[]; fxS: Record<number, number>; tacksBackM: number; tacksS: number;
   pull: { maxM: number; share: number; capJ: number; minJ: number; rateW: number; cda: number };
-  repair: { tubes: number; tubeS: number; patchS: number; pump: number[]; pumpGapS: number; helpM: number; helpPct: number; throwBackM: number; throwAheadM: number; throwJ: number; throwPct: number };
+  repair: { tubes: number; tubeS: number; patchS: number; graceS: number; pump: number[]; pumpGapS: number; helpM: number; helpPct: number; throwBackM: number; throwAheadM: number; throwJ: number; throwPct: number };
 };
 
 export function rng(seed: number): () => number;
@@ -28,7 +30,10 @@ export type CritEvent =
   | { kind: 'throw'; id: number; to: number; hit: boolean };
 
 export class CritRace {
-  constructor(options?: { seed?: number; laps?: number; lapM?: number; once?: boolean });
+  constructor(options?: { seed?: number; track?: number; laps?: number; lapM?: number; once?: boolean });
+  trackNo: number;
+  track: Track;
+  boxesM: number[];
   once: boolean;
   random: () => number;
   dodge: (id: number) => boolean;

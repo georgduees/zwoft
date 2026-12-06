@@ -213,7 +213,7 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
   await press(page, 'ArrowDown', 6);
   await press(page, 'x'); // CONTINUE -> route (locked to the circuit)
   await press(page, 'x'); // START
-  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(2);
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(4);
   await expect.poll(() => page.evaluate(() => window.__zwoft?.host.crit.phase)).toBe(1); // warm-up
   await expect.poll(() => page.evaluate(() => window.__zwoft?.host.crit.race?.riders.size)).toBe(8);
   // seven bots in the rider slots, none of them the solo companions
@@ -231,6 +231,11 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
   const before = await strokes();
   for (let i = 0; i < 6; i++) { await press(page, 'ArrowDown'); await page.waitForTimeout(400); }
   expect(await strokes()).not.toBe(before); // the strokes reached the referee (good or bad)
+  // everybody over the line: the result comes as a host panel
+  await page.evaluate(() => { const r = window.__zwoft!.host.crit.race!; for (const x of r.riders.values()) x.finished = r.t - x.id / 1000; });
+  await expect.poll(() => page.evaluate(() => window.__zwoft?.host.crit.phase)).toBe(4);
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: 'test-results/crit-result.png' });
 });
 
 test('a CRIT race room: the server fills the field with bots', async ({ page }) => {
@@ -246,7 +251,7 @@ test('a CRIT race room: the server fills the field with bots', async ({ page }) 
   await press(page, 'ArrowDown', 6);
   await press(page, 'x');
   await press(page, 'x'); // START
-  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(2);
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(4);
   await expect.poll(() => pin(page, 26)).toBe(2); // in the room
   await expect.poll(() => page.evaluate(() => window.__zwoft?.host.group?.racePhase)).toBe(1); // warm-up
   await expect.poll(() => pin(page, 27)).toBe(7); // seven bots
