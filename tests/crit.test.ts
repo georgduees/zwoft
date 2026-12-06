@@ -178,8 +178,7 @@ describe('CRIT on the host', () => {
     expect(result.slice(1)).toContain(ME);
     expect(result.slice(1).filter((id) => id >= CRIT_BOT_ID0)).toHaveLength(7);
     const place = result.slice(1).indexOf(ME) + 1;
-    expect(place).toBeGreaterThan(1); // the strongest bots ride above FTP and sprint
-    expect(place).toBeLessThan(8);
+    expect(place).toBeLessThan(6); // at FTP and firing every item: ahead of the diesel and the hobby rider at least
   });
 
   it('items reach your trainer only with ITEM FX on, capped', () => {

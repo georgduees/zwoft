@@ -225,3 +225,45 @@ describe('a race room in the browser host', () => {
     expect(got.find((g) => g.type === H2C.RESULT)?.payload).toEqual([3, 203, 0, 200]);
   });
 });
+
+describe('bot rider types', async () => {
+  const { BOT_PROFILES, BOT_TYPES, CritBots, botPower, bodyOf } = await import('../server/crit-bots.mjs');
+  it('have amateur bodies and FTPs (2.5-3.8 W/kg)', () => {
+    for (const p of BOT_PROFILES) {
+      expect(p.kg).toBeGreaterThanOrEqual(55);
+      expect(p.kg).toBeLessThanOrEqual(90);
+      expect(p.ftpW / p.kg).toBeGreaterThanOrEqual(2.5);
+      expect(p.ftpW / p.kg).toBeLessThanOrEqual(3.8);
+    }
+    expect(new Set(BOT_PROFILES.map((p) => p.type)).size).toBe(7);
+  });
+
+  it('ride to their type: the climber goes uphill, the rouleur on the flat, the sprinter in the final', () => {
+    const solo = (type: string, from: number, to: number) => {
+      const p = BOT_PROFILES.find((x) => x.type === type)!;
+      const b = { ...p, label: '', cadence: 90, id: 0, m: 0, v: 0, powerW: 0, useAt: null, body: bodyOf(p.kg, p.cm, 8, BOT_TYPES[p.type].aero) };
+      // steady state speed on a constant grade
+      const grade = from;
+      let v = 5;
+      for (let i = 0; i < 3000; i++) v = stepSpeed(v, botPower(b, grade, to, Phase.RACE, false), grade, 0, 0.1, b.body);
+      return v;
+    };
+    const up = (t: string) => solo(t, 6, 5000);
+    const flat = (t: string) => solo(t, 0, 5000);
+    expect(up('climber')).toBeGreaterThan(Math.max(up('rouleur'), up('sprinter'), up('diesel')));
+    expect(flat('rouleur')).toBeGreaterThan(Math.max(flat('climber'), flat('puncheur'), flat('hobby')));
+    expect(flat('sprinter')).toBeGreaterThan(flat('climber'));
+    const sprinter = BOT_PROFILES.find((x) => x.type === 'sprinter')!;
+    const s = { ...sprinter, label: '', cadence: 90, id: 0, m: 0, v: 0, powerW: 0, useAt: null, body: bodyOf(82, 183) };
+    expect(botPower(s, 0, 200, Phase.RACE, false) / botPower(s, 0, 2000, Phase.RACE, false)).toBeCloseTo(BOT_TYPES.sprinter.sprint);
+  });
+
+  it('get stronger or weaker by start pen', () => {
+    const a = new CritBots(new CritRace(), { strength: 1.25 });
+    const d = new CritBots(new CritRace(), { strength: 0.7 });
+    a.fill(7);
+    d.fill(7);
+    expect(a.list[0]!.ftpW).toBe(Math.round(BOT_PROFILES[0]!.ftpW * 1.25));
+    expect(d.list[6]!.ftpW).toBe(Math.round(BOT_PROFILES[6]!.ftpW * 0.7));
+  });
+});

@@ -131,7 +131,7 @@ export class CritSession {
       this.gpio[at] = n.b.id;
       this.gpio[at + 1] = n.b.jersey;
       writeS16(this.gpio, at + 2, n.rel * 10);
-      this.gpio[at + 4] = Math.min(255, Math.round(n.b.powerW / REF.riderKg * 10));
+      this.gpio[at + 4] = Math.min(255, Math.round(n.b.powerW / n.b.kg * 10));
       this.gpio[at + 5] = scene === Scene.RIDING && n.b.v > 0.5 ? Math.round(n.b.cadence / 2) : 0;
     }
     this.draft = scene !== Scene.RIDING ? 0 : this.fx & Fx.DRAFT ? DRAFT_CAP : draftFactor(near.map((n) => n.rel));

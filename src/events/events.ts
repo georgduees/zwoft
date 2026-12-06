@@ -5,6 +5,7 @@ import type { Schedule } from '../../server/events.mjs';
 import type { EventResult } from '../../server/rooms.mjs';
 import { site } from '../../site.config.ts';
 import { routeOf } from '../net/routes';
+import { botLabel } from '../watch/view';
 import { behind, raceTime, shareText, upcoming } from './view';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel) as T;
@@ -105,7 +106,7 @@ async function showOne(): Promise<void> {
     const tr = table.insertRow();
     if (x.bot) tr.classList.add('bot');
     cell(tr, String(x.place));
-    cell(tr, x.name + (x.bot ? ' (bot)' : ''));
+    cell(tr, x.name + (x.bot ? ` (${botLabel(x.name)})` : ''));
     cell(tr, raceTime(x.timeS), 'n');
     cell(tr, behind(r, x.timeS) || (x.timeS === null ? `${x.km.toFixed(1)} km` : ''), 'n');
   }

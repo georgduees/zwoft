@@ -14,7 +14,7 @@
 
 import { CRIT, CritRace, Phase, leftWire } from './crit.mjs';
 import { findEvent, resultKey } from './events.mjs';
-import { CRIT_ROUTE, CritBots, FIELD, REF } from './crit-bots.mjs';
+import { CRIT_ROUTE, CritBots, FIELD, PEN_STRENGTH } from './crit-bots.mjs';
 import { ErrorCode, MsgType, NET_VERSION, decode, encode } from './protocol.mjs';
 
 export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -82,7 +82,7 @@ export class Rooms {
         const race = new CritRace({ seed: this.now() & 0xffff, once: !!ev });
         // fairness ARCADE or REAL: from the schedule, else from the rider who opens the room
         const real = ev ? room.event.fair === 'real' : !!msg.real;
-        room.crit = { race, bots: new CritBots(race, { id0: 200 }), t: 0, last: this.now(), sent: new Map(), real, tacks: '' };
+        room.crit = { race, bots: new CritBots(race, { id0: 200, strength: ev?.pen ? PEN_STRENGTH[ev.pen] ?? 1 : 1 }), t: 0, last: this.now(), sent: new Map(), real, tacks: '' };
         // an event starts on time: warm up until then (or the usual 20 s when late)
         if (ev) {
           const untilS = (ev.start - this.now()) / 1000 - CRIT.countdownS;
@@ -298,6 +298,6 @@ function watchState(race) {
 function botState(b) {
   return {
     distanceM: Math.max(0, b.m), speedKmh: b.v * 3.6, powerW: b.powerW, heartRate: 0,
-    cadenceRpm: b.v > 0.5 ? b.cadence : 0, wattsPerKg: b.powerW / REF.riderKg, flags: 0,
+    cadenceRpm: b.v > 0.5 ? b.cadence : 0, wattsPerKg: b.powerW / b.kg, flags: 0,
   };
 }

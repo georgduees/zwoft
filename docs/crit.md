@@ -69,12 +69,28 @@ elements).
 
 ## Bots
 
-MOSS, PIXIE, FERN, COG, DASH, BOLT, TURBO ride 84 … 108 % of the
-reference FTP (so: of yours), +8 % uphill, a little surge and ease, and a
-sprint (×1.3) in the last 400 m, on the circuit's real grade where they
-are. They draft each other and the people. Riding at your FTP puts you
-mid-field; staying in the bunch matters. In a race room the field is
-refilled to 8 before every start (people replace bots).
+Seven rider types of club racing, each with a body (weight, height: mass
+and drag), an amateur FTP and a way of riding. A race is ridden at about
+92 % of FTP, more or less by terrain, with a sprint at the end.
+
+| Bot | Type | Body | FTP | W/kg | Rides |
+|---|---|---|---|---|---|
+| BOLT | sprinter | 82 kg, 183 cm | 282 W | 3.4 | strong on the flat, sprint ×1.6 in the last 350 m, suffers uphill |
+| TURBO | rouleur | 78 kg, 186 cm, aero | 268 W | 3.4 | high steady pace on the flat, long sprint |
+| PIXIE | climber | 59 kg, 168 cm | 222 W | 3.8 | light, +16 % uphill, slow on the flat and downhill |
+| DASH | puncheur | 68 kg, 175 cm | 240 W | 3.5 | kicks on 3-8 % ramps, good sprint |
+| FERN | allrounder | 72 kg, 178 cm | 238 W | 3.3 | a bit of everything |
+| COG | diesel | 86 kg, 181 cm | 232 W | 2.7 | steady on the flat, slow uphill |
+| MOSS | hobby | 70 kg, 172 cm | 182 W | 2.6 | weekend rider |
+
+Physics does most of it: light riders climb, heavy and aero ones roll; the
+type adds the rest. On the circuit a human at FTP in ARCADE (3.3 W/kg)
+finishes mid-field; the sprinter wins if he is still with the leaders at
+the end, which he usually is thanks to the slipstream. They draft each
+other and the people. In a race room the field is refilled to 8 before
+every start (people replace bots); in events with pens the bots are
+stronger or weaker by pen (A ×1.25, B ×1, C ×0.85, D ×0.7). Spectators
+and results show their type.
 
 ## Items
 

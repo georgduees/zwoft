@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The bots are rider types of club racing with realistic bodies and
+  amateur FTPs (2.6-3.8 W/kg): sprinter, rouleur, climber, puncheur,
+  allrounder, diesel, hobby rider. Light riders climb, heavy and aero
+  ones roll, the sprinter wins the final sprint; a human at FTP finishes
+  mid-field. In events with pens the bots match the pen. Spectator and
+  result pages name their type.
+
 ### Added
 - Events (docs/events.md): a schedule (`public/events.json`) of crit races
   and group rides, among them an hourly crit and a Tuesday crit with
