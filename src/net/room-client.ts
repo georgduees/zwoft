@@ -46,6 +46,8 @@ export interface RoomEvents {
   onOrder?: (ids: number[]) => void;
   /** CRIT: your banked pull (%) and riders on your wheel */
   onPull?: (pct: number, towing: number) => void;
+  /** CRIT: flat % (255 none), spare tubes, 1 = you can throw a tube */
+  onRepair?: (repair: number[]) => void;
 }
 
 export class RoomClient {
@@ -94,9 +96,9 @@ export class RoomClient {
     this.dropPeers();
   }
 
-  /** Fires your CRIT item. */
-  use(): void {
-    if (this.status === NetStatus.JOINED) this.transport?.send(encode({ type: MsgType.USE }));
+  /** Fires your CRIT item; `action` 1 = a pump stroke, 2 = throw your tube (q: timing 0-2). */
+  use(action = 0, q = 0): void {
+    if (this.status === NetStatus.JOINED) this.transport?.send(encode(action ? { type: MsgType.USE, action, q } : { type: MsgType.USE }));
   }
 
   sendState(state: RiderState): void {
@@ -179,6 +181,9 @@ export class RoomClient {
         break;
       case MsgType.PULL:
         this.events.onPull?.(msg.pct, msg.towing);
+        break;
+      case MsgType.REPAIR:
+        this.events.onRepair?.(msg.repair);
         break;
       case MsgType.ERROR:
         this.error = msg.code;

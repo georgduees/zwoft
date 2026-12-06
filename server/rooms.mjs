@@ -50,7 +50,12 @@ export class Rooms {
     else if (rider.watch) { if (msg.type === MsgType.LEAVE) this.leave(rider); }
     else if (msg.type === MsgType.STATE && rider.room) this.relay(rider, msg.state);
     else if (msg.type === MsgType.LEAVE) this.leave(rider);
-    else if (msg.type === MsgType.USE && rider.room?.crit) rider.room.crit.race.use(rider.id);
+    else if (msg.type === MsgType.USE && rider.room?.crit) {
+      const race = rider.room.crit.race;
+      if (msg.action === 1) race.pump(rider.id, msg.q ?? 0);
+      else if (msg.action === 2) race.throwTube(rider.id, msg.q ?? 0);
+      else race.use(rider.id);
+    }
   }
 
   join(rider, msg) {
@@ -165,6 +170,8 @@ export class Rooms {
         for (const b of added) this.broadcast(room, encode({ type: MsgType.PEER, id: b.id, jersey: b.jersey, name: b.name }));
         for (const id of removed) this.broadcast(room, encode({ type: MsgType.GONE, id }));
       }
+      // a flat is fixed by pedalling on the spot: cadence from the riders' states (bots always pedal)
+      race.pedaling = (id) => { const h = room.riders.get(id); return !h || (h.state?.cadenceRpm ?? 0) >= 20 || (h.state?.powerW ?? 0) > 20; };
       bots.tick(dt, at);
       const before = race.phase;
       race.tick(c.t, new Map([...humans.map((r, i) => [r.id, at[i]]), ...bots.list.map((b) => [b.id, b.m])]));
@@ -199,6 +206,11 @@ export class Rooms {
         const racing = (race.phase === Phase.RACE || race.phase === Phase.RESULT) && me?.racing;
         const state = [race.phase, leftWire(race.left), race.lapOf(r.id), race.laps, racing ? race.placeOf(r.id) : 0, field, me?.item ?? 0, race.fxOf(r.id)];
         const key = state.join();
+        const repair = race.repairOf(r.id);
+        if (c.repaired?.get(r.id) !== repair.join() && race.phase === Phase.RACE) {
+          (c.repaired ??= new Map()).set(r.id, repair.join());
+          r.conn.send(encode({ type: MsgType.REPAIR, repair }));
+        }
         const pull = race.pullOf(r.id);
         const pkey = `${pull.pct},${pull.towing}`;
         if (c.pulled?.get(r.id) !== pkey && race.phase === Phase.RACE) {

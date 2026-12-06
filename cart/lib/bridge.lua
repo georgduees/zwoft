@@ -79,7 +79,8 @@ end
 -- 6 lobby {route,riders,code}, 7 rider name,
 -- 8 crit {phase,left,lap,laps,place,field,
 -- item,fx}, 9 result {n,ids in order, 0=you},
--- 10 tacks, 11 events, 12 pull {bank %,towing}
+-- 10 tacks, 11 events, 12 pull {bank %,towing},
+-- 13 repair {flat % (255 none),tubes,can throw}
 function br.msg(t,b)
  if t==1 then br.first=b[2]==1
  elseif t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
@@ -98,6 +99,7 @@ function br.msg(t,b)
  elseif t==9 then br.res=b
  elseif t==10 then br.tk=b
  elseif t==12 then br.pl=b
+ elseif t==13 then br.rp=b
  elseif t==11 then
   -- events: route, minutes, code, name
   br.ev={}

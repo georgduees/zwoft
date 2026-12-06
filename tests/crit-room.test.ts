@@ -273,9 +273,9 @@ describe('bot rider types', async () => {
     expect(SKILL.EASY.strength).toBeLessThan(SKILL.NORMAL.strength);
     expect(SKILL.HARD.react[1]).toBeLessThan(SKILL.EASY.react[0]);
     // a full race against each level: you at FTP finish further back the harder it gets
-    const place = (skill: string) => {
-      const race = new CritRace({ seed: 5 });
-      const bots = new CritBots(race, { skill, seed: 5 });
+    const place = (skill: string, seed: number) => {
+      const race = new CritRace({ seed });
+      const bots = new CritBots(race, { skill, seed });
       race.join(1, { name: 'YOU' });
       bots.fill(7);
       let t = 0;
@@ -292,11 +292,12 @@ describe('bot rider types', async () => {
       }
       return race.result.indexOf(1) + 1;
     };
-    const [easy, normal, hard] = ['EASY', 'NORMAL', 'HARD'].map(place);
+    // over three races each
+    const [easy, normal, hard] = ['EASY', 'NORMAL', 'HARD'].map((s) => [5, 6, 7].map((seed) => place(s, seed)).reduce((a, b) => a + b, 0));
     expect(easy).toBeLessThanOrEqual(normal!);
     expect(normal).toBeLessThan(hard!);
-    expect(hard).toBeLessThan(8); // still ahead of the hobby rider
-  });
+    expect(hard).toBeLessThan(3 * 8); // still ahead of the hobby rider
+  }, 60_000);
 
   it('stay in the wheel instead of riding past, and crack when W\' is spent', () => {
     const race = new CritRace({ seed: 2 });
@@ -355,5 +356,100 @@ describe('PULL: slipstream given is banked as BOOST', () => {
     expect((ev[0] as unknown as { s: number }).s).toBeCloseTo((bank / 100) * CRIT.pull.capJ / CRIT.pull.rateW, 0);
     expect(race.use(2)).toEqual([]); // nothing banked
     expect(fxPower(Fx.BOOST)).toBe(1.25);
+  });
+});
+
+describe('flats are repaired: pedal, pump, help, a thrown tube', () => {
+  const setup = () => {
+    const race = new CritRace({ seed: 1 });
+    for (const id of [1, 2, 3]) race.join(id);
+    race.start();
+    for (const r of race.riders.values()) r.item = Item.NONE;
+    return race;
+  };
+  const tickAt = (race: CritRace, s: number, m: Record<number, number>) => {
+    let t = race.t;
+    const out = [];
+    for (let i = 0; i < s * 5; i++) { t += 0.2; out.push(...race.tick(t, new Map(Object.entries(m).map(([k, v]) => [Number(k), v])))); }
+    return out;
+  };
+
+  it('stops you until the spare tube is in: 10 s of easy pedalling, or a patch without one', () => {
+    const race = setup();
+    tickAt(race, 1, { 1: 100, 2: 50, 3: 0 });
+    race.puncture(race.riders.get(1)!);
+    expect(race.fxOf(1) & Fx.FLAT).toBeTruthy();
+    expect(fxPower(race.fxOf(1))).toBe(0);
+    expect(race.repairOf(1)).toEqual([0, 0, 0]); // the spare is used
+    tickAt(race, 9, { 1: 100, 2: 50, 3: 0 });
+    expect(race.repairOf(1)[0]).toBeGreaterThan(85);
+    const ev = tickAt(race, 1.2, { 1: 100, 2: 50, 3: 0 });
+    expect(ev).toContainEqual({ kind: 'fixed', id: 1 });
+    expect(race.fxOf(1) & Fx.FLAT).toBe(0);
+    // the next one is a patch: twice as long, and no pedalling no progress
+    race.puncture(race.riders.get(1)!);
+    race.pedaling = () => false;
+    tickAt(race, 5, { 1: 100, 2: 50, 3: 0 });
+    expect(race.repairOf(1)[0]).toBe(0);
+    race.pedaling = () => true;
+    tickAt(race, 10, { 1: 100, 2: 50, 3: 0 });
+    expect(race.repairOf(1)[0]).toBeGreaterThan(45);
+    expect(race.repairOf(1)[0]).toBeLessThan(55);
+  });
+
+  it('pumps faster with good timing, slower with misses, one stroke at a time', () => {
+    const race = setup();
+    race.pedaling = () => false;
+    race.puncture(race.riders.get(1)!);
+    race.pump(1, 2);
+    race.pump(1, 2); // too soon after the last stroke
+    expect(race.repairOf(1)[0]).toBe(12);
+    tickAt(race, 0.4, { 1: 0, 2: 500, 3: 900 });
+    race.pump(1, 0);
+    expect(race.repairOf(1)[0]).toBe(7);
+    let fixed = false;
+    for (let i = 0; i < 20 && !fixed; i++) {
+      tickAt(race, 0.4, { 1: 0, 2: 500, 3: 900 });
+      fixed = race.pump(1, 1).some((e) => e.kind === 'fixed');
+    }
+    expect(fixed).toBe(true);
+  });
+
+  it('goes faster with somebody stopped beside you', () => {
+    const race = setup();
+    race.pedaling = () => false;
+    tickAt(race, 1, { 1: 100, 2: 80, 3: 0 });
+    race.puncture(race.riders.get(1)!);
+    tickAt(race, 5, { 1: 100, 2: 98, 3: 0 }); // 2 stands beside you, 3 far back
+    expect(race.repairOf(1)[0]).toBeGreaterThanOrEqual(19);
+    expect(race.repairOf(1)[0]).toBeLessThanOrEqual(21);
+  });
+
+  it('lets a rider passing by throw his spare tube: a hit turns a patch job into a tube and pays PULL', () => {
+    const race = setup();
+    race.pedaling = () => false;
+    tickAt(race, 1, { 1: 300, 2: 200, 3: 100 });
+    race.riders.get(1)!.tubes = 0;
+    race.puncture(race.riders.get(1)!);
+    expect(race.riders.get(1)!.flat!.patch).toBe(true);
+    expect(race.throwTarget(2)).toBeNull(); // 100 m back: too far
+    tickAt(race, 0.2, { 1: 300, 2: 292, 3: 100 });
+    expect(race.repairOf(2)).toEqual([255, 1, 1]);
+    const ev = race.throwTube(2, 1);
+    expect(ev).toEqual([{ kind: 'throw', id: 2, to: 1, hit: true }]);
+    expect(race.riders.get(1)!.flat!.patch).toBe(false);
+    expect(race.repairOf(1)[0]).toBe(CRIT.repair.throwPct);
+    expect(race.repairOf(2)).toEqual([255, 0, 0]); // his tube is gone
+    expect(race.pullOf(2).pct).toBe(Math.round(CRIT.repair.throwJ / CRIT.pull.capJ * 100));
+    // a miss: the tube is lost on the road
+    tickAt(race, 0.2, { 1: 300, 2: 292, 3: 296 });
+    expect(race.throwTube(3, 0)).toEqual([{ kind: 'throw', id: 3, to: 1, hit: false }]);
+    expect(race.riders.get(3)!.tubes).toBe(0);
+  });
+
+  it('encodes pump and throw on USE, and REPAIR', () => {
+    expect(decode(encode({ type: MsgType.USE }))).toEqual({ type: MsgType.USE });
+    expect(decode(encode({ type: MsgType.USE, action: 1, q: 2 }))).toEqual({ type: MsgType.USE, action: 1, q: 2 });
+    expect(decode(encode({ type: MsgType.REPAIR, repair: [255, 1, 0] }))).toEqual({ type: MsgType.REPAIR, repair: [255, 1, 0] });
   });
 });

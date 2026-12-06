@@ -35,7 +35,7 @@ CRIT CIRCUIT, 1.6 km with two short climbs, 3 laps, field of 8.
 - Countdown: everybody stands on the line (you are held at distance 0,
   your game speed is 0; your trainer stays in SIM).
 - Place: finishers by time, then by distance. The race ends when every
-  human finished, 45 s after the first human finished, or 3 min after the
+  human finished, 60 s after the first human finished, or 3 min after the
   first bot finished (so nobody stalls the race).
 - Joining during a race (stage 2): warm-up without items and outside the
   result until the next start.
@@ -66,6 +66,28 @@ bottom left.
 A CRIT ride is recorded like any ride, with laps: one for the warm-up,
 one per race lap and one after the finish (FIT lap messages, TCX Lap
 elements).
+
+## Flats
+
+A flat is repaired, not served as a penalty: you stand, the trainer goes
+light. Everybody starts with one spare tube.
+
+- **Pedal on the spot** (cadence ≥ 20 rpm, or power without a cadence
+  sensor): the spare tube is in after 10 s; without a spare you patch,
+  20 s. After a repair you have 10 s without a new flat.
+- **Pump** (timing game): a pointer sweeps over a bar; ⬇️ / Click in the
+  green zone is a good stroke (+8 %), in the orange middle a perfect one
+  (+12 %), outside a slip (−5 %); one stroke per 0.35 s. Good pumping
+  fixes a tube in 3-4 s.
+- **Help by stopping:** each rider stopped within 5 m of you adds 4 %/s.
+- **Help by throwing your tube:** riding past a rider with a flat (10 m
+  behind to 5 m ahead) with your spare, the bar shows `TUBE! V`: hit it
+  and he gets a tube (a patch job becomes a tube job, +10 %), you get
+  500 J of PULL bank and ride on; miss and the tube is lost.
+- SHIELD still fixes a flat at once (roadside service).
+
+Bots stop, pump on their level's skill and sometimes throw a tube (more
+often on EASY: good sports).
 
 ## PULL and BOOST
 
@@ -148,17 +170,18 @@ your slot is empty. Odds depend on your place (front third, middle, back):
 
 | Item | front | middle | back | Effect |
 |---|---:|---:|---:|---|
-| TURBO | 1 | 3 | 4 | 5 s: power ×1.3, trainer −2 % |
-| TACKS | 4 | 3 | 1 | dropped 8 m behind you for 60 s; the next rider over them gets a FLAT |
+| TURBO | 2 | 3 | 4 | 5 s: power ×1.3, trainer −2 % |
+| TACKS | 2 | 1 | 1 | dropped 8 m behind you for 60 s; the next rider over them gets a FLAT |
 | SHIELD | 4 | 2 | 1 | 8 s immune; also repairs a flat and clears headwind |
-| DRAFT | 1 | 2 | 3 | 6 s full slipstream (36 %) |
+| DRAFT | 2 | 3 | 3 | 6 s full slipstream (36 %) |
 | WIND | 0 | 1 | 2 | the leader rides 6 s into a HEADWIND |
 
 | Effect | game speed | trainer |
 |---|---|---|
-| FLAT (6 s) | power ×0.6 | +2 % |
+| FLAT (until fixed) | you stand | −3 % (light, to pedal on the spot) |
 | HEADWIND (6 s) | power ×0.85 | +1.5 % |
 | TURBO | power ×1.3 | −2 % |
+| BOOST | power ×1.25 | none |
 
 The trainer offset is capped at ±3 %, only applies during the race,
 expires with the effect and is off with the setting **ITEM FX = OFF**.

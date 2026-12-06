@@ -170,6 +170,9 @@ describe('CRIT on the host', () => {
       frames(10);
       const race = got.filter((g) => g.type === H2C.RACE).at(-1)!.payload;
       if (race[6]) { picked = true; cart.send(C2H.CRIT, [CritAction.USE]); }
+      // a flat: pump on the beat (good strokes)
+      const repair = got.filter((g) => g.type === H2C.REPAIR).at(-1)?.payload;
+      if (repair && repair[0]! <= 100) cart.send(C2H.CRIT, [CritAction.PUMP, 1]);
     }
     expect(picked).toBe(true);
     expect(phase).toBe(Phase.RESULT);
@@ -187,9 +190,13 @@ describe('CRIT on the host', () => {
     host.crit.start(true);
     const race = host.crit.race!;
     race.start();
-    race.riders.get(ME)!.fx.set(Fx.FLAT, 99).set(Fx.WIND, 99);
-    expect(host.crit.gradeOffsetPct).toBe(3);
-    expect(host.crit.powerFactor).toBeCloseTo(0.6 * 0.85);
+    race.riders.get(ME)!.fx.set(Fx.WIND, 99);
+    expect(host.crit.gradeOffsetPct).toBe(1.5);
+    expect(host.crit.powerFactor).toBeCloseTo(0.85);
+    // a flat: you stand, the trainer goes light (capped)
+    race.riders.get(ME)!.fx.set(Fx.FLAT, 99).set(Fx.TURBO, 99);
+    expect(host.crit.gradeOffsetPct).toBe(-3);
+    expect(host.crit.powerFactor).toBe(0);
     host.crit.itemFx = false;
     expect(host.crit.gradeOffsetPct).toBe(0);
   });

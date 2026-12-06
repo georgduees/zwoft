@@ -57,6 +57,7 @@ export class CritSession {
     this.tacks = '';
     const seed = this.seed();
     this.race = new CritRace({ seed });
+    this.race.pedaling = (id) => id !== ME || this.pedaling;
     this.bots = new CritBots(this.race, { id0: CRIT_BOT_ID0, skill, rubber: true, seed });
     this.itemFx = itemFx;
     this.t = 0;
@@ -77,6 +78,15 @@ export class CritSession {
   /** You fire your item (C2H.CRIT USE). */
   use(): void {
     if (this.race) this.report(this.race.use(ME));
+  }
+
+  /** Whether you pedal now (a flat is fixed on the spot). */
+  pedaling = true;
+
+  /** A pump stroke (1) or a tube thrown (2), q = timing 0 miss .. 2 perfect. */
+  repairAction(action: number, q: number): void {
+    if (!this.race) return;
+    this.report(action === 1 ? this.race.pump(ME, q) : this.race.throwTube(ME, q));
   }
 
   get phase(): number { return this.race?.phase ?? Phase.OFF; }
@@ -117,6 +127,9 @@ export class CritSession {
       if (e.kind === 'hit' && e.id === ME) this.toast(`${e.fx === Fx.FLAT ? 'flat! tacks' : 'headwind'} from ${this.nameOf(e.by)}`);
       else if (e.kind === 'hit' && e.by === ME) this.toast(`got ${this.nameOf(e.id)}!`);
       else if (e.kind === 'finish' && e.id === ME) this.toast(`finished p${e.place}`);
+      else if (e.kind === 'fixed' && e.id === ME) this.toast('fixed! go');
+      else if (e.kind === 'throw' && e.id === ME) this.toast(e.hit ? `tube to ${this.nameOf(e.to)}!` : 'tube missed');
+      else if (e.kind === 'throw' && e.to === ME && e.hit) this.toast(`${this.nameOf(e.id)} threw you a tube`);
     }
   }
 
@@ -140,6 +153,7 @@ export class CritSession {
   }
 
   private pulled = '';
+  private repaired = '';
 
   private sendRace(): void {
     const race = this.race!;
@@ -147,6 +161,11 @@ export class CritSession {
     const racing = race.phase === Phase.RACE || race.phase === Phase.RESULT;
     const field = [...race.riders.values()].filter((r) => r.racing).length;
     const msg = [race.phase, race.left, race.lapOf(ME), race.laps, racing ? race.placeOf(ME) : 0, field, me?.item ?? 0, race.fxOf(ME)];
+    const repair = race.repairOf(ME);
+    if (repair.join() !== this.repaired && race.phase === Phase.RACE) {
+      this.repaired = repair.join();
+      this.mailbox.send(H2C.REPAIR, repair);
+    }
     const pull = race.pullOf(ME);
     const pkey = `${pull.pct},${pull.towing}`;
     if (pkey !== this.pulled && race.phase === Phase.RACE) {
