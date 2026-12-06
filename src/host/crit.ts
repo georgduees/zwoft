@@ -13,7 +13,7 @@ import { writeS16 } from '../bridge/live';
 import { H2C, PIN, RIDER_BYTES, RIDER_SLOTS, Scene, type Gpio } from '../bridge/layout';
 import { encodeText, type Mailbox } from '../bridge/mailbox';
 import type { RiderProfile } from '../physics/ride';
-import { readDistanceM } from './group';
+import { readDistanceM, tacksPayload } from './group';
 
 export const CRIT_BOT_ID0 = 210;
 /** you in the referee */
@@ -21,7 +21,7 @@ export const ME = 0;
 
 /** The body everybody rides in a race (fairness ARCADE). */
 export const RACE_PROFILE = (profile: RiderProfile): RiderProfile => ({ ...profile, riderKg: REF.riderKg, heightCm: REF.heightCm, bikeKg: REF.bikeKg });
-/** Your power in a race: relative to your FTP, on the reference FTP. */
+/** Your power in a race (ARCADE): relative to your FTP, on the reference FTP. */
 export const racePower = (powerW: number, profile: RiderProfile): number => powerW * REF.ftpW / Math.max(50, profile.ftpW);
 
 /** Trainer grade offset for your effects, 0 outside the race or with ITEM FX off. */
@@ -33,10 +33,13 @@ export class CritSession {
   race: CritRace | null = null;
   bots: CritBots | null = null;
   itemFx = true;
+  /** fairness REAL: your own body and watts (else ARCADE) */
+  real = false;
   /** slipstream for you: the field around you, or full with DRAFT */
   draft = 0;
   private t = 0;
   private sent = '';
+  private tacks = '';
   private myM = 0;
 
   constructor(
@@ -48,7 +51,9 @@ export class CritSession {
 
   get active(): boolean { return this.race !== null; }
 
-  start(itemFx: boolean): void {
+  start(itemFx: boolean, real = false): void {
+    this.real = real;
+    this.tacks = '';
     this.race = new CritRace({ seed: this.seed() });
     this.bots = new CritBots(this.race, { id0: CRIT_BOT_ID0 });
     this.itemFx = itemFx;
@@ -98,6 +103,11 @@ export class CritSession {
     }
     this.writeSlots(scene);
     this.sendRace();
+    const tacks = race.tacks;
+    if (tacks.join() !== this.tacks) {
+      this.tacks = tacks.join();
+      this.mailbox.send(H2C.TACKS, tacksPayload(tacks));
+    }
   }
 
   private report(events: CritEvent[]): void {

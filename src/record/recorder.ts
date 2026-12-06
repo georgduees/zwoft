@@ -81,6 +81,15 @@ export class Recorder {
     this.lastScene = scene;
   }
 
+  /** Starts a new lap with the next sample (CRIT start, laps, finish). */
+  lap(): void {
+    const ride = this.ride;
+    if (!ride) return;
+    const at = ride.samples.length;
+    if (!ride.laps) ride.laps = [];
+    if (ride.laps.at(-1) !== at) ride.laps.push(at);
+  }
+
   private begin(now: number, profile: RiderProfile): void {
     this.ride = { id: `ride-${now}`, startedAt: now, status: 'recording', profile: { ...profile }, title: this.title || undefined, samples: [] };
     this.distanceM = 0;

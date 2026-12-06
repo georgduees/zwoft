@@ -28,6 +28,8 @@ export interface Ride {
   /** Strava activity id after an upload */
   strava?: number;
   samples: Sample[];
+  /** lap starts as sample indices (a CRIT marks the start, every lap and the finish); none = one lap */
+  laps?: number[];
 }
 
 export interface RideSummary {
@@ -41,7 +43,20 @@ export interface RideSummary {
 }
 
 export function summarize(ride: Ride): RideSummary {
-  const s = ride.samples;
+  return summarizeSamples(ride.samples);
+}
+
+/** The ride's laps as slices of samples: before the first mark, between marks, after the last. */
+export function lapSlices(ride: Ride): Sample[][] {
+  const n = ride.samples.length;
+  const cuts = [...new Set([0, ...(ride.laps ?? []).filter((i) => i > 0 && i < n), n])].sort((a, b) => a - b);
+  const laps: Sample[][] = [];
+  for (let i = 1; i < cuts.length; i++) laps.push(ride.samples.slice(cuts[i - 1], cuts[i]));
+  return laps.length ? laps : [[]];
+}
+
+/** Summary of samples; `startM`: the distance where they start (a later lap). */
+export function summarizeSamples(s: Sample[], startM = 0): RideSummary {
   const last = s.at(-1);
   let gain = 0;
   let hrSum = 0;
@@ -54,7 +69,7 @@ export function summarize(ride: Ride): RideSummary {
   const energyJ = s.reduce((sum, x) => sum + x.powerW, 0); // one sample per second
   return {
     durationS: s.length,
-    distanceM: last?.distanceM ?? 0,
+    distanceM: Math.max(0, (last?.distanceM ?? startM) - startM),
     avgPowerW: s.length ? energyJ / s.length : 0,
     maxPowerW: s.reduce((m, x) => Math.max(m, x.powerW), 0),
     avgHeartRate: hrN ? hrSum / hrN : 0,

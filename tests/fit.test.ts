@@ -5,6 +5,7 @@ import { DEFAULT_PROFILE } from '../src/physics/ride';
 import { Recorder, type RecorderInput } from '../src/record/recorder';
 import { MemoryRideStore } from '../src/record/store';
 import { fitCrc, fitFileName, toFit } from '../src/record/fit';
+import { toTcx } from '../src/record/tcx';
 
 const T0 = Date.UTC(2026, 11, 5, 18, 0, 0);
 const riding: RecorderInput = { scene: Scene.RIDING, gradePct: 1, gear: 12, powerW: 210, cadenceRpm: 88, heartRate: 142, speedKmh: 36 };
@@ -58,6 +59,38 @@ describe('FIT export', () => {
     const timer = (messages.eventMesgs ?? []).map((e: { eventType: string }) => e.eventType);
     expect(timer).toEqual(['start', 'stopAll', 'start', 'stopAll']);
     expect(fitFileName(ride)).toBe('zwoft-2026-12-05-18-00.fit');
+  });
+
+  it('writes a lap per ride lap (CRIT: warm-up, race laps, after the finish)', () => {
+    let now = T0;
+    const rec = new Recorder(new MemoryRideStore(), () => now);
+    const run = (seconds: number, powerW = 210) => {
+      for (let i = 0; i < seconds * 60; i++) { now += 1000 / 60; rec.tick({ ...riding, powerW }, DEFAULT_PROFILE); }
+    };
+    run(10);
+    rec.lap();
+    run(20, 300);
+    rec.lap();
+    rec.lap(); // twice at the same sample: one mark
+    run(10, 150);
+    rec.tick({ ...riding, scene: Scene.SUMMARY }, DEFAULT_PROFILE);
+    const ride = rec.last!;
+    expect(ride.laps).toHaveLength(2);
+    const decoder = new Decoder(Stream.fromByteArray(Array.from(toFit(ride))));
+    const { messages: decoded, errors } = decoder.read();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const messages = decoded as Record<string, any[]>;
+    expect(errors).toEqual([]);
+    const laps = messages.lapMesgs ?? [];
+    expect(laps).toHaveLength(3);
+    expect(laps.map((l) => l.totalTimerTime)).toEqual([10, 20, 10]);
+    expect(laps[1].avgPower).toBe(300);
+    const total = laps.reduce((sum, l) => sum + l.totalDistance, 0);
+    expect(total).toBeCloseTo(messages.sessionMesgs?.[0]?.totalDistance, 0);
+    expect(messages.sessionMesgs?.[0]?.numLaps).toBe(3);
+    const xml = toTcx(ride);
+    expect(xml.match(/<Lap /g)).toHaveLength(3);
+    expect(xml.match(/<Trackpoint>/g)).toHaveLength(ride.samples.length);
   });
 
   it('computes the FIT CRC', () => {
