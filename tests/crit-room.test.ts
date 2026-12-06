@@ -374,14 +374,14 @@ describe('flats are repaired: pedal, pump, help, a thrown tube', () => {
     return out;
   };
 
-  it('stops you until the spare tube is in: 15 s of easy pedalling, or a patch without one', () => {
+  it('stops you until the spare tube is in: 10 s of easy pedalling, or a patch without one', () => {
     const race = setup();
     tickAt(race, 1, { 1: 100, 2: 50, 3: 0 });
     race.puncture(race.riders.get(1)!);
     expect(race.fxOf(1) & Fx.FLAT).toBeTruthy();
     expect(fxPower(race.fxOf(1))).toBe(0);
     expect(race.repairOf(1)).toEqual([0, 0, 0]); // the spare is used
-    tickAt(race, 14, { 1: 100, 2: 50, 3: 0 });
+    tickAt(race, 9, { 1: 100, 2: 50, 3: 0 });
     expect(race.repairOf(1)[0]).toBeGreaterThan(85);
     const ev = tickAt(race, 1.2, { 1: 100, 2: 50, 3: 0 });
     expect(ev).toContainEqual({ kind: 'fixed', id: 1 });
@@ -392,7 +392,7 @@ describe('flats are repaired: pedal, pump, help, a thrown tube', () => {
     tickAt(race, 5, { 1: 100, 2: 50, 3: 0 });
     expect(race.repairOf(1)[0]).toBe(0);
     race.pedaling = () => true;
-    tickAt(race, 15, { 1: 100, 2: 50, 3: 0 });
+    tickAt(race, 10, { 1: 100, 2: 50, 3: 0 });
     expect(race.repairOf(1)[0]).toBeGreaterThan(45);
     expect(race.repairOf(1)[0]).toBeLessThan(55);
   });

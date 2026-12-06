@@ -64,7 +64,8 @@ test('two browsers race a CRIT room through the live server', async ({ browser }
     if (ia.race?.[0] === 3) {
       raced = true;
       expect(ia.grade).toBeCloseTo(circuitGrade(ia.m), 0); // the cart rides the circuit
-      for (const [p, i] of [[a, ia], [b, ib]] as const) if (i.race?.[6]) await press(p, 'ArrowDown'); // fire items
+      // fire items; at a flat pump (once a second: hits and misses, like a casual player)
+      for (const [p, i] of [[a, ia], [b, ib]] as const) if (i.race?.[6] || (i.race?.[7] ?? 0) & 2) await press(p, 'ArrowDown');
     }
     if (raced && ia.race?.[0] === 4 && ib.race?.[0] === 4) break;
     await a.waitForTimeout(1000);

@@ -20,7 +20,7 @@ export const CRIT = {
   countdownS: 5,
   resultS: 12,
   /** after the first person finishes, the others get this long */
-  closeS: 45,
+  closeS: 60,
   /** after the first bot finishes, people still get this long (nobody stalls the race) */
   botCloseS: 180,
   /** item boxes, metres into every lap */
@@ -38,20 +38,21 @@ export const CRIT = {
   /**
    * Flats are repaired, not timed: you stand, the trainer goes light.
    * Easy pedalling on the spot fits the spare tube in tubeS seconds (or
-   * patches in patchS without one); pump strokes (timing game) add
+   * patches in patchS without one); after a repair graceS seconds without
+   * a new flat; pump strokes (timing game) add
    * pump[q] % (q 0 miss, 1 good, 2 perfect), at most one per pumpGapS;
    * somebody stopped beside you (helpM, < 1.4 m/s) adds helpPct %/s.
    * Riding past a flat rider (throwBackM behind to throwAheadM ahead)
    * you may throw him your spare tube (timing): a hit gives him a tube
    * and you throwJ of PULL bank.
    */
-  repair: { tubes: 1, tubeS: 15, patchS: 30, pump: [-5, 8, 12], pumpGapS: 0.35, helpM: 5, helpPct: 4, throwBackM: 10, throwAheadM: 5, throwJ: 500, throwPct: 10 },
+  repair: { tubes: 1, tubeS: 10, patchS: 20, graceS: 10, pump: [-5, 8, 12], pumpGapS: 0.35, helpM: 5, helpPct: 4, throwBackM: 10, throwAheadM: 5, throwJ: 500, throwPct: 10 },
 };
 
 /** Item odds by place: front (first third), middle, back. Order: TURBO, TACKS, SHIELD, DRAFT, WIND. */
 const ODDS = [
-  [1, 4, 4, 1, 0],
-  [3, 3, 2, 2, 1],
+  [2, 2, 4, 2, 0],
+  [3, 1, 2, 3, 1],
   [4, 1, 1, 3, 2],
 ];
 
@@ -189,7 +190,7 @@ export class CritRace {
           // a rider who spots them rides around; they stay for the next
           if (this.dodge(r.id)) continue;
           h.gone = true;
-          if (this.fxOf(r.id) & Fx.SHIELD) continue;
+          if (this.fxOf(r.id) & Fx.SHIELD || this.t < (r.graceUntil ?? -Infinity)) continue;
           this.puncture(r);
           events.push({ kind: 'hit', id: r.id, fx: Fx.FLAT, by: h.by });
         }
@@ -254,6 +255,7 @@ export class CritRace {
 
   fixed(r) {
     r.flat = null;
+    r.graceUntil = this.t + CRIT.repair.graceS;
     r.fx.delete(Fx.FLAT);
   }
 
