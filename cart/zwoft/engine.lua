@@ -150,16 +150,32 @@ local function hud_bottom(s)
   A.icon("heart",115,109,RED,.8+.3*max(p<.14 and 1-p/.14 or 0,p>=.2 and p<.34 and .6*(1-(p-.2)/.14) or 0))
  end
 end
--- road row at z metres ahead: y, scale,
--- centre x, half width (for things on it)
+-- pseudo-3d road after pZwift (cart/proto/
+-- road.p8, MIT): 4 m segments near to far;
+-- curves add up, hills are the route's real
+-- height, and a segment only draws above the
+-- nearer ones (top), so crests hide the road
+-- and riders behind them. sg[i]: y, scale (1
+-- at your wheel), centre x, half width, clip
+local sg={}
+local function el(r,m) return prof(r,m/250/r.k%1)*30*r.a*r.k end
+local function cu(r,m)
+ local v=sin(m/150+r.f)
+ return abs(v)>.4 and (v-sgn(v)*.4)*.25 or 0
+end
+-- the road z metres ahead (clips what follows)
 function at(d,z)
- local y=60+416/(z+8)
- local p=(y-60)/67
- return y,p,64+sin(d*3+(1-p)*.1)*20*(1-p),3+p*55
+ local u=mid(0,z/4+sg.f,39.9)
+ local a,b,t=sg[u\1],sg[u\1+1],u%1
+ clip(0,0,128,b[5])
+ local function l(j) return a[j]+(b[j]-a[j])*t end
+ return l(1),l(2),l(3),l(4)
 end
 local hz={0x5050,0x5a5a}
-local function road(s)
- local d,et=s.d,s.et
+-- sky, clouds, hills: redrawn every 3rd frame
+-- into 0x8000 (pZwift), copied in between;
+-- the hills turn with the road's curves
+local function sky(s)
  rectfill(0,0,127,60,BLU)
  -- haze: sky fades to cream towards the horizon
  for i=0,1 do
@@ -167,50 +183,61 @@ local function road(s)
   rectfill(0,47+i*4,127,50+i*4,BLU|TXT<<4)
  end
  fillp()
- -- clouds drift by as you ride
  for i=0,4 do
-  local x,y=(i*37-d*60-t()*.5)%170-20,30+i*7%13
+  local x,y=(i*37-s.d*60-s.hd*.3-t()*.5)%170-20,30+i*7%13
   circfill(x,y,3,TXT) circfill(x+5,y-2,4,TXT) circfill(x+10,y,3,TXT)
  end
- -- distant hills
  if not s.r.hh then
   s.r.hh={}
-  for x=0,127 do s.r.hh[x]=60-flr(7+4*sin(x/45+s.r.f)+2*sin(x/11)) end
+  for x=0,255 do s.r.hh[x]=60-flr(7+4*sin(x/64+s.r.f)+2*sin(x/16)) end
  end
- for x=0,127 do line(x,60,x,s.r.hh[x],HILL) end
- rectfill(0,60,127,127,GRASS)
- -- road marks fixed on the ground, 4 m long:
- -- a row shows the road 416/(y-60)-8 m
- -- ahead (same view as the riders), so
- -- they pass by at the real speed
- local m=d%.008*1000
- for y=61,127 do
-  local p=(y-60)/67
-  local wd=3+p*55
-  local cx=64+sin(d*3+(1-p)*.1)*20*(1-p)
-  local st=p<.06 and 0 or flr((416/(y-60)-8+m)/4)%2
-  line(cx-wd,y,cx+wd,y,st==0 and DARK or SUB2)
-  line(cx-wd,y,cx-wd+2,y,TXT)
-  line(cx+wd-2,y,cx+wd,y,TXT)
+ for x=0,127 do line(x,60,x,s.r.hh[(x+s.hd\1)%256],HILL) end
+end
+local function road(s)
+ local d,r=s.d,s.r
+ local u=d*250
+ local b,f=u\1,u%1
+ sg.f=f
+ s.hd+=cu(r,b)*(u-s.lu)*20 s.lu=u
+ s.bf+=1
+ if s.bf%3==1 then poke(0x5f55,0x80) sky(s) poke(0x5f55,0x60) end
+ memcpy(0x6000,0x8000,3904)
+ rectfill(0,61,127,127,GRASS)
+ local x,dx,top,cam=0,-cu(r,b)*f,128,el(r,u)+6.5
+ for i=0,40 do
+  local m=b+i
+  local p=8/((i-f)*4+8)
+  local y,cx,w=60+(cam-el(r,m))*8*p,64+x*8*p,56*p
+  x+=dx dx+=cu(r,m)
+  sg[i]={y,p,cx,w,top}
+  if i>0 and y<top then
+   local q=sg[i-1]
+   for v=max(y\1,0),top-1 do
+    local t=mid(0,(v-y)/(q[1]-y),1)
+    local c,h=cx+(q[3]-cx)*t,w+(q[4]-w)*t
+    line(0,v,127,v,GRASS)
+    line(c-h,v,c+h,v,m%2<1 and DARK or SUB2)
+    line(c-h,v,c-h+2,v,TXT) line(c+h-2,v,c+h,v,TXT)
+   end
+   top=y
+  end
  end
  -- roadside things every 10 m, far first,
- -- left and right in turn, in the road's view
+ -- left and right in turn
  for k=12,1,-1 do
-  local y=60+416/(k*10-d%.01*1000+8)
-  local p=(y-60)/67
+  local y,p,cx,w=at(d,k*10-d%.01*1000)
   local i=flr(d*100)+k
   local id=sc[Z.rs][i*3%7+1]
   local sm=id>6
   local h=p*(sm and 30 or 36)
-  local w=h*18/(sm and 14 or 18)
+  local sw=h*18/(sm and 14 or 18)
   pal(2,0)
-  sspr(sm and (id-7)*18 or id*18,sm and 50 or 32,18,sm and 14 or 18,64+sin(d*3+(1-p)*.1)*20*(1-p)+(i%2*2-1)*((3+p*55)*1.2+w/2+2)-w/2,y-h,w,h,i%2==0)
+  sspr(sm and (id-7)*18 or id*18,sm and 50 or 32,18,sm and 14 or 18,cx+(i%2*2-1)*(w*1.2+sw/2+2)-sw/2,y-h,sw,h,i%2==0)
   pal(2,2)
  end
  -- the mode's things on the road
  if X.road then X.road(s,d) end
- -- other riders ahead, far ones first:
- -- y and size from 8/(8+metres)
+ -- other riders ahead, far ones first
  local l=br.riders()
  for i=1,#l do for j=i+1,#l do
   if l[j].r>l[i].r then l[i],l[j]=l[j],l[i] end
@@ -218,12 +245,10 @@ local function road(s)
  for o in all(l) do
   local r=o.r
   if r>-2 and r<150 then
-   local k=8/(8+max(r,.4))
-   local y=60+52*k
-   local p=(y-60)/67
-   local z=16*k
+   local y,p,cx,w=at(d,max(r,.4))
+   local z=16*p
    -- on its lane in races, else spread by id
-   local x=64+sin(d*3+(1-p)*.1)*20*(1-p)+(o.l>0 and (o.l-2)*.55 or (o.id*3%5-2)*.3)*(3+p*55)
+   local x=cx+(o.l>0 and (o.l-2)*.55 or (o.id*3%5-2)*.3)*w
    -- each rider pedals at its own cadence
    -- (turns per second / 30 redraws)
    local q=(s.op[o.id] or 0)+o.c/1800
@@ -239,6 +264,7 @@ local function road(s)
    end
   end
  end
+ clip()
  pal(9,jc[ui.get"jer"+1])
  spr(32,56+s.lx,92,2,2)
  legs(56+s.lx,92,1,s.ph)
@@ -275,7 +301,7 @@ ui.use{p={
    br.send(5,pf)
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
-   s.rw={} s.rh={} s.iv=1 s.nx=0 s.lx=0
+   s.rw={} s.rh={} s.iv=1 s.nx=0 s.lx=0 s.hd=0 s.lu=0 s.bf=0
    -- no lane unless the race cart sets one
    poke(0x5f97,0)
    s.bl=100 s.av=0 s.wn=0 s.kj=0 s.el=0 s.mx=0
