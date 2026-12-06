@@ -150,8 +150,13 @@ Ziel: realistisch im Ablauf, spielerisch in der Bedienung (Kart-Racer-Gefühl).
     Zeiger wandert, V/Click in der grünen Zone = Pumpstoß (+8 %, Mitte
     +12 %), daneben = Ventil verrutscht (−5 %, kurz Pause); geschickt
     ~6 s, ungeschickt länger als nur Treten;
-  - **Helfen:** Wer neben dir anhält (≤ 5 m, < 5 km/h), gibt +4 %/s und
-    bekommt dafür PULL-Guthaben; kostet ihn Zeit, belohnt Teamplay.
+  - **Helfen = Schlauch zuwerfen:** Wer vorbeifährt, muss nicht anhalten:
+    beim Vorbeifahren (Fenster ~10 m vor bis 5 m hinter dem Fahrer mit
+    Platten) erscheint ein Wurf-Timing (Click/V im richtigen Moment,
+    „quittieren“). Getroffen: der andere hat einen Schlauch (schnell statt
+    flicken), du verlierst deinen und bekommst PULL-Guthaben. Daneben: der
+    Schlauch liegt auf der Straße, weg. Wer anhält (≤ 5 m, < 5 km/h),
+    hilft zusätzlich beim Pumpen (+4 %/s).
   - Ohne Ersatzschlauch wird geflickt: doppelt so lange.
 - **Ausrüstung am Start:** 1 Ersatzschlauch, 2 Flaschen, 2 Riegel.
   Dazu ein **ENERGY**-Balken für Menschen (W′-Modell wie bei den Bots,
