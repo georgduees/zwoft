@@ -19,8 +19,10 @@ export const CRIT = {
   warmupS: 20,
   countdownS: 5,
   resultS: 12,
-  /** after the first finisher, the others get this long */
+  /** after the first person finishes, the others get this long */
   closeS: 45,
+  /** after the first bot finishes, people still get this long (nobody stalls the race) */
+  botCloseS: 180,
   /** item boxes, metres into every lap */
   boxesM: [200, 600, 1000, 1400],
   fxS: { [Fx.TURBO]: 5, [Fx.FLAT]: 6, [Fx.SHIELD]: 8, [Fx.DRAFT]: 6, [Fx.WIND]: 6 },
@@ -60,6 +62,7 @@ export class CritRace {
     this.t = 0;
     this.raceStart = 0;
     this.firstFinish = null;
+    this.firstHuman = null;
     /** finishing order of the last race: ids */
     this.result = [];
   }
@@ -162,12 +165,14 @@ export class CritRace {
         r.item = Item.NONE;
         r.fx.clear();
         if (this.firstFinish === null) this.firstFinish = this.t;
+        if (!r.bot && this.firstHuman === null) this.firstHuman = this.t;
         events.push({ kind: 'finish', id: r.id, place: this.placeOf(r.id) });
       }
     }
     this.hazards = this.hazards.filter((h) => !h.gone && h.until > this.t);
     const done = field.every((r) => r.finished !== null || r.bot)
-      || (this.firstFinish !== null && this.t >= this.firstFinish + CRIT.closeS);
+      || (this.firstHuman !== null && this.t >= this.firstHuman + CRIT.closeS)
+      || (this.firstFinish !== null && this.t >= this.firstFinish + CRIT.botCloseS);
     if (field.length && done) {
       this.result = this.order().filter((id) => this.riders.get(id)?.racing);
       this.hazards = [];
@@ -182,6 +187,7 @@ export class CritRace {
     this.setPhase(Phase.RACE, 0);
     this.raceStart = this.t;
     this.firstFinish = null;
+    this.firstHuman = null;
     this.hazards = [];
     for (const r of this.riders.values()) {
       Object.assign(r, { m: 0, item: Item.NONE, finished: null, racing: true });
