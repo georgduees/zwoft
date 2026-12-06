@@ -137,6 +137,42 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
   Stufen grün/gelb/rot nach Feldstärke, Entscheidungen zu Items, Spur und
   Taktik.
 
+### 3.3.1 Rennhandwerk (Entwurf für 0.10.0)
+Ziel: realistisch im Ablauf, spielerisch in der Bedienung (Kart-Racer-Gefühl).
+
+- **PULL/BOOST** (in 0.9.0): Wer Windschatten gibt, bekommt die Hälfte der
+  Watt gutgeschrieben, die der Hintermann spart; USE ohne Item = BOOST.
+- **Platten = Reparatur statt Strafzeit:** Man steht, die Rolle wird
+  leicht (gedeckelt, Watchdog). Fortschritt 0-100 %:
+  - lockeres Treten auf der Stelle (Kurbelumdrehungen zählen, ~15 s mit
+    Ersatzschlauch, ohne Trainer nur Pumpen);
+  - **Pumpspiel** (Timing-Balken wie beim Angeln in Stardew Valley): ein
+    Zeiger wandert, V/Click in der grünen Zone = Pumpstoß (+8 %, Mitte
+    +12 %), daneben = Ventil verrutscht (−5 %, kurz Pause); geschickt
+    ~6 s, ungeschickt länger als nur Treten;
+  - **Helfen = Schlauch zuwerfen:** Wer vorbeifährt, muss nicht anhalten:
+    beim Vorbeifahren (Fenster ~10 m vor bis 5 m hinter dem Fahrer mit
+    Platten) erscheint ein Wurf-Timing (Click/V im richtigen Moment,
+    „quittieren“). Getroffen: der andere hat einen Schlauch (schnell statt
+    flicken), du verlierst deinen und bekommst PULL-Guthaben. Daneben: der
+    Schlauch liegt auf der Straße, weg. Wer anhält (≤ 5 m, < 5 km/h),
+    hilft zusätzlich beim Pumpen (+4 %/s).
+  - Ohne Ersatzschlauch wird geflickt: doppelt so lange.
+- **Ausrüstung am Start:** 1 Ersatzschlauch, 2 Flaschen, 2 Riegel.
+  Dazu ein **ENERGY**-Balken für Menschen (W′-Modell wie bei den Bots,
+  in ARCADE relativ zur eigenen FTP; leer = Spieltempo gedeckelt, nie
+  der Trainer). Riegel: langsam viel Energie; Flasche: schnell wenig.
+- **Nachschub:** einmal pro Runde Verpflegungszone auf der Flachen:
+  Musette per Timing-Tastendruck greifen (verpasst = weg); das neutrale
+  Service-Motorrad bringt einen Schlauch, wie SHIELD heute. Item-Boxen
+  bleiben die Kart-Items.
+- **Wertungen:** Zwischensprint und Bergwertung in bestimmten Runden,
+  Punkte/Trikot im Ergebnis und auf der Zuschauerseite; Sprinter und
+  Kletterer-Bots jagen „ihre“ Wertung.
+- Grenze: das Ride-Cart hat noch ~400 Tokens frei; Inventar, Pumpspiel
+  und ENERGY brauchen voraussichtlich mehr, also Anzeige-Logik in den
+  Host verschieben oder Cart teilen.
+
 ### 3.4 Räume und Lobby
 - Jeder Raum hat einen Code (5–6 Zeichen ohne verwechselbare Zeichen),
   Beitritt über `…/zwoft/#K7F2Q`, QR-Code und „Link kopieren“.
@@ -198,7 +234,7 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
 
 **Stand 06.12.2026:** M0 als **0.1.0**, M1a als **0.2.0**, M1b als
 **0.3.0**, M1.5 als **0.4.0**, M2 als **0.5.0**, M2.5 als **0.6.0** und M3 als **0.7.0** veröffentlicht
-(REAL-Fairness, FIT-Laps pro Rennen und sichtbare Reißnägel kamen mit **0.7.1** dazu; M3 damit komplett; CRIT-Räume mit zwei Browsern live gegen zwoft-api 0.3.2 geprüft, Rennende-Fix in **0.7.2**); Zuschauen (M3.5) als **0.8.0** veröffentlicht, Events rücken auf 0.9.0 (M1 wurde dafür in M1a/M1b
+(REAL-Fairness, FIT-Laps pro Rennen und sichtbare Reißnägel kamen mit **0.7.1** dazu; M3 damit komplett; CRIT-Räume mit zwei Browsern live gegen zwoft-api 0.3.2 geprüft, Rennende-Fix in **0.7.2**); Zuschauen (M3.5) als **0.8.0** und Events (M4, mit Bot-Typen und PULL/BOOST) als **0.9.0** veröffentlicht (Event live gegen zwoft-api 0.4.0 geprüft); Rennhandwerk folgt als 0.10.0 (M1 wurde dafür in M1a/M1b
 geteilt; 0.3.0 enthält zusätzlich die Hardware-Debug-Seite). Strava-Upload
 mit echtem Konto verifiziert. Die Join-Links mit OG-Vorschau sind zu 0.5.0
 gewandert, weil sie Räume brauchen. Offen: Test mit echtem Trainer,

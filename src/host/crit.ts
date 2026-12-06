@@ -51,11 +51,13 @@ export class CritSession {
 
   get active(): boolean { return this.race !== null; }
 
-  start(itemFx: boolean, real = false): void {
+  /** `skill`: the bots' level; against bots alone they also close up to you (catch-up). */
+  start(itemFx: boolean, real = false, skill = 'NORMAL'): void {
     this.real = real;
     this.tacks = '';
-    this.race = new CritRace({ seed: this.seed() });
-    this.bots = new CritBots(this.race, { id0: CRIT_BOT_ID0 });
+    const seed = this.seed();
+    this.race = new CritRace({ seed });
+    this.bots = new CritBots(this.race, { id0: CRIT_BOT_ID0, skill, rubber: true, seed });
     this.itemFx = itemFx;
     this.t = 0;
     this.sent = '';
@@ -131,11 +133,13 @@ export class CritSession {
       this.gpio[at] = n.b.id;
       this.gpio[at + 1] = n.b.jersey;
       writeS16(this.gpio, at + 2, n.rel * 10);
-      this.gpio[at + 4] = Math.min(255, Math.round(n.b.powerW / REF.riderKg * 10));
+      this.gpio[at + 4] = Math.min(255, Math.round(n.b.powerW / n.b.kg * 10));
       this.gpio[at + 5] = scene === Scene.RIDING && n.b.v > 0.5 ? Math.round(n.b.cadence / 2) : 0;
     }
     this.draft = scene !== Scene.RIDING ? 0 : this.fx & Fx.DRAFT ? DRAFT_CAP : draftFactor(near.map((n) => n.rel));
   }
+
+  private pulled = '';
 
   private sendRace(): void {
     const race = this.race!;
@@ -143,6 +147,12 @@ export class CritSession {
     const racing = race.phase === Phase.RACE || race.phase === Phase.RESULT;
     const field = [...race.riders.values()].filter((r) => r.racing).length;
     const msg = [race.phase, race.left, race.lapOf(ME), race.laps, racing ? race.placeOf(ME) : 0, field, me?.item ?? 0, race.fxOf(ME)];
+    const pull = race.pullOf(ME);
+    const pkey = `${pull.pct},${pull.towing}`;
+    if (pkey !== this.pulled && race.phase === Phase.RACE) {
+      this.pulled = pkey;
+      this.mailbox.send(H2C.PULL, [pull.pct, pull.towing]);
+    }
     const key = msg.join();
     if (key === this.sent) return;
     this.sent = key;

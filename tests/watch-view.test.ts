@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { circuitGrade } from '../server/crit-bots.mjs';
 import type { Peer } from '../src/net/room-client';
 import { ROUTES, along, gradeAt, routeOf } from '../src/net/routes';
-import { coursePoint, phaseLine, standings } from '../src/watch/view';
+import { botLabel, coursePoint, phaseLine, standings } from '../src/watch/view';
 
 const peer = (id: number, name: string, distanceM: number, speedKmh = 36): Peer => ({
   id, name, jersey: id % 7, at: 0, state: { distanceM, speedKmh, powerW: 250, heartRate: 0, cadenceRpm: 90, wattsPerKg: 3.3, flags: 0 },
@@ -30,6 +30,12 @@ describe('spectator view', () => {
     expect(rows.map((r) => r.finished)).toEqual([false, true, true]);
     expect(rows.map((r) => r.lap)).toEqual([3, 3, 3]);
     expect(rows[0]!.gapM).toBe(0); // the gap counts from the first rider still racing
+  });
+
+  it('names bots by their rider type', () => {
+    expect(botLabel('BOLT')).toBe('sprinter');
+    expect(botLabel('pixie')).toBe('climber');
+    expect(botLabel('NOBODY')).toBe('bot');
   });
 
   it('writes the phase line', () => {

@@ -2,6 +2,7 @@
 // the phase line and where everybody is on the course. No DOM here.
 
 import { CRIT } from '../../server/crit.mjs';
+import { BOT_PROFILES, BOT_TYPES } from '../../server/crit-bots.mjs';
 import type { Peer } from '../net/room-client';
 import { along, profile, type Route } from '../net/routes';
 
@@ -56,8 +57,14 @@ export function phaseLine(race: number[] | null): string {
   const [phase = 0, left = 0, lap = 0, laps = 0] = race;
   if (phase === 3) return `LAP ${lap}/${laps}`;
   if (phase === 2) return `COUNTDOWN ${left}`;
-  if (phase === 1) return `WARM-UP ${left} s`;
+  if (phase === 1) return `WARM-UP ${left > 200 ? `${left - 200} min` : `${left} s`}`;
   return PHASE_NAMES[phase] ?? '';
+}
+
+/** A bot's rider type by its name ("sprinter"), or "bot". */
+export function botLabel(name: string): string {
+  const p = BOT_PROFILES.find((b) => b.name === name.toUpperCase());
+  return p ? BOT_TYPES[p.type].label.toLowerCase() : 'bot';
 }
 
 /** Where a rider is on the course picture: x and y in pixels. */

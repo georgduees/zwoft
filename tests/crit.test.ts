@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRIT, CritRace, Fx, Item, Phase } from '../server/crit.mjs';
+import { CRIT, CritRace, Fx, Item, Phase, rng } from '../server/crit.mjs';
 import { C2H, CartId, CritAction, GPIO_SIZE, H2C, PIN, Scene } from '../src/bridge/layout';
 import { readU16, writeU16 } from '../src/bridge/live';
 import { Mailbox, type Message } from '../src/bridge/mailbox';
@@ -157,6 +157,7 @@ describe('CRIT on the host', () => {
     writeU16(gpio, PIN.RIDER_POWER, 250); // at FTP: mid-field
     frames(30);
     expect(host.crit.active).toBe(true);
+    host.crit.race!.random = rng(42); // a fixed seed: the same items every run
     expect(host.companions.active).toBe(false);
     expect(got.filter((g) => g.type === H2C.RIDER)).toHaveLength(7);
     frames((CRIT.warmupS - 2) * 10);
@@ -177,8 +178,7 @@ describe('CRIT on the host', () => {
     expect(result.slice(1)).toContain(ME);
     expect(result.slice(1).filter((id) => id >= CRIT_BOT_ID0)).toHaveLength(7);
     const place = result.slice(1).indexOf(ME) + 1;
-    expect(place).toBeGreaterThan(1); // the strongest bots ride above FTP and sprint
-    expect(place).toBeLessThan(8);
+    expect(place).toBeLessThan(6); // at FTP and firing every item: ahead of the diesel and the hobby rider at least
   });
 
   it('items reach your trainer only with ITEM FX on, capped', () => {

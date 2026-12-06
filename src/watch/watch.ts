@@ -10,7 +10,7 @@ import { RoomClient } from '../net/room-client';
 import { routeOf, ROUTES, along, type Route } from '../net/routes';
 import { webSocketTransport } from '../net/transport';
 import { drawText, textWidth } from '../share/pixel-font';
-import { BOT_ID0, JERSEY_COLORS, coursePoint, courseY, phaseLine, standings } from './view';
+import { BOT_ID0, JERSEY_COLORS, botLabel, coursePoint, courseY, phaseLine, standings } from './view';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel) as T;
 const api = new URL(site.api);
@@ -172,7 +172,7 @@ function drawTable(): void {
     const dot = document.createElement('span');
     dot.className = 'dot';
     dot.style.background = row.color;
-    name.append(dot, row.name + (row.bot ? ' (bot)' : ''));
+    name.append(dot, row.name + (row.bot ? ` (${botLabel(row.name)})` : ''));
     const cells = [
       laps ? `${row.lap}/${laps}` : (row.m / 1000).toFixed(2),
       i === 0 || row.finished ? '' : `+${Math.round(row.gapM)} m`,
@@ -201,7 +201,7 @@ function showResult(): void {
   for (const id of result ?? []) {
     const li = document.createElement('li');
     const peer = client.peers.get(id);
-    li.textContent = (peer?.name ?? `#${id}`) + (id >= BOT_ID0 ? ' (bot)' : '');
+    li.textContent = (peer?.name ?? `#${id}`) + (id >= BOT_ID0 ? ` (${botLabel(peer?.name ?? '')})` : '');
     ol.append(li);
   }
 }

@@ -2,6 +2,7 @@
 // actions, sends our state ~5 times a second, writes the nearest riders
 // into the GPIO rider slots and works out the slipstream for the physics.
 
+import { occurrences, startRooms, type Schedule } from '../../server/events.mjs';
 import { StateFlag } from '../../server/protocol.mjs';
 import { writeS16 } from '../bridge/live';
 import { H2C, NetStatus, PIN, RIDER_BYTES, RIDER_SLOTS, RiderFlag, RoomAction, Scene, type Gpio } from '../bridge/layout';
@@ -23,6 +24,12 @@ export interface GroupOptions {
   /** room code from the page link (#CODE), offered to the menu */
   invite?: string | null;
   toast?: (text: string) => void;
+  /** the event schedule (public/events.json) */
+  schedule?: () => Promise<Schedule | null>;
+  /** your start pen for events with pens (by W/kg) */
+  pen?: () => string;
+  /** wall clock (ms since 1970) for the schedule */
+  clock?: () => number;
   /** we joined a room (mock mode adds simulated riders) */
   onJoin?: (code: string, route: number) => void;
   now?: () => number;
@@ -35,6 +42,30 @@ export interface MyState {
   heartRate: number;
   cadenceRpm: number;
   riderKg: number;
+}
+
+export interface UpcomingEvent { name: string; route: number; minutes: number; code: string }
+
+/**
+ * The next events for the menu (at most 3, each event once): running
+ * ones (started up to 10 min ago) as 0, then the coming 72 h; your pen's
+ * room where an event has pens. `minutes`: up to 180 as is, beyond that
+ * 180 + hours (one byte).
+ */
+export function upcomingEvents(schedule: Schedule | null, now: number, pen: string): UpcomingEvent[] {
+  if (!schedule) return [];
+  const next = occurrences(schedule, now - 10 * 60_000, now + 72 * 3_600_000)
+    .filter((o, i, all) => all.findIndex((x) => x.event === o.event) === i);
+  return next.slice(0, 3).map(({ event, start }) => {
+    const min = Math.max(0, Math.ceil((start - now) / 60_000));
+    const room = startRooms(event, start).find((r) => r.pen === (event.pens ? pen : '')) ?? startRooms(event, start)[0]!;
+    return {
+      name: `${event.name}${room.pen ? ` ${room.pen}` : ''}`.slice(0, 16),
+      route: event.route,
+      minutes: min <= 180 ? min : Math.min(255, 180 + Math.ceil(min / 60)),
+      code: room.code,
+    };
+  });
 }
 
 /** H2C.TACKS: count, then race metres as u16 little endian (at most 16). */
@@ -66,6 +97,7 @@ export class GroupRide {
       // CRIT rooms: the server referees; the cart gets the same messages as against bots
       onRace: (race) => this.mailbox.send(H2C.RACE, race),
       onTacks: (at) => this.mailbox.send(H2C.TACKS, tacksPayload(at)),
+      onPull: (pct, towing) => this.mailbox.send(H2C.PULL, [pct, towing]),
       onResult: (ids) => this.mailbox.send(H2C.RESULT, [Math.min(ids.length, 26), ...ids.slice(0, 26).map((id) => (id === this.client.id ? 0 : id))]),
     }, this.now);
   }
@@ -149,12 +181,20 @@ export class GroupRide {
 
   private async sendLobby(): Promise<void> {
     let rooms: LobbyRoom[] = [];
+    let schedule: Schedule | null = null;
     try {
-      rooms = (await this.options.lobby?.()) ?? [];
+      [rooms, schedule] = await Promise.all([this.options.lobby?.() ?? [], this.options.schedule?.() ?? null]);
     } catch {
       rooms = [];
     }
-    const list = rooms.slice(0, 6);
+    const events = upcomingEvents(schedule, (this.options.clock ?? Date.now)(), this.options.pen?.() ?? 'D');
+    const ev = [events.length];
+    // names in capitals: the menu's own font draws A-Z
+    const caps = (s: string) => [...s.toUpperCase().padEnd(16, ' ').slice(0, 16)].map((c) => (c.charCodeAt(0) < 127 ? c.charCodeAt(0) : 63));
+    for (const e of events) ev.push(e.route, e.minutes, ...encodeText(e.code, 6), ...caps(e.name));
+    this.mailbox.send(H2C.EVENTS, ev);
+    // event rooms show as events, not twice
+    const list = rooms.filter((r) => !events.some((e) => e.code === r.code)).slice(0, 6);
     const bytes = [list.length];
     for (const r of list) bytes.push(r.route, Math.min(r.riders, 255), ...encodeText(r.code.padEnd(6, ' '), 6));
     this.mailbox.send(H2C.LOBBY, bytes);

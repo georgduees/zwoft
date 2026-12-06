@@ -1,6 +1,7 @@
 // zwoft-api: the small server helper behind https://andor.uber.space/zwoft-api
 // (Uberspace web backend with --remove-prefix -> paths arrive without it).
-// Stateless on purpose: it keeps no tokens and no rides.
+// It keeps no tokens and no rides; only the results of scheduled event
+// races (rider names as chosen in the game, places, times) in RESULTS_FILE.
 //
 //   GET  /health                     -> {ok, version, strava}
 //   GET  /strava/login?return=URL    -> redirect to Strava's consent page
@@ -15,10 +16,15 @@
 //                                       forwards to the game with #code
 //   WS   /rooms/ws                   -> group-ride rooms (server/rooms.mjs,
 //                                       protocol in server/protocol.mjs)
+//   GET  /events/results[?limit=n]   -> event race results, newest first
+//   GET  /events/results/:key        -> one result
+//   GET  /e/:key                     -> share preview of a result (OpenGraph),
+//                                       forwards to events.html#key
 //
 // Config (environment or ~/zwoft-api/strava.env): STRAVA_CLIENT_ID,
 // STRAVA_CLIENT_SECRET, PORT (3210), PUBLIC_URL, SITE_URL, ALLOWED_ORIGINS
-// (comma separated), STRAVA_BASE (tests).
+// (comma separated), STRAVA_BASE (tests), EVENTS_FILE (the schedule, default
+// events.json next to this file), RESULTS_FILE (~/zwoft-api/results.json).
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -28,7 +34,7 @@ import { NET_VERSION } from './protocol.mjs';
 import { Rooms } from './rooms.mjs';
 import { acceptWebSocket } from './websocket.mjs';
 
-export const VERSION = '0.3.3';
+export const VERSION = '0.5.0';
 /** ping interval; connections silent for 3 intervals are dropped */
 export const PING_MS = 20_000;
 const MAX_UPLOAD = 25 * 1024 * 1024;
@@ -54,6 +60,8 @@ export function loadConfig(env = process.env) {
     clientId: merged.STRAVA_CLIENT_ID ?? '',
     clientSecret: merged.STRAVA_CLIENT_SECRET ?? '',
     stravaBase: (merged.STRAVA_BASE ?? 'https://www.strava.com').replace(/\/$/, ''),
+    eventsFile: merged.EVENTS_FILE ?? path.join(path.dirname(new URL(import.meta.url).pathname), 'events.json'),
+    resultsFile: merged.RESULTS_FILE ?? path.join(os.homedir(), 'zwoft-api', 'results.json'),
     allowedOrigins: (merged.ALLOWED_ORIGINS ?? 'https://www.duees.de,http://localhost:5173,http://localhost:4173')
       .split(',').map((s) => s.trim()).filter(Boolean),
   };
@@ -111,6 +119,69 @@ function previewPage(config, code, info) {
 <script>location.replace(${JSON.stringify(target)})</script></body></html>`;
 }
 
+/** The schedule, re-read when the file changes (checked at most once a minute). */
+function scheduleReader(file) {
+  let cached = null;
+  let mtime = 0;
+  let checked = -Infinity;
+  return () => {
+    if (!file || Date.now() - checked < 60_000) return cached;
+    checked = Date.now();
+    try {
+      const m = fs.statSync(file).mtimeMs;
+      if (m !== mtime) { cached = JSON.parse(fs.readFileSync(file, 'utf8')); mtime = m; }
+    } catch {
+      cached = null;
+    }
+    return cached;
+  };
+}
+
+/** Event results, newest last, kept in a JSON file (the last MAX_RESULTS). */
+export const MAX_RESULTS = 300;
+function resultStore(file) {
+  let list = [];
+  try { if (file) list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { list = []; }
+  return {
+    all: () => list,
+    get: (key) => list.find((r) => r.key === key) ?? null,
+    add(record) {
+      list = [...list.filter((r) => r.key !== record.key), record].slice(-MAX_RESULTS);
+      if (!file) return;
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(`${file}.tmp`, JSON.stringify(list));
+        fs.renameSync(`${file}.tmp`, file);
+      } catch (error) {
+        console.warn('saving results failed', error);
+      }
+    },
+  };
+}
+
+const fmtTime = (s) => (s === null ? 'DNF' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
+
+/** Link preview for an event result. */
+function resultPage(config, key, r) {
+  const target = `${new URL('events.html', config.siteUrl).href}#${key}`;
+  const people = r ? r.riders.filter((x) => !x.bot) : [];
+  const title = r ? `${r.name}${r.pen ? ` ${r.pen}` : ''} · Zwoft race result` : 'Zwoft race result';
+  const text = r ? people.slice(0, 3).map((x) => `${x.place}. ${x.name} ${fmtTime(x.timeS)}`).join(' · ') || 'Race result' : 'Race result';
+  const image = new URL('og/zwoft.png', config.siteUrl).href;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(text)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Zwoft">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(text)}">
+<meta property="og:url" content="${esc(`${config.publicUrl}/e/${key}`)}">
+<meta property="og:image" content="${esc(image)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta http-equiv="refresh" content="0; url=${esc(target)}">
+</head><body style="background:#111d35;color:#fff1e8;font-family:monospace">
+<p><a style="color:#ff6c24" href="${esc(target)}">${esc(title)}</a></p>
+<script>location.replace(${JSON.stringify(target)})</script></body></html>`;
+}
+
 /** Keeps only what the browser needs from Strava's token response. */
 const tokens = (t) => ({
   access_token: t.access_token, refresh_token: t.refresh_token, expires_at: t.expires_at,
@@ -128,7 +199,8 @@ export function createServer(config = loadConfig()) {
     return { status: response.status, body };
   }
 
-  const rooms = new Rooms();
+  const results = resultStore(config.resultsFile);
+  const rooms = new Rooms({ schedule: scheduleReader(config.eventsFile), onResult: (r) => results.add(r) });
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://local');
     const origin = req.headers.origin;
@@ -146,6 +218,21 @@ export function createServer(config = loadConfig()) {
       }
       if (req.method === 'GET' && url.pathname === '/rooms') {
         json(res, 200, rooms.list(), { ...cors, 'cache-control': 'no-store' });
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/events/results') {
+        const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 50, 1), MAX_RESULTS);
+        json(res, 200, results.all().slice(-limit).reverse(), { ...cors, 'cache-control': 'no-store' });
+        return;
+      }
+      const resultKey = url.pathname.match(/^\/(?:events\/results|e)\/([a-z0-9-]{3,60}(?:-[A-D])?)$/);
+      if (req.method === 'GET' && resultKey) {
+        const r = results.get(resultKey[1]);
+        if (url.pathname.startsWith('/e/')) {
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+          res.end(resultPage(config, resultKey[1], r));
+        } else if (r) json(res, 200, r, cors);
+        else json(res, 404, { error: 'no such result' }, cors);
         return;
       }
       const room = url.pathname.match(/^\/r\/([A-Za-z0-9]{5,6})$/);

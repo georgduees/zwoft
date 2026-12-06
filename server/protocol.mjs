@@ -23,6 +23,7 @@
 //                in a CRIT room
 //   TACKS   0x89 count u8, positions u16 (race metres), on change
 //   ORDER   0x8A count u8, rider ids u8 in race order (spectators, CRIT)
+//   PULL    0x8B bank % u8, riders on your wheel u8 (CRIT, on change)
 //
 // Spectators get WELCOME (id 0), every PEER/STATE/GONE, RULES, TACKS,
 // RACE (place, item and fx 0; lap of the leader), ORDER and RESULT; they
@@ -38,7 +39,7 @@
 export const NET_VERSION = 1;
 export const MsgType = {
   JOIN: 0x01, STATE: 0x02, LEAVE: 0x03, USE: 0x04,
-  WELCOME: 0x81, PEER: 0x82, GONE: 0x83, PEER_STATE: 0x84, ERROR: 0x85, RACE: 0x86, RESULT: 0x87, RULES: 0x88, TACKS: 0x89, ORDER: 0x8a,
+  WELCOME: 0x81, PEER: 0x82, GONE: 0x83, PEER_STATE: 0x84, ERROR: 0x85, RACE: 0x86, RESULT: 0x87, RULES: 0x88, TACKS: 0x89, ORDER: 0x8a, PULL: 0x8b,
 };
 /** NOT_FOUND: a spectator asked for a room nobody rides in */
 export const ErrorCode = { VERSION: 1, FULL: 2, BAD: 3, NOT_FOUND: 4 };
@@ -100,6 +101,7 @@ export function encode(msg) {
     case MsgType.USE: return Uint8Array.of(MsgType.USE);
     case MsgType.RACE: return Uint8Array.from([MsgType.RACE, ...msg.race.slice(0, 8).map((v) => v & 0xff)]);
     case MsgType.RESULT: return Uint8Array.from([MsgType.RESULT, msg.ids.length, ...msg.ids.slice(0, 64)]);
+    case MsgType.PULL: return Uint8Array.from([MsgType.PULL, Math.min(255, msg.pct), Math.min(255, msg.towing)]);
     case MsgType.ORDER: return Uint8Array.from([MsgType.ORDER, Math.min(msg.ids.length, 64), ...msg.ids.slice(0, 64)]);
     case MsgType.RULES: return Uint8Array.of(MsgType.RULES, msg.real ? 1 : 0);
     case MsgType.TACKS: {
@@ -133,6 +135,7 @@ export function decode(bytes) {
       case MsgType.USE: return { type: MsgType.USE };
       case MsgType.RACE: return b.length === 9 ? { type: MsgType.RACE, race: [...b.subarray(1)] } : null;
       case MsgType.RESULT: return b.length >= 2 && b.length === 2 + b[1] ? { type: MsgType.RESULT, ids: [...b.subarray(2)] } : null;
+      case MsgType.PULL: return b.length === 3 ? { type: MsgType.PULL, pct: b[1], towing: b[2] } : null;
       case MsgType.ORDER: return b.length >= 2 && b.length === 2 + b[1] ? { type: MsgType.ORDER, ids: [...b.subarray(2)] } : null;
       case MsgType.RULES: return b.length === 2 ? { type: MsgType.RULES, real: (b[1] & 1) === 1 } : null;
       case MsgType.TACKS:

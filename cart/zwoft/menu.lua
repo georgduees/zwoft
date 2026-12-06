@@ -46,7 +46,8 @@ local function tab_train(s)
 end
 -- group rides: invite from the link, new
 -- public/private room, public rooms (lobby)
--- row: label,value,public,code,route
+-- row: label,value,public,code,route,
+-- crit vs bots, minutes to an event
 local function glist(s)
  local l={}
  if br.inv then add(l,{"JOIN #"..br.inv,"LINK",0,br.inv,0}) end
@@ -55,15 +56,23 @@ local function glist(s)
  -- crit against bots on the circuit
  add(l,{"CRIT VS BOTS","8 RIDERS",0,nil,4,1})
  add(l,{"NEW CRIT RACE","PUBLIC",1,nil,4})
+ -- scheduled events: join from 30 min before
+ for e in all(br.ev or {}) do
+  local m=e[2]
+  add(l,{e[4],m==0 and "NOW" or m<60 and "IN "..m.."M" or "IN "..(m>180 and m-180 or m\60).."H",1,e[3],e[1],nil,m})
+ end
  for r in all(br.lob) do
-  if #l<7 then add(l,{routes[r[1]] and routes[r[1]].n or "RIDE",r[2].." IN",1,r[3],r[1]}) end
+  if #l<13 then add(l,{routes[r[1]] and routes[r[1]].n or "RIDE",r[2].." IN",1,r[3],r[1]}) end
  end
  s.gl=l s.gs.n=#l s.gs.s=min(s.gs.s,#l)
 end
 local function tab_group(s)
- O.list(s.gl,s.gs,3,16,122,11,2,function(e,x,y,w,h,f)
-  M.row(x,y,w,h,f,e[4] and "user" or "bolt",e[1],e[2])
- end)
+ -- 7 rows fit: scroll with the selection
+ local o=max(0,min(s.gs.s,#s.gl)-7)
+ for i=1,min(7,#s.gl) do
+  local e=s.gl[i+o]
+  M.row(3,3+i*13,122,11,s.gs.s==i+o,e[7] and "cal" or e[4] and "user" or "bolt",e[1],e[2])
+ end
  A.text(br.on() and "X RIDE" or "NO HOST: SOLO ONLY",64,110,SUB,1)
 end
 local function tab_me()
@@ -107,7 +116,10 @@ ui.use{p={
     if s.lq<=0 then br.send(7,{3}) s.lq=240 end
    end
    if Z.tab==4 and btnp(3) then ui.open("history") end
-   if btnp(5) then
+   local ge=Z.tab==3 and s.gl[s.gs.s]
+   if btnp(5) and ge and (ge[7] or 0)>30 then
+    br.toast="opens 30 min before" br.tt=60
+   elseif btnp(5) then
     dset(4,Z.tab) dset(8,s.ts.s)
     Z.wk=Z.tab==2 and s.ts.s or 0
     Z.gc=nil Z.gj=nil Z.cr=nil

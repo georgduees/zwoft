@@ -67,14 +67,79 @@ A CRIT ride is recorded like any ride, with laps: one for the warm-up,
 one per race lap and one after the finish (FIT lap messages, TCX Lap
 elements).
 
+## PULL and BOOST
+
+Slipstream is physics: the rider on a wheel (up to 4 m) needs fewer watts
+for the same speed; that is there for everybody, people and bots. On top,
+the rider in front banks half of the aero watts the rider directly behind
+saves (≈ 40 J/s at 40 km/h on a close wheel, up to 1500 J). USE with no
+item in hand spends the whole bank as BOOST: +25 % game power for
+bank / 62.5 W seconds (full bank: 24 s), at least 250 J. A held item is
+always used first.
+
+It regulates itself: pulling costs you but fills the bank, sitting in
+saves you but earns nothing; in a pace line everybody ahead of someone
+earns. The HUD shows the bank as a green bar, `TOW n` while n riders sit
+on your wheel and `BOOST V` when it can fire (wire: PULL 0x8b, cart
+H2C.PULL 0x0c). Bots: the rouleur and the diesel like to pull, and all
+use BOOST in their final or to bridge a gap when the bank is full.
+
 ## Bots
 
-MOSS, PIXIE, FERN, COG, DASH, BOLT, TURBO ride 84 … 108 % of the
-reference FTP (so: of yours), +8 % uphill, a little surge and ease, and a
-sprint (×1.3) in the last 400 m, on the circuit's real grade where they
-are. They draft each other and the people. Riding at your FTP puts you
-mid-field; staying in the bunch matters. In a race room the field is
-refilled to 8 before every start (people replace bots).
+Seven rider types of club racing, each with a body (weight, height: mass
+and drag), an amateur FTP and a way of riding. A race is ridden at about
+92 % of FTP, more or less by terrain, with a sprint at the end.
+
+| Bot | Type | Body | FTP | W/kg | Rides |
+|---|---|---|---|---|---|
+| BOLT | sprinter | 82 kg, 183 cm | 282 W | 3.4 | strong on the flat, sprint ×1.6 in the last 350 m, suffers uphill |
+| TURBO | rouleur | 78 kg, 186 cm, aero | 268 W | 3.4 | high steady pace on the flat, long sprint |
+| PIXIE | climber | 59 kg, 168 cm | 222 W | 3.8 | light, +16 % uphill, slow on the flat and downhill |
+| DASH | puncheur | 68 kg, 175 cm | 240 W | 3.5 | kicks on 3-8 % ramps, good sprint |
+| FERN | allrounder | 72 kg, 178 cm | 238 W | 3.3 | a bit of everything |
+| COG | diesel | 86 kg, 181 cm | 232 W | 2.7 | steady on the flat, slow uphill |
+| MOSS | hobby | 70 kg, 172 cm | 182 W | 2.6 | weekend rider |
+
+Physics does most of it: light riders climb, heavy and aero ones roll; the
+type adds the rest. On the circuit a human at FTP in ARCADE (3.3 W/kg)
+finishes mid-field; the sprinter wins if he is still with the leaders at
+the end, which he usually is thanks to the slipstream. They draft each
+other and the people. In a race room the field is refilled to 8 before
+every start (people replace bots); in events with pens the bots are
+stronger or weaker by pen (A ×1.25, B ×1, C ×0.85, D ×0.7). Spectators
+and results show their type.
+
+### How they race
+
+Ideas from kart-racer AI (SuperTuxKart's computer opponents: skill levels,
+items used for a reason, slipstream seeking, start reaction, dodging,
+catch-up), turned into bike racing; own code.
+
+- **W′** (anaerobic capacity: sprinter 22 kJ … hobby 9 kJ): above FTP it
+  drains, below it refills. Empty means cracked: 85 % FTP until 40 % is
+  back.
+- **Bunch**: a gap of up to 25 m to the next rider is closed with up to
+  +20 % (while W′ lasts); in the wheel (≤ 1.6 m) a bot sits in (-12 %)
+  instead of riding past. So groups form and hold.
+- **Attacks** by type: climber and puncheur on the climbs, the rouleur
+  from afar on the last lap, the allrounder on a climb of the last lap;
+  +22 % for 10-20 s. The sprinter and the diesel wait.
+- **Items**: after a reaction pause and for a reason: TURBO in the
+  sprinter's final, on the climber's climb, or to bridge a 5-40 m gap;
+  DRAFT behind a rider; SHIELD when hit or leading (the wind goes for the
+  leader); TACKS with someone 3-25 m behind; WIND from behind. Nobody
+  holds an item longer than 90 s.
+- **Skill** (setting BOT LEVEL, against bots): EASY (×0.92, slow off the
+  line, items mostly at random, no dodging), NORMAL (×0.96, mostly
+  tactical, dodges tacks 25 %), HARD (×1.1, quick off the line, always
+  tactical, dodges 50 %). Race rooms and events ride NORMAL.
+- **Catch-up** only in CRIT VS BOTS on EASY and NORMAL: bots more than
+  60 m ahead of you ease off a little, bots far behind dig in, never in
+  the final sprint. Never with people or in events, so results stay
+  honest.
+
+At FTP you finish about 2nd-4th on EASY, 3rd-5th on NORMAL and 6th on
+HARD; the sprinter or the puncheur usually wins.
 
 ## Items
 
