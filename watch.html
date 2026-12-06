@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111d35">
+<meta name="description" content="Watch Zwoft group rides and crit races live.">
+<meta property="og:title" content="Zwoft · watch live">
+<meta property="og:description" content="Watch Zwoft group rides and crit races live.">
+<meta property="og:image" content="https://www.duees.de/zwoft/og/zwoft.png">
+<title>Zwoft – watch</title>
+<link rel="icon" href="./label.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="/src/ride/ride.css">
+<link rel="stylesheet" href="/src/watch/watch.css">
+</head>
+<body>
+<header>
+  <h1>Zwoft <span id="title">watch live</span></h1>
+  <p id="when">Group rides and crit races, live.</p>
+  <p class="links"><a href="./">← ride yourself</a></p>
+</header>
+<main id="pick">
+  <section class="card">
+    <h2>Rooms now</h2>
+    <table id="rooms"></table>
+    <p class="hint" id="no-rooms" hidden>Nobody rides in a public room right now.</p>
+  </section>
+  <section class="card">
+    <h2>Room code</h2>
+    <form id="code-form" class="tools">
+      <input id="code" maxlength="6" placeholder="ABC23" autocomplete="off" spellcheck="false">
+      <button type="submit">Watch</button>
+    </form>
+    <p class="hint">Private rooms too: ask a rider for the code (shown in the game's room panel).</p>
+  </section>
+</main>
+<main id="live" hidden>
+  <section class="card wide">
+    <div class="status"><span id="phase">…</span><span id="rule"></span><span id="riders"></span></div>
+    <canvas id="course" width="320" height="96"></canvas>
+  </section>
+  <section class="card">
+    <h2 id="standings-title">Riders</h2>
+    <table id="standings" class="standings"></table>
+  </section>
+  <section class="card" id="result-card" hidden>
+    <h2>Result</h2>
+    <ol id="result"></ol>
+  </section>
+  <p class="hint wide" id="note"></p>
+</main>
+<script type="module" src="/src/watch/watch.ts"></script>
+</body>
+</html>

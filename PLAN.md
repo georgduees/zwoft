@@ -192,7 +192,8 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
 | 0.5.0 | **M2 AUSFAHRT**: Net-Schicht (austauschbarer Transport), Räume per WebSocket-Relay auf Uberspace, `#CODE` und Join-Links mit OG-Vorschau, Windschatten, Interest-Management, Lobby | gemeinsames Fahren |
 | 0.6.0 | **M2.5 Realismus & HUD**: Tempo, Schalten und Kadenz realistisch, Gänge wirken aufs Tempo, Begleiter in Solofahrten, Zwift-artiges HUD nach HUD-Spezifikation, Landschaft | Solofahrt fühlt sich echt an |
 | 0.7.0 | **M3 CRIT**: Rennphasen, Items, Bots, ARCADE/REAL, Trainereffekte, Laps pro Rennen | Arcade-Rennen |
-| 0.8.0 | **M4 Events**: Fahrplan (JSON), Startblöcke, Ergebnisse teilen | Abendrennen |
+| 0.8.0 | **M3.5 Zuschauen**: Live-Seite `watch.html` für Räume und Rennen (Strecke mit allen Fahrern, Rangliste, Phase, Ergebnis), Zuschauer unsichtbar im Raum | Rennen online verfolgen |
+| 0.9.0 | **M4 Events**: Fahrplan (JSON), Startblöcke, Ergebnisse teilen | Abendrennen |
 | 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
 
 **Stand 06.12.2026:** M0 als **0.1.0**, M1a als **0.2.0**, M1b als

@@ -16,6 +16,8 @@ export interface JoinRequest {
   public: boolean;
   /** CRIT room you open: fairness REAL (else ARCADE) */
   real?: boolean;
+  /** spectator: see the room without riding in it */
+  watch?: boolean;
 }
 
 export interface Peer {
@@ -40,6 +42,8 @@ export interface RoomEvents {
   onResult?: (ids: number[]) => void;
   /** CRIT rooms: tacks on the road changed (race metres) */
   onTacks?: (at: number[]) => void;
+  /** CRIT rooms, spectators: rider ids in race order */
+  onOrder?: (ids: number[]) => void;
 }
 
 export class RoomClient {
@@ -167,6 +171,9 @@ export class RoomClient {
         break;
       case MsgType.TACKS:
         this.events.onTacks?.(msg.at);
+        break;
+      case MsgType.ORDER:
+        this.events.onOrder?.(msg.ids);
         break;
       case MsgType.ERROR:
         this.error = msg.code;
