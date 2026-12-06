@@ -3,6 +3,8 @@
 // ~5 Hz), riders further away at most one per FAR_EVERY_MS. A room lives
 // while somebody is in it; its route and visibility come from the first
 // rider.
+// Spectators (JOIN with WATCH) see everything and are seen by nobody; they
+// do not keep a room alive.
 // Rooms on the CRIT CIRCUIT are races: the server referees (crit.mjs) and
 // fills the field with bots (crit-bots.mjs); tick() moves them on and
 // sends everybody their race state.
@@ -14,6 +16,7 @@ import { ErrorCode, MsgType, NET_VERSION, decode, encode } from './protocol.mjs'
 export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const NEAR_M = 300;
 export const FAR_EVERY_MS = 1000;
+export const MAX_WATCHERS = 100;
 
 const validCode = (code) => code.length >= 5 && code.length <= 6 && [...code].every((c) => ROOM_ALPHABET.includes(c));
 
@@ -37,6 +40,7 @@ export class Rooms {
     const msg = decode(bytes);
     if (!msg) return;
     if (msg.type === MsgType.JOIN) this.join(rider, msg);
+    else if (rider.watch) { if (msg.type === MsgType.LEAVE) this.leave(rider); }
     else if (msg.type === MsgType.STATE && rider.room) this.relay(rider, msg.state);
     else if (msg.type === MsgType.LEAVE) this.leave(rider);
     else if (msg.type === MsgType.USE && rider.room?.crit) rider.room.crit.race.use(rider.id);
@@ -53,9 +57,13 @@ export class Rooms {
       return;
     }
     this.leave(rider);
+    if (msg.watch) {
+      this.watch(rider, msg.code);
+      return;
+    }
     let room = this.rooms.get(msg.code);
     if (!room) {
-      room = { code: msg.code, route: msg.route, public: msg.public, created: this.now(), riders: new Map(), crit: null };
+      room = { code: msg.code, route: msg.route, public: msg.public, created: this.now(), riders: new Map(), watchers: new Set(), crit: null };
       if (msg.route === CRIT_ROUTE) {
         const race = new CritRace({ seed: this.now() & 0xffff });
         // fairness ARCADE or REAL comes from the rider who opens the room
@@ -78,6 +86,7 @@ export class Rooms {
       if (other.state) rider.conn.send(encode({ type: MsgType.PEER_STATE, id: other.id, state: other.state }));
       other.conn.send(hello);
     }
+    for (const w of room.watchers) w.conn.send(hello);
     room.riders.set(id, rider);
     if (room.crit) {
       rider.conn.send(encode({ type: MsgType.RULES, real: room.crit.real }));
@@ -88,6 +97,35 @@ export class Rooms {
         rider.conn.send(encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b) }));
       }
     }
+  }
+
+  /** A spectator: the room's riders, bots and race, without being one. */
+  watch(rider, code) {
+    const room = this.rooms.get(code);
+    if (!room) {
+      rider.conn.send(encode({ type: MsgType.ERROR, code: ErrorCode.NOT_FOUND }));
+      return;
+    }
+    if (room.watchers.size >= MAX_WATCHERS) {
+      rider.conn.send(encode({ type: MsgType.ERROR, code: ErrorCode.FULL }));
+      return;
+    }
+    Object.assign(rider, { room, id: 0, watch: true, state: null });
+    rider.conn.send(encode({ type: MsgType.WELCOME, id: 0, route: room.route, code: room.code }));
+    const others = [...room.riders.values(), ...(room.crit?.bots.list.map((b) => ({ id: b.id, jersey: b.jersey, name: b.name, state: botState(b) })) ?? [])];
+    for (const o of others) {
+      rider.conn.send(encode({ type: MsgType.PEER, id: o.id, jersey: o.jersey, name: o.name }));
+      if (o.state) rider.conn.send(encode({ type: MsgType.PEER_STATE, id: o.id, state: o.state }));
+    }
+    const c = room.crit;
+    if (c) {
+      rider.conn.send(encode({ type: MsgType.RULES, real: c.real }));
+      if (c.race.tacks.length) rider.conn.send(encode({ type: MsgType.TACKS, at: c.race.tacks }));
+      rider.conn.send(encode({ type: MsgType.RACE, race: watchState(c.race) }));
+      rider.conn.send(encode({ type: MsgType.ORDER, ids: c.race.order() }));
+      if (c.race.phase === Phase.RESULT) rider.conn.send(encode({ type: MsgType.RESULT, ids: c.race.result }));
+    }
+    room.watchers.add(rider);
   }
 
   /** Moves the races on: bots, referee, race state for everybody (call ~5 times a second). */
@@ -121,6 +159,20 @@ export class Rooms {
       }
       for (const b of bots.list) this.broadcast(room, encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b) }));
       const field = [...race.riders.values()].filter((r) => r.racing).length;
+      if (room.watchers.size) {
+        const view = watchState(race);
+        if (view.join() !== c.view) {
+          c.view = view.join();
+          for (const w of room.watchers) w.conn.send(encode({ type: MsgType.RACE, race: view }));
+        }
+        const order = race.order().join();
+        if (order !== c.order && now - (c.orderAt ?? -Infinity) >= 1000) {
+          c.order = order;
+          c.orderAt = now;
+          const bytes = encode({ type: MsgType.ORDER, ids: race.order() });
+          for (const w of room.watchers) w.conn.send(bytes);
+        }
+      }
       for (const r of humans) {
         const me = race.riders.get(r.id);
         const racing = (race.phase === Phase.RACE || race.phase === Phase.RESULT) && me?.racing;
@@ -133,8 +185,10 @@ export class Rooms {
     }
   }
 
+  /** To everybody in the room, spectators too. */
   broadcast(room, bytes) {
     for (const r of room.riders.values()) r.conn.send(bytes);
+    for (const w of room.watchers) w.conn.send(bytes);
   }
 
   relay(rider, state) {
@@ -150,13 +204,19 @@ export class Rooms {
       }
       other.conn.send(bytes);
     }
+    for (const w of rider.room.watchers) w.conn.send(bytes);
   }
 
   leave(rider) {
     const room = rider.room;
     if (!room) return;
-    room.riders.delete(rider.id);
     rider.room = null;
+    if (rider.watch) {
+      room.watchers.delete(rider);
+      rider.watch = false;
+      return;
+    }
+    room.riders.delete(rider.id);
     room.crit?.race.leave(rider.id);
     room.crit?.sent.delete(rider.id);
     const gone = encode({ type: MsgType.GONE, id: rider.id });
@@ -164,7 +224,16 @@ export class Rooms {
       other.conn.send(gone);
       other.lastFar.delete(rider.id);
     }
-    if (!room.riders.size) this.rooms.delete(room.code);
+    for (const w of room.watchers) w.conn.send(gone);
+    if (!room.riders.size) {
+      // the room ends: spectators learn it is gone
+      for (const w of room.watchers) {
+        w.room = null;
+        w.watch = false;
+        w.conn.send(encode({ type: MsgType.ERROR, code: ErrorCode.NOT_FOUND }));
+      }
+      this.rooms.delete(room.code);
+    }
   }
 
   /** Public rooms for the lobby, busiest first. */
@@ -177,8 +246,15 @@ export class Rooms {
   /** Info about one room (public or private) for link previews. */
   info(code) {
     const r = this.rooms.get(code);
-    return r ? { code: r.code, route: r.route, riders: r.riders.size, names: [...r.riders.values()].map((x) => x.name) } : null;
+    return r ? { code: r.code, route: r.route, riders: r.riders.size, watching: r.watchers.size, names: [...r.riders.values()].map((x) => x.name) } : null;
   }
+}
+
+/** The race as a spectator sees it: no place, item or effects; the leader's lap. */
+function watchState(race) {
+  const leader = race.order()[0];
+  const field = [...race.riders.values()].filter((r) => r.racing).length;
+  return [race.phase, race.left, leader === undefined ? 0 : race.lapOf(leader), race.laps, 0, field, 0, 0];
 }
 
 /** A bot as a rider state for the clients (distance >= 0 on the wire). */

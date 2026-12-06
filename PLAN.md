@@ -192,12 +192,13 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
 | 0.5.0 | **M2 AUSFAHRT**: Net-Schicht (austauschbarer Transport), Räume per WebSocket-Relay auf Uberspace, `#CODE` und Join-Links mit OG-Vorschau, Windschatten, Interest-Management, Lobby | gemeinsames Fahren |
 | 0.6.0 | **M2.5 Realismus & HUD**: Tempo, Schalten und Kadenz realistisch, Gänge wirken aufs Tempo, Begleiter in Solofahrten, Zwift-artiges HUD nach HUD-Spezifikation, Landschaft | Solofahrt fühlt sich echt an |
 | 0.7.0 | **M3 CRIT**: Rennphasen, Items, Bots, ARCADE/REAL, Trainereffekte, Laps pro Rennen | Arcade-Rennen |
-| 0.8.0 | **M4 Events**: Fahrplan (JSON), Startblöcke, Ergebnisse teilen | Abendrennen |
+| 0.8.0 | **M3.5 Zuschauen**: Live-Seite `watch.html` für Räume und Rennen (Strecke mit allen Fahrern, Rangliste, Phase, Ergebnis), Zuschauer unsichtbar im Raum | Rennen online verfolgen |
+| 0.9.0 | **M4 Events**: Fahrplan (JSON), Startblöcke, Ergebnisse teilen | Abendrennen |
 | 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
 
 **Stand 06.12.2026:** M0 als **0.1.0**, M1a als **0.2.0**, M1b als
 **0.3.0**, M1.5 als **0.4.0**, M2 als **0.5.0**, M2.5 als **0.6.0** und M3 als **0.7.0** veröffentlicht
-(REAL-Fairness, FIT-Laps pro Rennen und sichtbare Reißnägel kamen mit **0.7.1** dazu; M3 damit komplett; CRIT-Räume mit zwei Browsern live gegen zwoft-api 0.3.2 geprüft, Rennende-Fix in **0.7.2**) (M1 wurde dafür in M1a/M1b
+(REAL-Fairness, FIT-Laps pro Rennen und sichtbare Reißnägel kamen mit **0.7.1** dazu; M3 damit komplett; CRIT-Räume mit zwei Browsern live gegen zwoft-api 0.3.2 geprüft, Rennende-Fix in **0.7.2**); Zuschauen (M3.5) als **0.8.0** veröffentlicht, Events rücken auf 0.9.0 (M1 wurde dafür in M1a/M1b
 geteilt; 0.3.0 enthält zusätzlich die Hardware-Debug-Seite). Strava-Upload
 mit echtem Konto verifiziert. Die Join-Links mit OG-Vorschau sind zu 0.5.0
 gewandert, weil sie Räume brauchen. Offen: Test mit echtem Trainer,

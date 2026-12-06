@@ -1,6 +1,6 @@
 export const NET_VERSION: number;
-export const MsgType: { JOIN: 1; STATE: 2; LEAVE: 3; USE: 4; WELCOME: 0x81; PEER: 0x82; GONE: 0x83; PEER_STATE: 0x84; ERROR: 0x85; RACE: 0x86; RESULT: 0x87; RULES: 0x88; TACKS: 0x89 };
-export const ErrorCode: { VERSION: 1; FULL: 2; BAD: 3 };
+export const MsgType: { JOIN: 1; STATE: 2; LEAVE: 3; USE: 4; WELCOME: 0x81; PEER: 0x82; GONE: 0x83; PEER_STATE: 0x84; ERROR: 0x85; RACE: 0x86; RESULT: 0x87; RULES: 0x88; TACKS: 0x89; ORDER: 0x8a };
+export const ErrorCode: { VERSION: 1; FULL: 2; BAD: 3; NOT_FOUND: 4 };
 export const StateFlag: { PAUSED: 1 };
 export const CODE_LEN: number;
 export const NAME_MAX: number;
@@ -15,7 +15,7 @@ export interface RiderState {
   flags: number;
 }
 export type NetMessage =
-  | { type: 1; version?: number; code: string; route: number; jersey: number; public: boolean; real?: boolean; name: string }
+  | { type: 1; version?: number; code: string; route: number; jersey: number; public: boolean; real?: boolean; watch?: boolean; name: string }
   | { type: 2; state: RiderState }
   | { type: 3 }
   | { type: 4 }
@@ -23,6 +23,7 @@ export type NetMessage =
   | { type: 0x87; ids: number[] }
   | { type: 0x88; real: boolean }
   | { type: 0x89; at: number[] }
+  | { type: 0x8a; ids: number[] }
   | { type: 0x81; version?: number; id: number; route: number; code: string }
   | { type: 0x82; id: number; jersey: number; name: string }
   | { type: 0x83; id: number }

@@ -54,6 +54,13 @@ Against bots your setting applies. A race room takes the setting of the
 rider who opens it; everybody in it rides that rule (server message RULES).
 The bots ride the reference body either way.
 
+## Watching
+
+`watch.html` lists the public rooms; `watch.html#CODE` shows one room live:
+the course with everybody on it, standings (gap, lap, speed, W/kg), the
+phase and the result. In a room the game shows the spectator link at the
+bottom left.
+
 ## Recording
 
 A CRIT ride is recorded like any ride, with laps: one for the warm-up,

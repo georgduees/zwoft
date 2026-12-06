@@ -39,6 +39,12 @@ while somebody is in it.
   finishing order) after a race, RULES (fairness of the room, from the
   rider who opened it) after WELCOME and TACKS (positions) on change.
   USE fires your item. Rules: [crit.md](crit.md).
+- **Spectators** (JOIN with the WATCH flag; `watch.html#CODE`): only into a
+  room somebody rides in (else ERROR not found), invisible to the riders,
+  up to 100 per room, not keeping a room alive. They get WELCOME (id 0),
+  every PEER/STATE/GONE, and in a CRIT RULES, TACKS, RACE (the leader's
+  lap, no place or item), ORDER (race order, at most once a second) and
+  RESULT. When the last rider leaves they get ERROR not found.
 - **WebSocket** (`server/websocket.mjs`): own minimal RFC 6455 server side,
   only from Zwoft origins, messages up to 1 KB, ping every 20 s, silent
   connections are dropped after 60 s.
