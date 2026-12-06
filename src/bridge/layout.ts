@@ -54,7 +54,7 @@ export const NetStatus = { OFF: 0, CONNECTING: 1, JOINED: 2, ERROR: 3, INVITE: 4
 /** C2H.ROOM actions */
 export const RoomAction = { JOIN: 1, LEAVE: 2, LOBBY: 3 } as const;
 
-export const CartId = { NONE: 0, MENU: 1, RIDE: 2, SUMMARY: 3 } as const;
+export const CartId = { NONE: 0, MENU: 1, RIDE: 2, SUMMARY: 3, RACE: 4 } as const;
 
 export const HostFlag = {
   TRAINER: 1 << 0,

@@ -64,7 +64,7 @@ function br.update()
   poke(g+64,m%255+1)
  end
 end
-local function txt(b,i,j)
+function txt(b,i,j)
  local s=""
  for k=i,j or #b do s..=chr(b[k]) end
  return s
@@ -76,12 +76,9 @@ end
 -- right/left, 5 y, 6 z), 5 room
 -- {status 0 off,1 connecting,2 in,3 error,
 -- 4 invite -> br.inv; route, id, code},
--- 6 lobby {route,riders,code}, 7 rider name,
--- 8 crit {phase,left,lap,laps,place,field,
--- item,fx}, 9 result (the host shows it as a panel),
--- 10 tacks, 11 events, 12 pull {bank %,towing},
--- 13 repair {flat % (255 none),tubes,can throw},
--- 14 panel {top y,lines; '*' first = highlight}
+-- 7 rider name; the others go to the
+-- cart's own br.h(t,b) (menu: lobby,
+-- events; race: race state, panels)
 function br.msg(t,b)
  if t==1 then br.first=b[2]==1
  elseif t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
@@ -89,25 +86,8 @@ function br.msg(t,b)
  elseif t==4 then add(br.inp,b[1])
  elseif t==5 then
   if b[1]==4 then br.inv=txt(b,4) else br.net={b[1],b[2],txt(b,4)} end
- elseif t==6 then
-  br.lob={}
-  for i=0,b[1]-1 do
-   local k=2+i*8
-   add(br.lob,{b[k],b[k+1],txt(b,k+2,k+7)})
-  end
  elseif t==7 then br.nm[b[1]]=sub(txt(b,3),1,7)
- elseif t==8 then br.race=b
- elseif t==10 then br.tk=b
- elseif t==12 then br.pl=b
- elseif t==13 then br.rp=b
- elseif t==14 then br.pn=#b>0 and {b[1],split(txt(b,2),"\n",false)} or nil
- elseif t==11 then
-  -- events: route, minutes, code, name
-  br.ev={}
-  for i=0,b[1]-1 do
-   local k=2+i*24
-   add(br.ev,{b[k],b[k+1],txt(b,k+2,k+7),txt(b,k+8,k+23)})
-  end
+ elseif br.h then br.h(t,b)
  end
 end
 -- nearest other riders (group ride):

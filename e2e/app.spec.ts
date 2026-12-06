@@ -213,7 +213,7 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
   await press(page, 'ArrowDown', 6);
   await press(page, 'x'); // CONTINUE -> route (locked to the circuit)
   await press(page, 'x'); // START
-  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(2);
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(4);
   await expect.poll(() => page.evaluate(() => window.__zwoft?.host.crit.phase)).toBe(1); // warm-up
   await expect.poll(() => page.evaluate(() => window.__zwoft?.host.crit.race?.riders.size)).toBe(8);
   // seven bots in the rider slots, none of them the solo companions
@@ -251,7 +251,7 @@ test('a CRIT race room: the server fills the field with bots', async ({ page }) 
   await press(page, 'ArrowDown', 6);
   await press(page, 'x');
   await press(page, 'x'); // START
-  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(2);
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(4);
   await expect.poll(() => pin(page, 26)).toBe(2); // in the room
   await expect.poll(() => page.evaluate(() => window.__zwoft?.host.group?.racePhase)).toBe(1); // warm-up
   await expect.poll(() => pin(page, 27)).toBe(7); // seven bots

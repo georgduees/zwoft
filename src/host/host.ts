@@ -341,7 +341,8 @@ export class Host {
         this.mailbox.send(H2C.HELLO, [PROTOCOL_VERSION, first ? 1 : 0]);
         SENSOR_KINDS.forEach((k, i) => { if (this.devices[k].state !== DeviceState.NONE) this.sendDevice(i, this.devices[k]); });
         this.controllers.forEach((c, slot) => { if (c.state !== DeviceState.NONE) this.sendDevice(CONTROLLER_KIND + slot, c); });
-        this.group?.hello(payload[0] === CartId.RIDE, payload[0] === CartId.MENU);
+        // the ride and the race cart both ride (the race cart: crit and race rooms)
+        this.group?.hello(payload[0] === CartId.RIDE || payload[0] === CartId.RACE, payload[0] === CartId.MENU);
         // companions join a new solo ride once it rolls
         this.wantCompanions = payload[0] === CartId.RIDE && this.options.companions !== false;
         this.rideHelloAt = this.now();

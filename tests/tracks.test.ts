@@ -6,8 +6,9 @@ describe('tracks', () => {
   it('match the cart\'s routes (cart/zwoft/common.lua)', () => {
     const lua = fs.readFileSync(new URL('../cart/zwoft/common.lua', import.meta.url), 'utf8');
     const block = lua.slice(lua.indexOf('local routes={'), lua.indexOf('}}', lua.indexOf('local routes={')) + 2);
-    const cart = [...block.matchAll(/\{n="([^"]+)",k=([\d.]+),a=([\d.]+),f=([\d.]+)/g)].map((m) => ({ name: m[1], km: +m[2]!, a: +m[3]!, f: +m[4]! }));
-    expect(cart).toEqual(TRACKS.map(({ name, km, a, f }) => ({ name, km, a, f })));
+    const cart = [...block.matchAll(/\{n="([^"]+)",k=([\d.]+),a=([\d.]+),f=([\d.]+)(,c=1)?/g)].map((m) => ({ name: m[1], km: +m[2]!, a: +m[3]!, f: +m[4]!, crit: !!m[5] }));
+    // c=1: a crit track, ridden in the race cart
+    expect(cart).toEqual(TRACKS.map(({ name, km, a, f, crit }) => ({ name, km, a, f, crit: !!crit })));
   });
 
   it('know the crit tracks and their grade', () => {

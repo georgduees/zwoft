@@ -21,7 +21,7 @@ if (!fs.readFileSync(path.join(cartDir, 'zwoft.p8'), 'utf8').includes('\n__label
   throw new Error('cart/zwoft.p8 has no label: run node scripts/make-label.mjs first');
 }
 
-execFileSync('pico8', ['-x', 'zwoft.p8', '-export', `${path.join(tmp, 'zwoft.html')} zwoft-ride.p8 zwoft-sum.p8`], {
+execFileSync('pico8', ['-x', 'zwoft.p8', '-export', `${path.join(tmp, 'zwoft.html')} zwoft-ride.p8 zwoft-race.p8 zwoft-sum.p8`], {
   cwd: cartDir, stdio: 'inherit', timeout: 120_000,
 });
 for (const file of ['zwoft.html', 'zwoft.js']) {

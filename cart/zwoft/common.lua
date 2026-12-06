@@ -8,7 +8,7 @@ local routes={
  {n="PIXEL PARK LOOP",k=12.3,a=1,f=.9},
  {n="HARBOR FLATS",k=20,a=.25,f=.5},
  {n="SUMMIT STEPS",k=6.5,a=2.2,f=.35},
- {n="CRIT CIRCUIT",k=1.6,a=.6,f=2}}
+ {n="CRIT CIRCUIT",k=1.6,a=.6,f=2,c=1}}
 -- workouts: name,"minutes,%ftp,..."
 local wks={
  {"4X10 SWEETSPOT","10,55,10,90,5,50,10,90,5,50,10,90,5,50,10,90,5,50"},
