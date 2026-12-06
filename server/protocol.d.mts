@@ -2,6 +2,8 @@ export const NET_VERSION: number;
 export const MsgType: { JOIN: 1; STATE: 2; LEAVE: 3; USE: 4; WELCOME: 0x81; PEER: 0x82; GONE: 0x83; PEER_STATE: 0x84; ERROR: 0x85; RACE: 0x86; RESULT: 0x87; RULES: 0x88; TACKS: 0x89; ORDER: 0x8a; PULL: 0x8b; REPAIR: 0x8c };
 export const ErrorCode: { VERSION: 1; FULL: 2; BAD: 3; NOT_FOUND: 4 };
 export const StateFlag: { PAUSED: 1 };
+export function laneFlags(lane: number | null | undefined): number;
+export function laneOfFlags(flags: number): number | undefined;
 export const CODE_LEN: number;
 export const NAME_MAX: number;
 

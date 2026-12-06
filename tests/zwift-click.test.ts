@@ -53,7 +53,17 @@ describe('ControllerInput', () => {
     input.update(1, with_({ y: true }), 0);
     input.update(1, with_({ y: true }), 5);
     input.update(1, with_({ z: true }), 10);
-    expect(input.takeEvents(10)).toEqual([InputEvent.Y, InputEvent.Z]);
+    expect(input.takeEvents(10)).toEqual([InputEvent.Y]);
+    input.update(1, with_({}), 100); // Z counts on release
+    expect(input.takeEvents(100)).toEqual([InputEvent.Z]);
+  });
+
+  it('reports Z held as a push, without a tap', () => {
+    const input = new ControllerInput();
+    input.update(0, with_({ z: true }), 0);
+    expect(input.takeEvents(HOLD_MS)).toEqual([InputEvent.Z_HOLD]);
+    input.update(0, with_({}), HOLD_MS + 50);
+    expect(input.takeEvents(HOLD_MS + 50)).toEqual([]);
   });
 });
 

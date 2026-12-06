@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-06
+
+### Added
+- Lanes in races: three lanes (← / →, Click +/- held; keyboard shifting
+  in races is 🅾️ + ← / →). Tacks lie on the lane of whoever dropped
+  them and hit only that lane; they flash `TACKS!` within 40 m on yours,
+  and switching off them in the last 2 s is a dodge (+250 J PULL bank).
+- Slipstream and PULL by lane: full on your lane, half from the next.
+- Pushing: alongside a rider on the next lane, hold ⬇️ or the Click's Z;
+  they get +15 % power, you give 15 %, and neither can switch lanes
+  until you come apart (or 12 s).
+- Bots follow wheels across lanes and dodge tacks by level.
+
+### Changed
+- The Click's Z button fires on release (a long press pushes).
+- The spectator page reads the lane-tagged tacks.
+- zwoft-api 0.8.0: lanes from the state flags, lane-tagged tacks.
+
 ## [0.11.0] - 2026-12-06
 
 ### Changed

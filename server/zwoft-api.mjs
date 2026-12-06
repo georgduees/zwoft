@@ -34,7 +34,7 @@ import { NET_VERSION } from './protocol.mjs';
 import { Rooms } from './rooms.mjs';
 import { acceptWebSocket } from './websocket.mjs';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 /** ping interval; connections silent for 3 intervals are dropped */
 export const PING_MS = 20_000;
 const MAX_UPLOAD = 25 * 1024 * 1024;

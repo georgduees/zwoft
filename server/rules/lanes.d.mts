@@ -1,0 +1,10 @@
+import type { CritEvent, CritRace, CritRider, Hazard } from '../crit.mjs';
+export const LANES: { n: number; dodgeS: number; dodgeJ: number; push: { m: number; endM: number; maxS: number } };
+export function laneWeight(a: number | null | undefined, b: number | null | undefined): number;
+export function tackWire(h: { m: number; lane: number }): number;
+export function tackOf(v: number): { m: number; lane: number };
+export function setLane(race: CritRace, id: number, lane: number): boolean;
+export function overTacks(race: CritRace, r: CritRider, h: Hazard): 'hit' | 'dodge' | null;
+export function pushTarget(race: CritRace, id: number): CritRider | null;
+export function push(race: CritRace, id: number): CritEvent[];
+export function pushes(race: CritRace): CritEvent[];

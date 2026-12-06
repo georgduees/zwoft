@@ -24,6 +24,7 @@ export const PIN = {
   TARGET_POWER: 19, // C u16 LE, ERG target watts
   SCENE: 21, // C Scene
   GEAR: 22, // C virtual gear 1..24, 0 = virtual shifting off
+  LANE: 23, // C race lane + 1 (1 left .. 3 right), 0 = no lanes
   RIDER_POWER: 24, // C u16 LE, watts the cart rides with (measured or demo)
   // group ride, host -> cart
   NET: 26, // H NetStatus of the group ride
@@ -46,10 +47,14 @@ export const MAILBOX = {
   MORE: 0x80,
 } as const;
 
-/** One rider slot: id (0 = empty), jersey, distance to you s16 LE in decimeters (+ = ahead), W/kg * 10, cadence / 2 (bits 0-6) | RiderFlag. */
+/** One rider slot: id (0 = empty), jersey (bits 0-5) | (lane + 1) << 6 (0 = no lane), distance to you s16 LE in decimeters (+ = ahead), W/kg * 10, cadence / 2 (bits 0-6) | RiderFlag. */
 export const RIDER_SLOTS = 6;
 export const RIDER_BYTES = 6;
 export const RiderFlag = { PAUSED: 0x80 } as const;
+/** Slot byte 1: jersey and lane (0-2, undefined = none). */
+export const slotJersey = (jersey: number, lane?: number): number => (jersey & 63) | (lane === undefined || lane < 0 ? 0 : ((lane + 1) & 3) << 6);
+/** Your lane from the cart (0-2), undefined outside races. */
+export const cartLane = (gpio: Gpio): number | undefined => { const v = gpio[PIN.LANE] ?? 0; return v >= 1 && v <= 3 ? v - 1 : undefined; };
 export const NetStatus = { OFF: 0, CONNECTING: 1, JOINED: 2, ERROR: 3, INVITE: 4 } as const;
 /** C2H.ROOM actions */
 export const RoomAction = { JOIN: 1, LEAVE: 2, LOBBY: 3 } as const;
@@ -91,7 +96,7 @@ export const C2H = {
 } as const;
 
 /** C2H.CRIT actions */
-export const CritAction = { START: 1, USE: 2, STOP: 3, FX: 4, PUMP: 5, THROW: 6 } as const;
+export const CritAction = { START: 1, USE: 2, STOP: 3, FX: 4, PUMP: 5, THROW: 6, PUSH: 7 } as const;
 
 /** Host -> cart message types. */
 export const H2C = {
