@@ -7,14 +7,16 @@
 //   refill(humans)        between races: bots fill the field up
 //   step(dtS, humans)     moves on; returns the referee's events, the result
 //                         when a race just ended, the tacks when they changed
-//   act(id, action, q)    a person's USE (0 item/BOOST, 1 pump, 2 throw tube)
+//   act(id, action, q)    a person's USE (0 item/BOOST, 1 pump, 2 throw tube,
+//                         3 push on/off)
+//   setLane(id, lane)     a person's lane (0-2)
 //   updates(id)           RACE / PULL / REPAIR for that person, only on change
 //   watchState()          RACE as spectators see it
 
 import { CritRace, Phase, leftWire } from './crit.mjs';
 import { CritBots, FIELD } from './crit-bots.mjs';
 
-export const Action = { USE: 0, PUMP: 1, THROW: 2 };
+export const Action = { USE: 0, PUMP: 1, THROW: 2, PUSH: 3 };
 
 export class CritCore {
   /**
@@ -56,7 +58,7 @@ export class CritCore {
     const race = this.race;
     this.t += dtS;
     const at = [...humans.values()];
-    this.bots.tick(dtS, at);
+    this.bots.tick(dtS, at, [...humans.keys()].map((id) => race.riders.get(id)?.lane));
     const before = race.phase;
     const events = race.tick(this.t, new Map([...humans, ...this.bots.list.map((b) => [b.id, b.m])]));
     events.push(...this.bots.useItems(at));
@@ -68,8 +70,14 @@ export class CritCore {
     return { events, result, tacks: changed ? tacks : null };
   }
 
-  /** A person's USE: 0 the item (or BOOST), 1 a pump stroke, 2 throw the spare tube; q = timing 0-2. */
+  /** A person's lane (0 left .. 2 right); ignored while pushing or pushed. */
+  setLane(id, lane) {
+    return this.race.setLane(id, lane);
+  }
+
+  /** A person's USE: 0 the item (or BOOST), 1 a pump stroke, 2 throw the spare tube, 3 push on/off; q = timing 0-2. */
   act(id, action = Action.USE, q = 0) {
+    if (action === Action.PUSH) return this.race.push(id);
     if (action === Action.PUMP) return this.race.pump(id, q);
     if (action === Action.THROW) return this.race.throwTube(id, q);
     return this.race.use(id);

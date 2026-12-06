@@ -3,6 +3,7 @@
 // item spends the bank as BOOST.
 
 import { Fx } from '../crit-defs.mjs';
+import { laneWeight } from './lanes.mjs';
 
 /**
  * PULL: who gives slipstream earns half of the watts the rider on his
@@ -13,7 +14,8 @@ export const PULL = { maxM: 4, share: 0.5, capJ: 1500, minJ: 250, rateW: 62.5, c
 
 /**
  * Slipstream bookkeeping: every rider on a wheel (up to pull.maxM) saves
- * aero watts; the rider in front banks pull.share of them.
+ * aero watts (full on the same lane, half from the next); the rider in
+ * front banks pull.share of them.
  */
 export function pulls(race, field, from, dtS) {
   const P = PULL;
@@ -26,11 +28,11 @@ export function pulls(race, field, from, dtS) {
     let front = null;
     for (const o of live) {
       const gap = o.m - f.m;
-      if (o !== f && gap > 0 && gap <= P.maxM && (!front || gap < front.m - f.m)) front = o;
+      if (o !== f && gap > 0 && gap <= P.maxM && laneWeight(o.lane, f.lane) > 0 && (!front || gap < front.m - f.m)) front = o;
     }
     if (!front) continue;
     const gap = front.m - f.m;
-    const savedW = 0.5 * 1.225 * P.cda * v ** 3 * 0.25 * Math.exp(-Math.max(gap - 0.5, 0) / 6);
+    const savedW = 0.5 * 1.225 * P.cda * v ** 3 * 0.25 * Math.exp(-Math.max(gap - 0.5, 0) / 6) * laneWeight(front.lane, f.lane);
     front.bank = Math.min(P.capJ, (front.bank ?? 0) + P.share * savedW * dtS);
     front.towing++;
   }

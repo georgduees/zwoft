@@ -72,7 +72,8 @@ describe('CRIT referee', () => {
 
   it('tacks give the next rider a flat; a shield protects and also repairs', () => {
     const { race, step } = racing();
-    step(1, [[1, 100], [2, 90]]);
+    race.setLane(2, 1); // behind on the same lane
+    step(5, [[1, 100], [2, 90]]);
     race.riders.get(1)!.item = Item.TACKS;
     expect(race.use(1)[0]).toMatchObject({ kind: 'use', item: Item.TACKS });
     const hit = step(1, [[1, 105], [2, 95]]);
@@ -86,6 +87,44 @@ describe('CRIT referee', () => {
     expect(step(1, [[1, 110], [2, 100]]).some((e) => e.kind === 'hit')).toBe(false);
     step(CRIT.fxS[Fx.SHIELD]! + 1, [[1, 120], [2, 101]]);
     expect(race.fxOf(2)).toBe(0);
+  });
+
+  it('tacks lie on one lane: other lanes ride past, switching off just in time is a dodge', () => {
+    const { race, step } = racing();
+    race.join(3, { name: 'C' });
+    race.riders.get(3)!.racing = true;
+    race.setLane(2, 1);
+    step(5, [[1, 100], [2, 80], [3, 80]]);
+    race.setLane(3, 0); // two lanes over long before
+    race.riders.get(1)!.item = Item.TACKS;
+    race.use(1); // at 92, lane 1
+    expect(race.tacks).toEqual([92 + 16384]);
+    step(5, [[1, 110], [2, 85], [3, 85]]);
+    race.setLane(2, 2); // swerves off just before
+    const past = step(1, [[1, 120], [2, 95], [3, 95]]);
+    expect(past).toContainEqual({ kind: 'dodge', id: 2, by: 1 });
+    expect(past.some((e) => e.kind === 'hit' || (e.kind === 'dodge' && e.id === 3))).toBe(false);
+    expect(race.riders.get(2)!.bank).toBe(CRIT.lanes.dodgeJ);
+    expect(race.tacks).toHaveLength(1); // still there for the next one
+  });
+
+  it('pushing: alongside on the next lane, both locked in their lanes, it ends when apart', () => {
+    const { race, step } = racing();
+    race.setLane(2, 2);
+    step(5, [[1, 100], [2, 101]]);
+    expect(race.pushTarget(1)?.id).toBe(2);
+    expect(race.push(1)).toEqual([{ kind: 'push', id: 1, to: 2 }]);
+    expect(race.fxOf(1) & Fx.PUSHING).toBe(Fx.PUSHING);
+    expect(race.fxOf(2) & Fx.PUSHED).toBe(Fx.PUSHED);
+    expect(race.setLane(1, 0)).toBe(false);
+    expect(race.setLane(2, 1)).toBe(false);
+    expect(step(1, [[1, 105], [2, 106]]).some((e) => e.kind === 'pushEnd')).toBe(false);
+    expect(step(1, [[1, 108], [2, 115]])).toContainEqual({ kind: 'pushEnd', id: 1, to: 2 });
+    expect(race.fxOf(1) | race.fxOf(2)).toBe(0);
+    expect(race.setLane(1, 0)).toBe(true);
+    // two lanes apart: nobody to push
+    step(1, [[1, 116], [2, 116]]);
+    expect(race.push(1)).toEqual([]);
   });
 
   it('wind hits the leader, not yourself', () => {
@@ -251,7 +290,8 @@ describe('CRIT on the host', () => {
     host.crit.use();
     frames(10);
     const tacks = got.filter((g) => g.type === H2C.TACKS).at(-1)!.payload;
-    expect(tacks).toEqual([1, (500 - CRIT.tacksBackM) & 0xff, (500 - CRIT.tacksBackM) >> 8]);
+    const wire = 500 - CRIT.tacksBackM + 1 * 16384; // you ride in the middle lane
+    expect(tacks).toEqual([1, wire & 0xff, wire >> 8]);
     expect(host.recorder!.ride!.laps).toEqual([2]); // the race starts a lap after the warm-up
   });
 });

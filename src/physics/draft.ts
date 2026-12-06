@@ -19,9 +19,13 @@ export function draftFor(gapM: number): number {
   return DRAFT_MAX * Math.exp(-Math.max(gapM - 0.5, 0) / DRAFT_LENGTH_M);
 }
 
-/** Drag saved behind riders at the given gaps (m, + = ahead of you). */
-export function draftFactor(gapsM: number[]): number {
-  const shares = gapsM.map(draftFor).filter((d) => d > 0).sort((a, b) => b - a);
+/**
+ * Drag saved behind riders at the given gaps (m, + = ahead of you);
+ * `weights` per rider: how much of their slipstream reaches you (lanes:
+ * 1 same lane, 0.5 the next, 0 two lanes over; default 1).
+ */
+export function draftFactor(gapsM: number[], weights?: number[]): number {
+  const shares = gapsM.map((g, i) => draftFor(g) * (weights?.[i] ?? 1)).filter((d) => d > 0).sort((a, b) => b - a);
   if (!shares.length) return 0;
   return Math.min((shares[0] as number) + DRAFT_GROUP_BONUS * (shares.length - 1), DRAFT_CAP);
 }

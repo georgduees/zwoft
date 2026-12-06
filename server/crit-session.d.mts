@@ -1,7 +1,7 @@
 import type { CritEvent, CritRace } from './crit.mjs';
 import type { Bot, CritBots } from './crit-bots.mjs';
 
-export const Action: { USE: 0; PUMP: 1; THROW: 2 };
+export const Action: { USE: 0; PUMP: 1; THROW: 2; PUSH: 3 };
 export type Update = ['race' | 'pull' | 'repair', number[]];
 
 export class CritCore {
@@ -15,6 +15,7 @@ export class CritCore {
   leave(id: number): void;
   refill(humans: number): { added: Bot[]; removed: number[] };
   step(dtS: number, humans: Map<number, number>): { events: CritEvent[]; result: number[] | null; tacks: number[] | null };
+  setLane(id: number, lane: number): boolean;
   act(id: number, action?: number, q?: number): CritEvent[];
   raceState(id: number): number[];
   updates(id: number): Update[];

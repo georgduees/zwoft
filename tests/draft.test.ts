@@ -28,3 +28,12 @@ describe('slipstream', () => {
     expect(kmh(sheltered) - kmh(solo)).toBeGreaterThan(2.5);
   });
 });
+
+describe('slipstream by lane', () => {
+  it('counts fully on your lane, half from the next, nothing two lanes over', () => {
+    const one = draftFactor([2]);
+    expect(draftFactor([2], [1])).toBe(one);
+    expect(draftFactor([2], [0.5])).toBeCloseTo(one / 2, 10);
+    expect(draftFactor([2], [0])).toBe(0);
+  });
+});

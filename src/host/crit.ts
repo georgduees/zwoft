@@ -12,7 +12,8 @@ import { Fx, Phase, type CritEvent, type CritRace } from '../../server/crit.mjs'
 import { Action, CritCore } from '../../server/crit-session.mjs';
 import { DRAFT_CAP, REF, draftFactor, fxGrade, fxPower, type CritBots } from '../../server/crit-bots.mjs';
 import { writeS16 } from '../bridge/live';
-import { H2C, PIN, RIDER_BYTES, RIDER_SLOTS, Scene, type Gpio } from '../bridge/layout';
+import { H2C, PIN, RIDER_BYTES, RIDER_SLOTS, Scene, cartLane, slotJersey, type Gpio } from '../bridge/layout';
+import { laneWeight } from '../../server/rules/lanes.mjs';
 import { encodeText, type Mailbox } from '../bridge/mailbox';
 import type { RiderProfile } from '../physics/ride';
 import { readDistanceM, tacksPayload } from './group';
@@ -80,6 +81,11 @@ export class CritSession {
     if (this.core) this.report(this.core.act(ME, Action.USE));
   }
 
+  /** Push the rider alongside on the next lane, or stop (C2H.CRIT PUSH). */
+  push(): void {
+    if (this.core) this.report(this.core.act(ME, Action.PUSH));
+  }
+
   /** A pump stroke (1) or a tube thrown (2), q = timing 0 miss .. 2 perfect. */
   repairAction(action: number, q: number): void {
     if (this.core) this.report(this.core.act(ME, action, q));
@@ -96,6 +102,8 @@ export class CritSession {
     const core = this.core;
     if (!core) return;
     this.myM = readDistanceM(this.gpio);
+    const lane = cartLane(this.gpio);
+    if (lane !== undefined) core.setLane(ME, lane);
     if (scene === Scene.RIDING && dtS > 0) {
       const { events, result, tacks } = core.step(dtS, new Map([[ME, this.myM]]));
       this.report(events);
@@ -125,6 +133,9 @@ export class CritSession {
       else if (e.kind === 'fixed' && e.id === ME) this.toast('fixed! go');
       else if (e.kind === 'throw' && e.id === ME) this.toast(e.hit ? `tube to ${this.nameOf(e.to)}!` : 'tube missed');
       else if (e.kind === 'throw' && e.to === ME && e.hit) this.toast(`${this.nameOf(e.id)} threw you a tube`);
+      else if (e.kind === 'dodge' && e.id === ME) this.toast('dodged! +pull');
+      else if (e.kind === 'push' && e.to === ME) this.toast(`${this.nameOf(e.id)} pushes you`);
+      else if (e.kind === 'pushEnd' && (e.id === ME || e.to === ME)) this.toast('push over');
     }
   }
 
@@ -133,17 +144,19 @@ export class CritSession {
   }
 
   private writeSlots(scene: number): void {
-    const near = (this.bots?.list ?? []).map((b) => ({ b, rel: b.m - this.myM })).sort((x, y) => Math.abs(x.rel) - Math.abs(y.rel));
+    const race = this.race;
+    const myLane = race?.riders.get(ME)?.lane;
+    const near = (this.bots?.list ?? []).map((b) => ({ b, rel: b.m - this.myM, lane: race?.riders.get(b.id)?.lane })).sort((x, y) => Math.abs(x.rel) - Math.abs(y.rel));
     for (let i = 0; i < RIDER_SLOTS; i++) {
       const at = PIN.RIDERS + i * RIDER_BYTES;
       const n = near[i];
       if (!n) { this.gpio[at] = 0; continue; }
       this.gpio[at] = n.b.id;
-      this.gpio[at + 1] = n.b.jersey;
+      this.gpio[at + 1] = slotJersey(n.b.jersey, n.lane);
       writeS16(this.gpio, at + 2, n.rel * 10);
       this.gpio[at + 4] = Math.min(255, Math.round(n.b.powerW / n.b.kg * 10));
       this.gpio[at + 5] = scene === Scene.RIDING && n.b.v > 0.5 ? Math.round(n.b.cadence / 2) : 0;
     }
-    this.draft = scene !== Scene.RIDING ? 0 : this.fx & Fx.DRAFT ? DRAFT_CAP : draftFactor(near.map((n) => n.rel));
+    this.draft = scene !== Scene.RIDING ? 0 : this.fx & Fx.DRAFT ? DRAFT_CAP : draftFactor(near.map((n) => n.rel), near.map((n) => laneWeight(n.lane, myLane)));
   }
 }

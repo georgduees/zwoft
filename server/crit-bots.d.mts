@@ -13,7 +13,7 @@ export interface Body { mass: number; cda: number }
 export function cdaOf(kg: number, cm: number, aero?: number): number;
 export function bodyOf(kg: number, cm: number, bikeKg?: number, aero?: number): Body;
 export function stepSpeed(v: number, powerW: number, gradePct: number, draft: number, dtS: number, body?: Body): number;
-export function draftFactor(gaps: number[]): number;
+export function draftFactor(gaps: number[], weights?: number[]): number;
 export function fxPower(fx: number): number;
 export function fxGrade(fx: number): number;
 
@@ -45,7 +45,8 @@ export class CritBots {
   list: Bot[];
   t: number;
   fill(n: number): { added: Bot[]; removed: number[] };
-  tick(dtS: number, humans: number[]): void;
+  /** `humanLanes`: the people's lanes, in the order of `humans` */
+  tick(dtS: number, humans: number[], humanLanes?: (number | undefined)[]): void;
   useItems(humans: number[]): CritEvent[];
 }
 export { CRIT } from './crit.mjs';

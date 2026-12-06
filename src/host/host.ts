@@ -372,6 +372,10 @@ export class Host {
           if (this.crit.active) this.crit.repairAction(action, payload[1] ?? 0);
           else this.group?.client.use(action, payload[1] ?? 0);
         }
+        else if (payload[0] === CritAction.PUSH) {
+          if (this.crit.active) this.crit.push();
+          else this.group?.client.use(3);
+        }
         else if (payload[0] === CritAction.STOP) this.crit.stop();
         else if (payload[0] === CritAction.FX) this.itemFx = payload[1] !== 0;
         break;

@@ -12,6 +12,7 @@
 import { Fx, Item, Phase } from './crit-defs.mjs';
 import * as pull from './rules/pull.mjs';
 import * as repair from './rules/repair.mjs';
+import * as lanes from './rules/lanes.mjs';
 import { trackOf } from './tracks.mjs';
 
 export { Fx, Item, Phase };
@@ -42,6 +43,8 @@ export const CRIT = {
   pull: pull.PULL,
   /** flats and their repair (rules/repair.mjs) */
   repair: repair.REPAIR,
+  /** lanes, dodging, pushing (rules/lanes.mjs) */
+  lanes: lanes.LANES,
 };
 
 /** Item odds by place: front (first third), middle, back. Order: TURBO, TACKS, SHIELD, DRAFT, WIND. */
@@ -91,8 +94,6 @@ export class CritRace {
     this.firstHuman = null;
     /** finishing order of the last race: ids */
     this.result = [];
-    /** (id) => true: this rider rides around tacks (skilled bots set it) */
-    this.dodge = () => false;
     /** (id) => true: this rider pedals (fixing a flat on the spot); the room or host sets it from cadence */
     this.pedaling = () => true;
   }
@@ -100,7 +101,9 @@ export class CritRace {
   /** Adds a rider; joining during a race means warming up until the next start. */
   join(id, { name = '', bot = false } = {}) {
     const racing = this.phase === Phase.RACE;
-    this.riders.set(id, { id, name, bot, m: 0, item: Item.NONE, fx: new Map(), finished: null, racing: !racing, tubes: CRIT.repair.tubes, flat: null });
+    // people start in the middle lane, bots spread over the three
+    const lane = bot ? id % lanes.LANES.n : 1;
+    this.riders.set(id, { id, name, bot, m: 0, item: Item.NONE, fx: new Map(), finished: null, racing: !racing, tubes: CRIT.repair.tubes, flat: null, lane, laneFrom: lane, laneT: -Infinity, push: null });
     if (this.phase === Phase.OFF) this.setPhase(Phase.WARMUP, CRIT.warmupS);
   }
 
@@ -185,11 +188,15 @@ export class CritRace {
           }
         }
       }
-      // tacks on the road
+      // tacks on the road: only on their lane; just off it is a dodge
       for (const h of this.hazards) {
         if (!h.gone && h.by !== r.id && h.m > before && h.m <= m) {
-          // a rider who spots them rides around; they stay for the next
-          if (this.dodge(r.id)) continue;
+          const over = lanes.overTacks(this, r, h);
+          if (over === 'dodge') {
+            r.bank = Math.min(CRIT.pull.capJ, (r.bank ?? 0) + CRIT.lanes.dodgeJ);
+            events.push({ kind: 'dodge', id: r.id, by: h.by });
+          }
+          if (over !== 'hit') continue;
           h.gone = true;
           if (this.fxOf(r.id) & Fx.SHIELD || this.t < (r.graceUntil ?? -Infinity)) continue;
           this.puncture(r);
@@ -207,6 +214,7 @@ export class CritRace {
       }
     }
     this.hazards = this.hazards.filter((h) => !h.gone && h.until > this.t);
+    events.push(...lanes.pushes(this));
     this.pulls(field, from, dtS);
     events.push(...this.repairs(field, from, dtS));
     const done = field.every((r) => r.finished !== null || r.bot)
@@ -234,6 +242,12 @@ export class CritRace {
   throwTarget(id) { return repair.throwTarget(this, id); }
   /** You throw your spare tube (timing: q 0 misses). */
   throwTube(id, q) { return repair.throwTube(this, id, q); }
+  /** A rider switches lanes (0-2); not while pushing or pushed. */
+  setLane(id, lane) { return lanes.setLane(this, id, lane); }
+  /** Starts or stops pushing the rider alongside on the next lane. */
+  push(id) { return lanes.push(this, id); }
+  /** The rider you could push now, or null. */
+  pushTarget(id) { return lanes.pushTarget(this, id); }
   /** Repair state for the HUD: flat % (255 = no flat), spare tubes, 1 if you can throw a tube now. */
   repairOf(id) { return repair.repairOf(this, id); }
 
@@ -245,7 +259,7 @@ export class CritRace {
     this.firstHuman = null;
     this.hazards = [];
     for (const r of this.riders.values()) {
-      Object.assign(r, { m: 0, item: Item.NONE, finished: null, racing: true, bank: 0, towing: 0, tubes: CRIT.repair.tubes, flat: null });
+      Object.assign(r, { m: 0, item: Item.NONE, finished: null, racing: true, bank: 0, towing: 0, tubes: CRIT.repair.tubes, flat: null, push: null });
       r.fx.clear();
     }
   }
@@ -262,9 +276,9 @@ export class CritRace {
     return Item.TURBO;
   }
 
-  /** Tacks still on the road: race metres. */
+  /** Tacks still on the road, wire form: race metres + lane × 16384 (rules/lanes.mjs tackOf). */
   get tacks() {
-    return this.hazards.filter((h) => !h.gone && h.until > this.t).map((h) => h.m);
+    return this.hazards.filter((h) => !h.gone && h.until > this.t).map(lanes.tackWire);
   }
 
   give(r, fx) {
@@ -289,7 +303,7 @@ export class CritRace {
       r.fx.delete(Fx.WIND);
       this.give(r, Fx.SHIELD);
     } else if (item === Item.TACKS) {
-      this.hazards.push({ m: r.m - CRIT.tacksBackM, by: id, until: this.t + CRIT.tacksS, gone: false });
+      this.hazards.push({ m: r.m - CRIT.tacksBackM, lane: r.lane, by: id, until: this.t + CRIT.tacksS, gone: false });
     } else if (item === Item.WIND) {
       const leader = this.order().map((i) => this.riders.get(i)).find((o) => o.racing && o.finished === null);
       if (leader && leader.id !== id && !(this.fxOf(leader.id) & Fx.SHIELD)) {
