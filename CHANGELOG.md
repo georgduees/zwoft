@@ -11,11 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Flats are repaired, not timed: you stand, the trainer goes light; pedal
-  on the spot (15 s with the spare tube, 30 s patching) and pump with a
+  on the spot (10 s with the spare tube, 20 s patching, then 10 s
+  without a new flat) and pump with a
   timing game (good strokes ~3-4 s). Riders stopped beside you help;
   riding past you can throw your spare tube with a timing click (a hit
   gives them a tube and you PULL bank). Bots stop, pump and sometimes
   throw.
+
+### Changed
+- Tacks are rarer in the item boxes (front 2 in 10, middle 1 in 10).
+- A CRIT closes 60 s (was 45 s) after the first person finishes.
 
 ### Fixed
 - The cart now carries the 0.9.0 cart changes (BOT LEVEL setting, PULL
