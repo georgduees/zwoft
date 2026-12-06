@@ -57,12 +57,13 @@ export default defineConfig({
   define: { __ZWOFT_VERSION__: JSON.stringify(pkg.version) },
   build: {
     target: 'es2022',
-    // the game and the hardware debug page (debug.html)
+    // the game, the hardware debug page, the ride page and the spectator page
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         debug: fileURLToPath(new URL('./debug.html', import.meta.url)),
         ride: fileURLToPath(new URL('./ride.html', import.meta.url)),
+        watch: fileURLToPath(new URL('./watch.html', import.meta.url)),
       },
     },
   },

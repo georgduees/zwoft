@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Watch live (`watch.html`): public rooms to pick, or `watch.html#CODE`
+  for any room. The course with every rider on it, standings with gap,
+  lap, speed and W/kg, race phase and result, for group rides and crit
+  races. In a room the game shows the spectator link (bottom left); the
+  start page links the watch page. Spectators are invisible to the
+  riders (room protocol: JOIN WATCH flag, ORDER; zwoft-api 0.3.3).
+
 ## [0.7.2] - 2026-12-06
 
 ### Fixed

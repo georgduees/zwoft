@@ -3,7 +3,7 @@
 
 import type { BluetoothLike, SensorKind } from './ble/devices';
 import type { MockClick, MockLog, MockRadio } from './ble/mock';
-import { DeviceState } from './bridge/layout';
+import { DeviceState, NetStatus } from './bridge/layout';
 import { recoverRides } from './record/recorder';
 import { summarize, type Ride } from './record/ride';
 import { IndexedDbRideStore, MemoryRideStore, type RideStore } from './record/store';
@@ -294,6 +294,17 @@ if (pollGamepads) {
   };
 }
 window.__zwoft = { host, gpio, mockLog, mockClick, mockRadio };
+// in a room: a link for spectators (watch.html), not for the in-page mock rooms
+const watchEl = $('#zw-watch') as HTMLAnchorElement | null;
+setInterval(() => {
+  const client = host.group?.client;
+  const code = !mock && client?.status === NetStatus.JOINED ? client.code : '';
+  if (!watchEl || watchEl.dataset.code === code) return;
+  watchEl.dataset.code = code;
+  watchEl.hidden = !code;
+  watchEl.href = code ? `watch.html#${code}` : '';
+  watchEl.textContent = code ? `\u{1F441} spectators: watch #${code}` : '';
+}, 1000);
 setInterval(() => {
   const el = $('#zw-click-buttons');
   if (el && !$('#zw-start')?.hidden) el.textContent = host.input.pressedNames().join(' ').toUpperCase() || '–';

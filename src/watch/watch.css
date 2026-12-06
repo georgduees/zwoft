@@ -1,0 +1,16 @@
+[hidden] { display: none !important; }
+.status { display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; margin-bottom: 8px; }
+#phase { font-size: 20px; color: var(--acc); text-transform: uppercase; letter-spacing: 2px; }
+#phase.go { color: #00e436; }
+#rule, #riders { color: var(--sub); }
+#course { width: 100%; image-rendering: pixelated; display: block; border: 2px solid #000; background: #29adff; }
+.standings td { text-align: left; color: var(--txt); }
+.standings td.n { text-align: right; color: #ffec27; }
+.standings th { text-align: left; color: var(--sub); font-weight: normal; font-size: 12px; padding-right: 6px; }
+.standings tr.bot td { color: var(--sub); }
+.standings tr.done td:first-child::after { content: " ⚑"; }
+.dot { display: inline-block; width: 9px; height: 9px; border: 1px solid #000; margin-right: 6px; vertical-align: middle; }
+#rooms td:last-child a { color: var(--acc); }
+input { font: inherit; text-transform: uppercase; background: var(--bg); color: var(--txt); border: 2px solid #000; padding: 4px 8px; width: 9ch; }
+#result { margin: 0; padding-left: 26px; }
+#result li.you { color: var(--acc); }
