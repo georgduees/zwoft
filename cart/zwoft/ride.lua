@@ -195,13 +195,16 @@ local function crit_hud(s)
  for f in all(fxn) do
   if rc[8]&f[1]>0 then A.text(f[2],64,y,f[3],1) y+=7 end
  end
- local r=br.res
- if ph==4 and r then
-  tile(30,42,68,8+r[1]*6)
-  for i=2,#r do
-   local id=r[i]
-   A.text(i-1 ..". "..(id==0 and "YOU" or br.nm[id] or "?"),34,38+i*6,id==0 and ACC or TXT)
-  end
+end
+-- a text panel from the host (results,
+-- standings): '*' first = highlight
+local function panel()
+ local p=br.pn
+ if not p then return end
+ tile(30,p[1],68,4+#p[2]*6)
+ for i,l in ipairs(p[2]) do
+  local h=sub(l,1,1)=="*"
+  A.text(h and sub(l,2) or l,34,p[1]-3+i*6,h and ACC or TXT)
  end
 end
 local hz={0x5050,0x5a5a}
@@ -336,7 +339,7 @@ ui.use{p={
   init=function(s)
    -- route,workout,room code,public,crit
    local p=split(stat(6),",",false)
-   s.cr=p[5]=="1" br.race=nil br.res=nil br.tk=nil
+   s.cr=p[5]=="1" br.race=nil br.pn=nil br.tk=nil
    Z.rs=tonum(p[1]) or 1 Z.wk=tonum(p[2]) or 0
    s.gc=p[3]!="" and p[3] or nil
    if s.gc then
@@ -471,6 +474,7 @@ ui.use{p={
    end
    if s.hud==0 then hud_bottom(s) end
    if s.cr then crit_hud(s) end
+   panel()
   end},
  pause={
   modal=true,dark=true,

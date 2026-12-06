@@ -106,6 +106,7 @@ export const H2C = {
   RESULT: 0x09, // [count, ...rider ids in finishing order (0 = you)]
   TACKS: 0x0a, // [count, ...race metres u16 LE]  CRIT tacks on the road, on change
   PULL: 0x0c, // [bank %, riders on your wheel]  CRIT, on change
+  PANEL: 0x0e, // [top y, ...text lines separated by '\n', '*' first = highlighted]  a text panel; empty = hide
   REPAIR: 0x0d, // [flat % (255 none), spare tubes, 1 = you can throw a tube]  CRIT, on change
   EVENTS: 0x0b, // [count, then per event: route, minutes to start (0 = now), code (6), name (16, space padded)]  before LOBBY
 } as const;

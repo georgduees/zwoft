@@ -78,9 +78,10 @@ end
 -- 4 invite -> br.inv; route, id, code},
 -- 6 lobby {route,riders,code}, 7 rider name,
 -- 8 crit {phase,left,lap,laps,place,field,
--- item,fx}, 9 result {n,ids in order, 0=you},
+-- item,fx}, 9 result (the host shows it as a panel),
 -- 10 tacks, 11 events, 12 pull {bank %,towing},
--- 13 repair {flat % (255 none),tubes,can throw}
+-- 13 repair {flat % (255 none),tubes,can throw},
+-- 14 panel {top y,lines; '*' first = highlight}
 function br.msg(t,b)
  if t==1 then br.first=b[2]==1
  elseif t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
@@ -96,10 +97,10 @@ function br.msg(t,b)
   end
  elseif t==7 then br.nm[b[1]]=sub(txt(b,3),1,7)
  elseif t==8 then br.race=b
- elseif t==9 then br.res=b
  elseif t==10 then br.tk=b
  elseif t==12 then br.pl=b
  elseif t==13 then br.rp=b
+ elseif t==14 then br.pn=#b>0 and {b[1],split(txt(b,2),"\n",false)} or nil
  elseif t==11 then
   -- events: route, minutes, code, name
   br.ev={}

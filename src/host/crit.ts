@@ -16,6 +16,7 @@ import { H2C, PIN, RIDER_BYTES, RIDER_SLOTS, Scene, type Gpio } from '../bridge/
 import { encodeText, type Mailbox } from '../bridge/mailbox';
 import type { RiderProfile } from '../physics/ride';
 import { readDistanceM, tacksPayload } from './group';
+import { panelPayload, resultLines } from './panel';
 
 export const CRIT_BOT_ID0 = 210;
 /** you in the referee */
@@ -42,6 +43,8 @@ export class CritSession {
   /** Whether you pedal now (a flat is fixed on the spot). */
   pedaling = true;
   private myM = 0;
+  /** a panel (the result) is up */
+  private panel = false;
 
   constructor(
     private readonly gpio: Gpio,
@@ -99,6 +102,12 @@ export class CritSession {
       if (result) {
         const ids = result.slice(0, 26);
         this.mailbox.send(H2C.RESULT, [ids.length, ...ids]);
+        this.mailbox.send(H2C.PANEL, panelPayload(resultLines(result, ME, (id) => this.nameOf(id))));
+        this.panel = true;
+      }
+      if (this.panel && core.race.phase !== Phase.RESULT) {
+        this.mailbox.send(H2C.PANEL, []);
+        this.panel = false;
       }
       if (tacks) this.mailbox.send(H2C.TACKS, tacksPayload(tacks));
     }

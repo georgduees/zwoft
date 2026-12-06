@@ -3,12 +3,14 @@
 // into the GPIO rider slots and works out the slipstream for the physics.
 
 import { occurrences, startRooms, type Schedule } from '../../server/events.mjs';
+import { Phase } from '../../server/crit.mjs';
 import { StateFlag } from '../../server/protocol.mjs';
 import { writeS16 } from '../bridge/live';
 import { H2C, NetStatus, PIN, RIDER_BYTES, RIDER_SLOTS, RiderFlag, RoomAction, Scene, type Gpio } from '../bridge/layout';
 import { encodeText, type Mailbox } from '../bridge/mailbox';
 import { draftFactor } from '../physics/draft';
 import { RoomClient, type Peer } from '../net/room-client';
+import { panelPayload, resultLines } from './panel';
 import type { TransportFactory } from '../net/transport';
 
 export const SEND_EVERY_MS = 200;
@@ -86,6 +88,8 @@ export class GroupRide {
   draft = 0;
   invite: string | null;
   private lastSent = -Infinity;
+  /** the result panel is up */
+  private resultUp = false;
   private readonly now: () => number;
 
   constructor(private readonly gpio: Gpio, private readonly mailbox: Mailbox, private readonly options: GroupOptions) {
@@ -95,11 +99,22 @@ export class GroupRide {
       onStatus: () => this.sendStatus(),
       onPeer: (peer, joined) => this.peerChanged(peer, joined),
       // CRIT rooms: the server referees; the cart gets the same messages as against bots
-      onRace: (race) => this.mailbox.send(H2C.RACE, race),
+      onRace: (race) => {
+        this.mailbox.send(H2C.RACE, race);
+        // the result panel goes when the next warm-up starts
+        if (this.resultUp && race[0] !== Phase.RESULT) {
+          this.mailbox.send(H2C.PANEL, []);
+          this.resultUp = false;
+        }
+      },
       onTacks: (at) => this.mailbox.send(H2C.TACKS, tacksPayload(at)),
       onPull: (pct, towing) => this.mailbox.send(H2C.PULL, [pct, towing]),
       onRepair: (repair) => this.mailbox.send(H2C.REPAIR, repair),
-      onResult: (ids) => this.mailbox.send(H2C.RESULT, [Math.min(ids.length, 26), ...ids.slice(0, 26).map((id) => (id === this.client.id ? 0 : id))]),
+      onResult: (ids) => {
+        this.mailbox.send(H2C.RESULT, [Math.min(ids.length, 26), ...ids.slice(0, 26).map((id) => (id === this.client.id ? 0 : id))]);
+        this.mailbox.send(H2C.PANEL, panelPayload(resultLines(ids, this.client.id, (id) => this.client.peers.get(id)?.name ?? '?')));
+        this.resultUp = true;
+      },
     }, this.now);
   }
 
