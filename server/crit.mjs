@@ -11,7 +11,7 @@
 export const Phase = { OFF: 0, WARMUP: 1, COUNTDOWN: 2, RACE: 3, RESULT: 4 };
 export const Item = { NONE: 0, TURBO: 1, TACKS: 2, SHIELD: 3, DRAFT: 4, WIND: 5 };
 /** active effects, a bit each */
-export const Fx = { TURBO: 1, FLAT: 2, SHIELD: 4, DRAFT: 8, WIND: 16 };
+export const Fx = { TURBO: 1, FLAT: 2, SHIELD: 4, DRAFT: 8, WIND: 16, BOOST: 32 };
 
 export const CRIT = {
   lapM: 1600,
@@ -29,6 +29,12 @@ export const CRIT = {
   /** tacks land this far behind you and stay this long */
   tacksBackM: 8,
   tacksS: 60,
+  /**
+   * PULL: who gives slipstream earns half of the watts the rider on his
+   * wheel saves (J, up to capJ); USE with no item spends it all as BOOST
+   * (+25 % for bank / rateW seconds, at least minJ).
+   */
+  pull: { maxM: 4, share: 0.5, capJ: 1500, minJ: 250, rateW: 62.5, cda: 0.32 },
 };
 
 /** Item odds by place: front (first third), middle, back. Order: TURBO, TACKS, SHIELD, DRAFT, WIND. */
@@ -143,8 +149,11 @@ export class CritRace {
       else this.setPhase(Phase.WARMUP, CRIT.warmupS);
       if (this.phaseEnds !== Infinity) events.push({ kind: 'phase', phase: this.phase });
     }
+    const dtS = Math.max(0, t - (this.lastT ?? t));
+    this.lastT = t;
     if (this.phase !== Phase.RACE) return events;
     const field = [...this.riders.values()].filter((r) => r.racing);
+    const from = new Map(field.map((r) => [r.id, r.m]));
     for (const r of field) {
       const m = distances.get(r.id);
       if (m === undefined || r.finished !== null) continue;
@@ -182,6 +191,7 @@ export class CritRace {
       }
     }
     this.hazards = this.hazards.filter((h) => !h.gone && h.until > this.t);
+    this.pulls(field, from, dtS);
     const done = field.every((r) => r.finished !== null || r.bot)
       || (this.firstHuman !== null && this.t >= this.firstHuman + CRIT.closeS)
       || (this.firstFinish !== null && this.t >= this.firstFinish + CRIT.botCloseS);
@@ -194,6 +204,37 @@ export class CritRace {
     return events;
   }
 
+  /**
+   * Slipstream bookkeeping: every rider on a wheel (up to pull.maxM) saves
+   * aero watts; the rider in front banks pull.share of them.
+   */
+  pulls(field, from, dtS) {
+    const P = CRIT.pull;
+    const live = field.filter((r) => r.finished === null);
+    for (const r of live) r.towing = 0;
+    if (dtS <= 0) return;
+    for (const f of live) {
+      const v = (f.m - (from.get(f.id) ?? f.m)) / dtS;
+      if (v < 3) continue;
+      let front = null;
+      for (const o of live) {
+        const gap = o.m - f.m;
+        if (o !== f && gap > 0 && gap <= P.maxM && (!front || gap < front.m - f.m)) front = o;
+      }
+      if (!front) continue;
+      const gap = front.m - f.m;
+      const savedW = 0.5 * 1.225 * P.cda * v ** 3 * 0.25 * Math.exp(-Math.max(gap - 0.5, 0) / 6);
+      front.bank = Math.min(P.capJ, (front.bank ?? 0) + P.share * savedW * dtS);
+      front.towing++;
+    }
+  }
+
+  /** PULL state of a rider: bank 0-100 %, riders on the wheel now. */
+  pullOf(id) {
+    const r = this.riders.get(id);
+    return { pct: Math.round(((r?.bank ?? 0) / CRIT.pull.capJ) * 100), towing: r?.towing ?? 0 };
+  }
+
   /** GO: everybody in the field starts from the line. */
   start() {
     this.setPhase(Phase.RACE, 0);
@@ -202,7 +243,7 @@ export class CritRace {
     this.firstHuman = null;
     this.hazards = [];
     for (const r of this.riders.values()) {
-      Object.assign(r, { m: 0, item: Item.NONE, finished: null, racing: true });
+      Object.assign(r, { m: 0, item: Item.NONE, finished: null, racing: true, bank: 0, towing: 0 });
       r.fx.clear();
     }
   }
@@ -231,7 +272,15 @@ export class CritRace {
   /** The rider fires the held item. Returns the events (empty if nothing to use). */
   use(id) {
     const r = this.riders.get(id);
-    if (!r || this.phase !== Phase.RACE || r.item === Item.NONE || r.finished !== null) return [];
+    if (!r || this.phase !== Phase.RACE || r.finished !== null) return [];
+    if (r.item === Item.NONE) {
+      // BOOST: the banked pull, all at once
+      const bank = r.bank ?? 0;
+      if (bank < CRIT.pull.minJ || this.fxOf(id) & Fx.BOOST) return [];
+      r.bank = 0;
+      r.fx.set(Fx.BOOST, this.t + bank / CRIT.pull.rateW);
+      return [{ kind: 'boost', id, s: bank / CRIT.pull.rateW }];
+    }
     const item = r.item;
     r.item = Item.NONE;
     const events = [{ kind: 'use', id, item }];

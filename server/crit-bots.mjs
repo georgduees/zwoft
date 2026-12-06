@@ -80,7 +80,7 @@ export function draftFactor(gaps) {
 }
 
 /** What an effect does to game speed (power factor) and the trainer (% grade). */
-export const FX_POWER = { [Fx.TURBO]: 1.3, [Fx.FLAT]: 0.6, [Fx.WIND]: 0.85 };
+export const FX_POWER = { [Fx.TURBO]: 1.3, [Fx.FLAT]: 0.6, [Fx.WIND]: 0.85, [Fx.BOOST]: 1.25 };
 export const FX_GRADE = { [Fx.TURBO]: -2, [Fx.FLAT]: 2, [Fx.WIND]: 1.5 };
 export const ITEM_GRADE_CAP = 3;
 export function fxPower(fx) {
@@ -251,7 +251,7 @@ export class CritBots {
     const ahead = [...this.list.filter((o) => o !== b).map((o) => o.m), ...humans].map((m) => m - b.m).filter((g) => g > 0).sort((x, y) => x - y)[0];
     if (!attacking && !sprinting && ahead !== undefined) {
       if (ahead > WHEEL_M && ahead < CHASE_M && fresh > 0.25) p *= 1 + Math.min(0.2, ahead / 80); // close the gap
-      else if (ahead <= WHEEL_M) p *= 0.88; // sit in the wheel
+      else if (ahead <= WHEEL_M) p *= b.attack === 'long' || b.type === 'diesel' ? 0.97 : 0.88; // sit in (rouleur and diesel like to pull)
     }
     // catch-up against bots alone: ease off far ahead of the people, dig in far behind
     if (this.rubber && humans.length && !sprinting) {
@@ -277,7 +277,11 @@ export class CritBots {
     const all = () => [...humans, ...this.list.map((o) => o.m)];
     for (const b of this.list) {
       const item = race.riders.get(b.id)?.item ?? Item.NONE;
-      if (item === Item.NONE) { b.useAt = null; continue; }
+      if (item === Item.NONE) {
+        b.useAt = null;
+        this.useBoost(b, all());
+        continue;
+      }
       if (b.useAt === null) {
         b.useAt = this.t + 0.5 + this.random() * (3 - 2 * this.skill.tactic);
         b.gotAt = this.t;
@@ -311,6 +315,20 @@ export class CritBots {
       if (use) events.push(...race.use(b.id));
     }
     return events;
+  }
+
+  /** BOOST from the banked pull: in the final, to bridge a gap, or when the bank is full. */
+  useBoost(b, all) {
+    const race = this.race;
+    const { pct } = race.pullOf(b.id);
+    if (pct * CRIT.pull.capJ / 100 < CRIT.pull.minJ) return;
+    const left = race.laps * race.lapM - b.m;
+    const ahead = all.map((m) => m - b.m).filter((g) => g > 0).sort((x, y) => x - y)[0] ?? Infinity;
+    const clever = this.random() < this.skill.tactic;
+    const go = clever
+      ? left < BOT_TYPES[b.type].sprintM + 100 || (pct >= 95 && ahead > 5 && ahead < 40)
+      : pct >= 95 && this.random() < 0.02;
+    if (go) race.use(b.id);
   }
 }
 

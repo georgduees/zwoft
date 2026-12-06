@@ -10,7 +10,7 @@ local pf={36,32,38,32}
 -- 0 tree 1 house 2 rock 6 bush 7 flowers 8 fence
 -- crit: items, effects {bit,text,colour}
 local inm=split"TURBO,TACKS,SHIELD,DRAFT,WIND"
-local fxn={{1,"TURBO!",ACC},{2,"FLAT!",RED},{4,"SHIELD",BLU},{8,"DRAFT!",GRN},{16,"HEADWIND",SUB2}}
+local fxn={{1,"TURBO!",ACC},{2,"FLAT!",RED},{4,"SHIELD",BLU},{8,"DRAFT!",GRN},{16,"HEADWIND",SUB2},{32,"BOOST!",GRN}}
 local sc={split"0,0,6,7,0,1,6",split"1,8,1,6,8,7,1",split"2,0,2,6,0,2,7",split"0,6,7,8,0,6,8"}
 
 local function wint(s)
@@ -172,7 +172,14 @@ local function crit_hud(s)
   A.text(l>200 and l-200 .."M" or l.."S",2,36)
  end
  if ph==2 then A.big(l,64,70,ACC) end
- if rc[7]>0 then A.chip(inm[rc[7]].." V",2,99,ACC) end
+ -- pull bank: slipstream you gave
+ local pl=br.pl
+ if ph==3 and pl then
+  rectfill(2,94,38,95,SUB2) rectfill(2,94,2+pl[1]*.36,95,GRN)
+  if pl[2]>0 then A.text("TOW "..pl[2],2,87,GRN) end
+ end
+ if rc[7]>0 then A.chip(inm[rc[7]].." V",2,99,ACC)
+ elseif pl and pl[1]>16 and ph==3 then A.chip("BOOST V",2,99,GRN) end
  local y=64
  for f in all(fxn) do
   if rc[8]&f[1]>0 then A.text(f[2],64,y,f[3],1) y+=7 end

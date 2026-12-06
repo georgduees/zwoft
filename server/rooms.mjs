@@ -199,6 +199,12 @@ export class Rooms {
         const racing = (race.phase === Phase.RACE || race.phase === Phase.RESULT) && me?.racing;
         const state = [race.phase, leftWire(race.left), race.lapOf(r.id), race.laps, racing ? race.placeOf(r.id) : 0, field, me?.item ?? 0, race.fxOf(r.id)];
         const key = state.join();
+        const pull = race.pullOf(r.id);
+        const pkey = `${pull.pct},${pull.towing}`;
+        if (c.pulled?.get(r.id) !== pkey && race.phase === Phase.RACE) {
+          (c.pulled ??= new Map()).set(r.id, pkey);
+          r.conn.send(encode({ type: MsgType.PULL, ...pull }));
+        }
         if (c.sent.get(r.id) === key) continue;
         c.sent.set(r.id, key);
         r.conn.send(encode({ type: MsgType.RACE, race: state }));

@@ -1,9 +1,10 @@
 export const Phase: { OFF: 0; WARMUP: 1; COUNTDOWN: 2; RACE: 3; RESULT: 4 };
 export const Item: { NONE: 0; TURBO: 1; TACKS: 2; SHIELD: 3; DRAFT: 4; WIND: 5 };
-export const Fx: { TURBO: 1; FLAT: 2; SHIELD: 4; DRAFT: 8; WIND: 16 };
+export const Fx: { TURBO: 1; FLAT: 2; SHIELD: 4; DRAFT: 8; WIND: 16; BOOST: 32 };
 export const CRIT: {
   lapM: number; laps: number; warmupS: number; countdownS: number; resultS: number; closeS: number; botCloseS: number;
   boxesM: number[]; fxS: Record<number, number>; tacksBackM: number; tacksS: number;
+  pull: { maxM: number; share: number; capJ: number; minJ: number; rateW: number; cda: number };
 };
 
 export function rng(seed: number): () => number;
@@ -19,7 +20,8 @@ export type CritEvent =
   | { kind: 'item'; id: number; item: number }
   | { kind: 'hit'; id: number; fx: number; by: number }
   | { kind: 'finish'; id: number; place: number }
-  | { kind: 'use'; id: number; item: number };
+  | { kind: 'use'; id: number; item: number }
+  | { kind: 'boost'; id: number; s: number };
 
 export class CritRace {
   constructor(options?: { seed?: number; laps?: number; lapM?: number; once?: boolean });
@@ -46,6 +48,8 @@ export class CritRace {
   lapOf(id: number): number;
   order(): number[];
   placeOf(id: number): number;
+  pullOf(id: number): { pct: number; towing: number };
+  pulls(field: unknown[], from: Map<number, number>, dtS: number): void;
   tick(t: number, distances: Map<number, number>): CritEvent[];
   start(): void;
   use(id: number): CritEvent[];

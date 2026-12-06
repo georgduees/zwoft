@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 import { CRIT, CritRace, Fx, Item, Phase } from '../server/crit.mjs';
-import { CRIT_ROUTE, REF, circuitGrade, draftFactor, stepSpeed } from '../server/crit-bots.mjs';
+import { CRIT_ROUTE, REF, circuitGrade, draftFactor, fxPower, stepSpeed } from '../server/crit-bots.mjs';
 import { MsgType, decode, encode, type NetMessage, type RiderState } from '../server/protocol.mjs';
 import { Rooms } from '../server/rooms.mjs';
 import { draftFactor as hostDraft } from '../src/physics/draft';
@@ -315,5 +315,45 @@ describe('bot rider types', async () => {
     expect(chase).toBeGreaterThan(free);
     b.cracked = true;
     expect(bots.racePower(b, 0, [115], 1)).toBeLessThanOrEqual(b.ftpW * 0.85);
+  });
+});
+
+describe('PULL: slipstream given is banked as BOOST', () => {
+  const ride = (gap: number, s: number) => {
+    const race = new CritRace({ seed: 1 });
+    race.join(1);
+    race.join(2);
+    race.start();
+    let t = race.t;
+    for (let i = 1; i <= s * 5; i++) {
+      t += 0.2;
+      const m = i * 0.2 * 11; // 40 km/h
+      race.tick(t, new Map([[1, m + gap], [2, m]]));
+    }
+    return race;
+  };
+
+  it('pays the rider in front for the watts saved behind him, and only him', () => {
+    const race = ride(1, 20);
+    expect(race.pullOf(1).towing).toBe(1);
+    expect(race.pullOf(1).pct).toBeGreaterThan(30); // ~40 J/s for 20 s of 1500
+    expect(race.pullOf(1).pct).toBeLessThan(80);
+    expect(race.pullOf(2)).toEqual({ pct: 0, towing: 0 });
+    expect(ride(10, 20).pullOf(1).pct).toBe(0); // too far back for a slipstream
+    expect(ride(1, 120).pullOf(1).pct).toBe(100); // capped
+  });
+
+  it('turns the bank into BOOST on USE without an item', () => {
+    const race = ride(1, 30);
+    const bank = race.pullOf(1).pct;
+    race.riders.get(1)!.item = Item.NONE; // USE fires a held item first
+    race.riders.get(2)!.item = Item.NONE;
+    const ev = race.use(1);
+    expect(ev[0]).toMatchObject({ kind: 'boost', id: 1 });
+    expect(race.fxOf(1) & Fx.BOOST).toBeTruthy();
+    expect(race.pullOf(1).pct).toBe(0);
+    expect((ev[0] as unknown as { s: number }).s).toBeCloseTo((bank / 100) * CRIT.pull.capJ / CRIT.pull.rateW, 0);
+    expect(race.use(2)).toEqual([]); // nothing banked
+    expect(fxPower(Fx.BOOST)).toBe(1.25);
   });
 });

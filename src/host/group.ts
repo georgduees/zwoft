@@ -97,6 +97,7 @@ export class GroupRide {
       // CRIT rooms: the server referees; the cart gets the same messages as against bots
       onRace: (race) => this.mailbox.send(H2C.RACE, race),
       onTacks: (at) => this.mailbox.send(H2C.TACKS, tacksPayload(at)),
+      onPull: (pct, towing) => this.mailbox.send(H2C.PULL, [pct, towing]),
       onResult: (ids) => this.mailbox.send(H2C.RESULT, [Math.min(ids.length, 26), ...ids.slice(0, 26).map((id) => (id === this.client.id ? 0 : id))]),
     }, this.now);
   }

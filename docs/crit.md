@@ -67,6 +67,23 @@ A CRIT ride is recorded like any ride, with laps: one for the warm-up,
 one per race lap and one after the finish (FIT lap messages, TCX Lap
 elements).
 
+## PULL and BOOST
+
+Slipstream is physics: the rider on a wheel (up to 4 m) needs fewer watts
+for the same speed; that is there for everybody, people and bots. On top,
+the rider in front banks half of the aero watts the rider directly behind
+saves (≈ 40 J/s at 40 km/h on a close wheel, up to 1500 J). USE with no
+item in hand spends the whole bank as BOOST: +25 % game power for
+bank / 62.5 W seconds (full bank: 24 s), at least 250 J. A held item is
+always used first.
+
+It regulates itself: pulling costs you but fills the bank, sitting in
+saves you but earns nothing; in a pace line everybody ahead of someone
+earns. The HUD shows the bank as a green bar, `TOW n` while n riders sit
+on your wheel and `BOOST V` when it can fire (wire: PULL 0x8b, cart
+H2C.PULL 0x0c). Bots: the rouleur and the diesel like to pull, and all
+use BOOST in their final or to bridge a gap when the bank is full.
+
 ## Bots
 
 Seven rider types of club racing, each with a body (weight, height: mass

@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ones roll, the sprinter wins the final sprint; a human at FTP finishes
   mid-field. In events with pens the bots match the pen. Spectator and
   result pages name their type.
+- PULL and BOOST: who gives slipstream banks half of the watts the
+  rider on their wheel saves; USE with no item spends it as BOOST
+  (+25 %, up to 24 s). HUD bar, `TOW n`, `BOOST V`.
 - The bots race (ideas from kart-racer AI, own code): W′ that runs out,
   bunch riding (chase a gap, sit in the wheel), attacks by type, items
   used for a reason, reaction at GO, dodging tacks. Setting BOT LEVEL

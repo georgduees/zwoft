@@ -139,12 +139,20 @@ export class CritSession {
     this.draft = scene !== Scene.RIDING ? 0 : this.fx & Fx.DRAFT ? DRAFT_CAP : draftFactor(near.map((n) => n.rel));
   }
 
+  private pulled = '';
+
   private sendRace(): void {
     const race = this.race!;
     const me = race.riders.get(ME);
     const racing = race.phase === Phase.RACE || race.phase === Phase.RESULT;
     const field = [...race.riders.values()].filter((r) => r.racing).length;
     const msg = [race.phase, race.left, race.lapOf(ME), race.laps, racing ? race.placeOf(ME) : 0, field, me?.item ?? 0, race.fxOf(ME)];
+    const pull = race.pullOf(ME);
+    const pkey = `${pull.pct},${pull.towing}`;
+    if (pkey !== this.pulled && race.phase === Phase.RACE) {
+      this.pulled = pkey;
+      this.mailbox.send(H2C.PULL, [pull.pct, pull.towing]);
+    }
     const key = msg.join();
     if (key === this.sent) return;
     this.sent = key;

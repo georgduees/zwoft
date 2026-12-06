@@ -44,6 +44,8 @@ export interface RoomEvents {
   onTacks?: (at: number[]) => void;
   /** CRIT rooms, spectators: rider ids in race order */
   onOrder?: (ids: number[]) => void;
+  /** CRIT: your banked pull (%) and riders on your wheel */
+  onPull?: (pct: number, towing: number) => void;
 }
 
 export class RoomClient {
@@ -174,6 +176,9 @@ export class RoomClient {
         break;
       case MsgType.ORDER:
         this.events.onOrder?.(msg.ids);
+        break;
+      case MsgType.PULL:
+        this.events.onPull?.(msg.pct, msg.towing);
         break;
       case MsgType.ERROR:
         this.error = msg.code;
