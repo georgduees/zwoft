@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-06
+
 ### Added
 - Lanes in races: three lanes (← / →, Click +/- held; keyboard shifting
   in races is 🅾️ + ← / →). Tacks lie on the lane of whoever dropped
@@ -21,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The Click's Z button fires on release (a long press pushes).
 - The spectator page reads the lane-tagged tacks.
+- zwoft-api 0.8.0: lanes from the state flags, lane-tagged tacks.
 
 ## [0.11.0] - 2026-12-06
 

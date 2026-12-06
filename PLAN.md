@@ -172,7 +172,7 @@ Ziel: realistisch im Ablauf, spielerisch in der Bedienung (Kart-Racer-Gefühl).
 - Grenze: Rennen laufen seit 0.11.0 im eigenen Race-Cart (545 Tokens
   frei); Inventar und ENERGY brauchen Anzeige-Logik im Host.
 
-### 3.3.2 Spuren (Entwurf für 0.12.0)
+### 3.3.2 Spuren (in 0.12.0)
 Drei Spuren wie in pZwift (`pzwift.p8`: Spur −1/0/+1, die Szene gleitet
 mit). Ziel: nicht alle werden von allem getroffen; Ausweichen und
 Windschatten werden Geschicklichkeit und Taktik.
@@ -281,7 +281,7 @@ Windschatten werden Geschicklichkeit und Taktik.
 
 **Stand 06.12.2026:** M0 als **0.1.0**, M1a als **0.2.0**, M1b als
 **0.3.0**, M1.5 als **0.4.0**, M2 als **0.5.0**, M2.5 als **0.6.0** und M3 als **0.7.0** veröffentlicht
-(REAL-Fairness, FIT-Laps pro Rennen und sichtbare Reißnägel kamen mit **0.7.1** dazu; M3 damit komplett; CRIT-Räume mit zwei Browsern live gegen zwoft-api 0.3.2 geprüft, Rennende-Fix in **0.7.2**); Zuschauen (M3.5) als **0.8.0** und Events (M4, mit Bot-Typen und PULL/BOOST) als **0.9.0** veröffentlicht (Event live gegen zwoft-api 0.4.0 geprüft); Platten-Reparatur mit Pumpspiel und Schlauchwurf als **0.10.0** (live gegen zwoft-api 0.6.1 geprüft); der Umbau mit eigenem Race-Cart als **0.11.0**; Spuren, Straße/Cups und Rennhandwerk folgen (M1 wurde dafür in M1a/M1b
+(REAL-Fairness, FIT-Laps pro Rennen und sichtbare Reißnägel kamen mit **0.7.1** dazu; M3 damit komplett; CRIT-Räume mit zwei Browsern live gegen zwoft-api 0.3.2 geprüft, Rennende-Fix in **0.7.2**); Zuschauen (M3.5) als **0.8.0** und Events (M4, mit Bot-Typen und PULL/BOOST) als **0.9.0** veröffentlicht (Event live gegen zwoft-api 0.4.0 geprüft); Platten-Reparatur mit Pumpspiel und Schlauchwurf als **0.10.0** (live gegen zwoft-api 0.6.1 geprüft); der Umbau mit eigenem Race-Cart als **0.11.0**; Spuren mit Ausweichen und Anschieben als **0.12.0**; Straße/Cups und Rennhandwerk folgen (M1 wurde dafür in M1a/M1b
 geteilt; 0.3.0 enthält zusätzlich die Hardware-Debug-Seite). Strava-Upload
 mit echtem Konto verifiziert. Die Join-Links mit OG-Vorschau sind zu 0.5.0
 gewandert, weil sie Räume brauchen. Offen: Test mit echtem Trainer,
