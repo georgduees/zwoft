@@ -73,7 +73,7 @@ capital letters.
 | 5 | PROFILE | rider kg, height cm − 100, bike kg, trainer difficulty %, FTP / 5, snapshot (0 off, 1 = 10 s, 2 = 30 s, 3 = 60 s), companions in solo rides (0 off, 1 on), then up to 21 bytes ride title | sent by the ride cart at start; feeds the physics and the trainer grade (docs/physics.md), the ride title and the live pictures |
 | 6 | EXPORT | format (0 = TCX, 1 = FIT) | host downloads the last finished ride |
 | 7 | ROOM | 1 join: route, public (0/1), jersey, code (5–6 chars); 2 leave; 3 lobby | group rides; the host also leaves the room when the menu or summary cart says HELLO |
-| 8 | CRIT | 1 start against bots: item effects on the trainer (0/1), fairness REAL (0/1); 2 use the held item; 3 stop; 4 item effects setting only (race rooms) | CRIT ([crit.md](crit.md)); a new cart HELLO stops a race against bots |
+| 8 | CRIT | 1 start against bots: item effects on the trainer (0/1), fairness REAL (0/1), bot level (0-2); 2 use the held item (none: BOOST); 3 stop; 4 item effects setting only (race rooms); 5 a pump stroke at a flat, 6 throw your spare tube (timing q: 0 miss, 1 good, 2 perfect) | CRIT ([crit.md](crit.md)); a new cart HELLO stops a race against bots |
 
 Sensor kinds: 0 trainer, 1 power meter, 2 cadence sensor, 3 heart rate;
 4 and 5 are the two Zwift Click pods (controller slots 0 and 1).
@@ -96,6 +96,8 @@ after a user gesture. Keyboard keys count, gamepad buttons do not.
 | 9 | RESULT | count, then rider ids in finishing order (0 = you) | when a race ends | a rider joined your room |
 | 11 | EVENTS | count, then per event: route, minutes to start (0 now; > 180: 180 + hours), code (6), name (16, capitals) | before every LOBBY |
 | 10 | TACKS | count, then race metres as u16 little endian (up to 16) | when tacks are dropped or gone; the cart draws them on the road |
+| 12 | PULL | bank % (0-100), riders on your wheel | on change in a race (PULL/BOOST) |
+| 13 | REPAIR | flat % (255 = no flat), spare tubes, 1 = you can throw a tube now | on change in a race |
 
 ## Controllers (Zwift Click)
 

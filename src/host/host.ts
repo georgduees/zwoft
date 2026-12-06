@@ -366,6 +366,11 @@ export class Host {
           if (this.crit.active) this.crit.use();
           else this.group?.client.use();
         }
+        else if (payload[0] === CritAction.PUMP || payload[0] === CritAction.THROW) {
+          const action = payload[0] === CritAction.PUMP ? 1 : 2;
+          if (this.crit.active) this.crit.repairAction(action, payload[1] ?? 0);
+          else this.group?.client.use(action, payload[1] ?? 0);
+        }
         else if (payload[0] === CritAction.STOP) this.crit.stop();
         else if (payload[0] === CritAction.FX) this.itemFx = payload[1] !== 0;
         break;
@@ -425,8 +430,8 @@ export class Host {
     const dt = this.lastTick === null ? 0 : Math.min((now - this.lastTick) / 1000, 0.25);
     this.lastTick = now;
     const state = readRideState(this.gpio);
-    if (state.scene !== Scene.RIDING || this.racePhase === Phase.COUNTDOWN) {
-      // CRIT countdown: everybody stands on the line
+    if (state.scene !== Scene.RIDING || this.racePhase === Phase.COUNTDOWN || (this.racePhase && this.raceFx & Fx.FLAT)) {
+      // CRIT countdown: everybody stands on the line; a flat: you stand and fix it
       this.physics.stop();
     } else {
       const cadence = this.hub.current('cadenceRpm', now);
@@ -460,6 +465,9 @@ export class Host {
     if (!solo) this.companions.stop();
     else if (this.wantCompanions && this.companionsOn && !this.companions.active && !this.crit.active && state.scene === Scene.RIDING && now - this.rideHelloAt >= 1500) this.companions.start();
     this.companions.tick(dt, state.scene, state.gradePct, this.profile);
+    // fixing a flat counts while you pedal (no cadence sensor: the cart's rider power)
+    const cad = this.hub.current('cadenceRpm', now);
+    this.crit.pedaling = cad !== undefined ? cad >= 20 : readU16(this.gpio, PIN.RIDER_POWER) > 20;
     this.crit.tick(dt, state.scene);
     this.control.offsetPct = itemGrade(this.racePhase, this.raceFx, this.crit.active ? this.crit.itemFx : this.itemFx);
     const recorder = this.recorder;

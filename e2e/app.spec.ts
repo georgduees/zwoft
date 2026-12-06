@@ -219,6 +219,18 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
   // seven bots in the rider slots, none of them the solo companions
   await expect.poll(() => pin(page, 28)).toBeGreaterThanOrEqual(210);
   await page.screenshot({ path: 'test-results/crit-warmup.png' });
+  // into the race, then a flat: you stand and pump (timing bar)
+  await page.evaluate(() => { const c = window.__zwoft!.host.crit; c.race!.start(); });
+  await expect.poll(() => page.evaluate(() => window.__zwoft?.host.crit.phase)).toBe(3);
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => { const r = window.__zwoft!.host.crit.race!; r.pedaling = () => false; r.puncture(r.riders.get(0)!); });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: 'test-results/crit-flat.png' });
+  expect(await page.evaluate(() => window.__zwoft!.host.physics.speedMps)).toBe(0);
+  const strokes = () => page.evaluate(() => window.__zwoft!.host.crit.race!.riders.get(0)!.flat?.pumpAt ?? -1);
+  const before = await strokes();
+  for (let i = 0; i < 6; i++) { await press(page, 'ArrowDown'); await page.waitForTimeout(400); }
+  expect(await strokes()).not.toBe(before); // the strokes reached the referee (good or bad)
 });
 
 test('a CRIT race room: the server fills the field with bots', async ({ page }) => {

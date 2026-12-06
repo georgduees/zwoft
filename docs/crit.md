@@ -67,6 +67,28 @@ A CRIT ride is recorded like any ride, with laps: one for the warm-up,
 one per race lap and one after the finish (FIT lap messages, TCX Lap
 elements).
 
+## Flats
+
+A flat is repaired, not served as a penalty: you stand, the trainer goes
+light. Everybody starts with one spare tube.
+
+- **Pedal on the spot** (cadence ≥ 20 rpm, or power without a cadence
+  sensor): the spare tube is in after 15 s; without a spare you patch,
+  30 s.
+- **Pump** (timing game): a pointer sweeps over a bar; ⬇️ / Click in the
+  green zone is a good stroke (+8 %), in the orange middle a perfect one
+  (+12 %), outside a slip (−5 %); one stroke per 0.35 s. Good pumping
+  fixes a tube in 3-4 s.
+- **Help by stopping:** each rider stopped within 5 m of you adds 4 %/s.
+- **Help by throwing your tube:** riding past a rider with a flat (10 m
+  behind to 5 m ahead) with your spare, the bar shows `TUBE! V`: hit it
+  and he gets a tube (a patch job becomes a tube job, +10 %), you get
+  500 J of PULL bank and ride on; miss and the tube is lost.
+- SHIELD still fixes a flat at once (roadside service).
+
+Bots stop, pump on their level's skill and sometimes throw a tube (more
+often on EASY: good sports).
+
 ## PULL and BOOST
 
 Slipstream is physics: the rider on a wheel (up to 4 m) needs fewer watts
@@ -156,9 +178,10 @@ your slot is empty. Odds depend on your place (front third, middle, back):
 
 | Effect | game speed | trainer |
 |---|---|---|
-| FLAT (6 s) | power ×0.6 | +2 % |
+| FLAT (until fixed) | you stand | −3 % (light, to pedal on the spot) |
 | HEADWIND (6 s) | power ×0.85 | +1.5 % |
 | TURBO | power ×1.3 | −2 % |
+| BOOST | power ×1.25 | none |
 
 The trainer offset is capped at ±3 %, only applies during the race,
 expires with the effect and is off with the setting **ITEM FX = OFF**.

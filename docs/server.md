@@ -38,7 +38,10 @@ while somebody is in it.
   lap, laps, place, field, item, effects) on change and RESULT (ids in
   finishing order) after a race, RULES (fairness of the room, from the
   rider who opened it) after WELCOME and TACKS (positions) on change.
-  USE fires your item. Rules: [crit.md](crit.md).
+  USE fires your item (none: BOOST); USE [1, q] is a pump stroke at a
+  flat, USE [2, q] throws your spare tube. The server sends PULL (bank %,
+  riders on your wheel) and REPAIR (flat %, tubes, can throw) on change.
+  Rules: [crit.md](crit.md).
 - **Events** ([events.md](events.md)): a room code of a scheduled start
   makes an event room (route, fairness and start from the schedule; a
   crit races once). Results go to RESULTS_FILE, served at /events/results

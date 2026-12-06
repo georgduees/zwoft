@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Flats are repaired, not timed: you stand, the trainer goes light; pedal
+  on the spot (15 s with the spare tube, 30 s patching) and pump with a
+  timing game (good strokes ~3-4 s). Riders stopped beside you help;
+  riding past you can throw your spare tube with a timing click (a hit
+  gives them a tube and you PULL bank). Bots stop, pump and sometimes
+  throw.
+
+### Fixed
+- The cart now carries the 0.9.0 cart changes (BOT LEVEL setting, PULL
+  bar, BOOST chip); the 0.9.0 build had shipped the cart from before them.
+
 ## [0.9.0] - 2026-12-06
 
 ### Changed

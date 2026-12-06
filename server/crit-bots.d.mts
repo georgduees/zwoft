@@ -29,7 +29,7 @@ export const SKILLS: string[];
 export const PEN_STRENGTH: Record<string, number>;
 export interface Bot extends BotProfile {
   id: number; label: string; cadence: number; body: Body; m: number; v: number; powerW: number; useAt: number | null;
-  wPrimeJ: number; w: number; cracked: boolean; attackUntil: number; goAt: number; attack: string; gotAt?: number; clever?: boolean;
+  wPrimeJ: number; w: number; cracked: boolean; attackUntil: number; goAt: number; attack: string; gotAt?: number; clever?: boolean; throwFor?: number;
 }
 export function botPower(b: Bot, gradePct: number, left: number, phase: number, finished: boolean): number;
 

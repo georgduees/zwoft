@@ -178,6 +178,17 @@ local function crit_hud(s)
   rectfill(2,94,38,95,SUB2) rectfill(2,94,2+pl[1]*.36,95,GRN)
   if pl[2]>0 then A.text("TOW "..pl[2],2,87,GRN) end
  end
+ -- flat: pump timing; passing one: tube throw
+ local rp=br.rp
+ s.tq=0
+ if ph==3 and rp and (rp[1]<101 or rp[3]>0) then
+  local x,f=64+sin(t()*.6)*28,rp[1]<101
+  tile(32,44,64,20)
+  rectfill(36,55,92,59,SUB2) rectfill(57,55,71,59,GRN) rectfill(62,55,66,59,ACC)
+  line(x,53,x,61,TXT)
+  A.text(f and "PUMP V "..rp[1].."%" or "TUBE! V",36,47,f and RED or GRN)
+  s.tq=abs(x-64)<3 and 2 or abs(x-64)<7 and 1 or 0
+ end
  if rc[7]>0 then A.chip(inm[rc[7]].." V",2,99,ACC)
  elseif pl and pl[1]>16 and ph==3 then A.chip("BOOST V",2,99,GRN) end
  local y=64
@@ -373,7 +384,11 @@ ui.use{p={
    -- a race room sends race state too
    if br.race then s.cr=true end
    -- crit: down or click z fires the item
-   if s.cr and (btnp(3) or br.key(6)) then br.send(8,{2}) end
+   if s.cr and (btnp(3) or br.key(6)) then
+    -- at a flat: pump; passing one: throw your tube; else item/boost
+    local rp=br.rp
+    br.send(8,rp and rp[1]<101 and {5,s.tq} or rp and rp[3]>0 and {6,s.tq} or {2})
+   end
    -- up or click y: pause
    if btnp(2) or br.key(5) then ui.open("pause",s) return end
    -- group: the room's route wins (link joins)
