@@ -9,7 +9,7 @@
 
 import { Scene, TrainerMode } from '../bridge/layout';
 import type { RideState } from '../bridge/live';
-import { shiftedGrade } from './gears';
+import { MAX_GRADE, MIN_GRADE, shiftedGrade } from './gears';
 import { trainerGrade } from '../physics/ride';
 
 export const MIN_INTERVAL_MS = 1000;
@@ -22,6 +22,8 @@ export type TrainerCommand = { kind: 'grade'; gradePct: number } | { kind: 'powe
 export class TrainerControl {
   /** share of the road grade the trainer simulates, % (the host sets the rider's choice) */
   difficultyPct = 100;
+  /** extra grade from CRIT items (turbo lighter, flat heavier), % (the CRIT session caps it) */
+  offsetPct = 0;
   private last: TrainerCommand | null = null;
   private lastAt = -Infinity;
 
@@ -38,7 +40,8 @@ export class TrainerControl {
     if (riding && state.trainerMode === TrainerMode.ERG) {
       wanted = { kind: 'power', watts: Math.round(state.targetPowerW) };
     } else if (riding && state.trainerMode === TrainerMode.SIM) {
-      wanted = { kind: 'grade', gradePct: Math.round(shiftedGrade(trainerGrade(state.gradePct, this.difficultyPct), state.gear) * 10) / 10 };
+      const grade = shiftedGrade(trainerGrade(state.gradePct, this.difficultyPct), state.gear) + this.offsetPct;
+      wanted = { kind: 'grade', gradePct: Math.round(Math.max(MIN_GRADE, Math.min(MAX_GRADE, grade)) * 10) / 10 };
     } else {
       wanted = { kind: 'grade', gradePct: 0 };
     }

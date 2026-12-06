@@ -7,7 +7,8 @@ ZK={xpl=500,goal=120,hr0=95,hrm=190,wm=60,mi=.621}
 local routes={
  {n="PIXEL PARK LOOP",k=12.3,a=1,f=.9},
  {n="HARBOR FLATS",k=20,a=.25,f=.5},
- {n="SUMMIT STEPS",k=6.5,a=2.2,f=.35}}
+ {n="SUMMIT STEPS",k=6.5,a=2.2,f=.35},
+ {n="CRIT CIRCUIT",k=1.6,a=.6,f=2}}
 -- workouts: name,"minutes,%ftp,..."
 local wks={
  {"4X10 SWEETSPOT","10,55,10,90,5,50,10,90,5,50,10,90,5,50,10,90,5,50"},
@@ -68,6 +69,7 @@ ui.use{
   {"hud","HUD",6,0,2,1,0,{"FULL","MIN","CLEAN"},"screen"},
   {"snap","SNAPSHOT",15,0,3,1,2,{"OFF","10S","30S","60S"},"screen"},
   {"bots","COMPANIONS",10,0,1,1,1,{"OFF","ON"},"user"},
+  {"ifx","ITEM FX",7,0,1,1,1,{"OFF","ON"},"bolt"},
   {"jer","JERSEY",9,0,6,1,0,{"ORANGE","BLUE","RED","GREEN","YELLOW","PINK","WHITE"},"user"},
   {"unit","UNIT",5,0,1,1,0,{"KM","MI"},"ruler"},
   {"mode","TRAINER",11,0,1,1,0,{"ERG","SIM"},"gear"},

@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import { CRIT, CritRace, Fx, Item, Phase } from '../server/crit.mjs';
+import { C2H, CartId, CritAction, GPIO_SIZE, H2C, PIN, Scene } from '../src/bridge/layout';
+import { readU16, writeU16 } from '../src/bridge/live';
+import { Mailbox, type Message } from '../src/bridge/mailbox';
+import { CRIT_BOT_ID0, ME } from '../src/host/crit';
+import { Host } from '../src/host/host';
+
+const at = (pairs: [number, number][]) => new Map(pairs);
+
+/** a race of riders 1 and 2, already past the countdown */
+function racing(seed = 7) {
+  const race = new CritRace({ seed });
+  race.join(1, { name: 'A' });
+  race.join(2, { name: 'B', bot: true });
+  let t = 0;
+  race.tick((t += CRIT.warmupS), at([]));
+  race.tick((t += CRIT.countdownS), at([]));
+  expect(race.phase).toBe(Phase.RACE);
+  return { race, t: () => t, step: (s: number, m: [number, number][]) => race.tick((t += s), at(m)) };
+}
+
+describe('CRIT referee', () => {
+  it('runs warm-up, countdown, race, result and back to warm-up', () => {
+    const race = new CritRace();
+    expect(race.phase).toBe(Phase.OFF);
+    race.join(1);
+    expect(race.phase).toBe(Phase.WARMUP);
+    expect(race.left).toBe(CRIT.warmupS);
+    race.tick(CRIT.warmupS, at([]));
+    expect(race.phase).toBe(Phase.COUNTDOWN);
+    race.tick(CRIT.warmupS + CRIT.countdownS, at([]));
+    expect(race.phase).toBe(Phase.RACE);
+    const finish = race.tick(100, at([[1, race.laps * race.lapM + 1]]));
+    expect(finish.map((e) => e.kind)).toEqual(['item', 'finish', 'phase']);
+    expect(race.phase).toBe(Phase.RESULT);
+    expect(race.result).toEqual([1]);
+    race.tick(100 + CRIT.resultS, at([]));
+    expect(race.phase).toBe(Phase.WARMUP);
+  });
+
+  it('hands out an item at a box, only with an empty slot, the same for the same seed', () => {
+    const a = racing(3);
+    const b = racing(3);
+    for (const r of [a, b]) r.step(1, [[1, 210], [2, 100]]);
+    expect(a.race.riders.get(1)!.item).not.toBe(Item.NONE);
+    expect(a.race.riders.get(1)!.item).toBe(b.race.riders.get(1)!.item);
+    const held = a.race.riders.get(1)!.item;
+    a.step(1, [[1, 610], [2, 110]]);
+    expect(a.race.riders.get(1)!.item).toBe(held);
+  });
+
+  it('weights items by place: the back gets more turbo, the front more defence', () => {
+    const count = (place: 'front' | 'back') => {
+      const tally = new Map<number, number>();
+      for (let seed = 1; seed <= 300; seed++) {
+        const race = new CritRace({ seed });
+        for (let id = 1; id <= 6; id++) race.join(id);
+        race.start();
+        for (let id = 1; id <= 6; id++) race.riders.get(id)!.m = id * 10;
+        const item = race.roll(place === 'front' ? 6 : 1);
+        tally.set(item, (tally.get(item) ?? 0) + 1);
+      }
+      return tally;
+    };
+    const front = count('front');
+    const back = count('back');
+    expect(back.get(Item.TURBO)!).toBeGreaterThan(front.get(Item.TURBO)!);
+    expect(front.get(Item.SHIELD)!).toBeGreaterThan(back.get(Item.SHIELD) ?? 0);
+    expect(front.get(Item.WIND) ?? 0).toBe(0);
+  });
+
+  it('tacks give the next rider a flat; a shield protects and also repairs', () => {
+    const { race, step } = racing();
+    step(1, [[1, 100], [2, 90]]);
+    race.riders.get(1)!.item = Item.TACKS;
+    expect(race.use(1)[0]).toMatchObject({ kind: 'use', item: Item.TACKS });
+    const hit = step(1, [[1, 105], [2, 95]]);
+    expect(hit).toContainEqual({ kind: 'hit', id: 2, fx: Fx.FLAT, by: 1 });
+    expect(race.fxOf(2) & Fx.FLAT).toBe(Fx.FLAT);
+    race.riders.get(2)!.item = Item.SHIELD;
+    race.use(2);
+    expect(race.fxOf(2)).toBe(Fx.SHIELD);
+    race.riders.get(1)!.item = Item.TACKS;
+    race.use(1); // at 97
+    expect(step(1, [[1, 110], [2, 100]]).some((e) => e.kind === 'hit')).toBe(false);
+    step(CRIT.fxS[Fx.SHIELD]! + 1, [[1, 120], [2, 101]]);
+    expect(race.fxOf(2)).toBe(0);
+  });
+
+  it('wind hits the leader, not yourself', () => {
+    const { race, step } = racing();
+    step(1, [[1, 50], [2, 80]]);
+    race.riders.get(1)!.item = Item.WIND;
+    expect(race.use(1)).toContainEqual({ kind: 'hit', id: 2, fx: Fx.WIND, by: 1 });
+    race.riders.get(2)!.item = Item.WIND;
+    expect(race.use(2).some((e) => e.kind === 'hit')).toBe(false);
+  });
+
+  it('places by finish time, then distance; a late joiner warms up outside the result', () => {
+    const { race, step } = racing();
+    race.join(3, { name: 'LATE' });
+    step(1, [[1, 1000], [2, 1200], [3, 2000]]);
+    expect(race.order()).toEqual([2, 1, 3]);
+    step(1, [[1, 4801], [2, 4700]]);
+    expect(race.placeOf(1)).toBe(1);
+    expect(race.phase).toBe(Phase.RESULT); // the only human finished
+    expect(race.result).toEqual([1, 2]);
+  });
+});
+
+describe('CRIT on the host', () => {
+  it('races you against seven bots: countdown on the line, items, result', () => {
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    let now = 0;
+    const host = new Host(gpio, undefined, { now: () => now });
+    const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+    host.start();
+    const got: Message[] = [];
+    let m = 0;
+    let phase = 0;
+    const frames = (n: number, ms = 100) => {
+      for (let i = 0; i < n; i++) {
+        now += ms;
+        for (const msg of cart.poll()) {
+          got.push(msg);
+          if (msg.type === H2C.RACE) phase = msg.payload[0]!;
+        }
+        host.tick(now);
+        // the cart: holds you on the line in the countdown, else rides
+        m = phase === Phase.COUNTDOWN ? 0 : m + (readU16(gpio, PIN.RIDE_SPEED) / 100 / 3.6) * ms / 1000;
+        const raw = Math.round((m / 1000) * 65536);
+        for (let k = 0; k < 4; k++) gpio[PIN.DISTANCE + k] = (raw >>> (8 * k)) & 0xff;
+      }
+    };
+    cart.send(C2H.HELLO, [CartId.RIDE]);
+    cart.send(C2H.PROFILE, [75, 78, 8, 50, 50, 0, 1]);
+    cart.send(C2H.CRIT, [CritAction.START, 1]);
+    gpio[PIN.SCENE] = Scene.RIDING;
+    writeU16(gpio, PIN.RIDER_POWER, 250); // at FTP: mid-field
+    frames(30);
+    expect(host.crit.active).toBe(true);
+    expect(host.companions.active).toBe(false);
+    expect(got.filter((g) => g.type === H2C.RIDER)).toHaveLength(7);
+    frames((CRIT.warmupS - 2) * 10);
+    expect(phase).toBe(Phase.COUNTDOWN);
+    expect(host.physics.speedMps).toBe(0);
+    frames(CRIT.countdownS * 10);
+    expect(phase).toBe(Phase.RACE);
+    let picked = false;
+    for (let s = 0; s < 15 * 60 && phase === Phase.RACE; s++) {
+      frames(10);
+      const race = got.filter((g) => g.type === H2C.RACE).at(-1)!.payload;
+      if (race[6]) { picked = true; cart.send(C2H.CRIT, [CritAction.USE]); }
+    }
+    expect(picked).toBe(true);
+    expect(phase).toBe(Phase.RESULT);
+    const result = got.find((g) => g.type === H2C.RESULT)!.payload;
+    expect(result[0]).toBe(8);
+    expect(result.slice(1)).toContain(ME);
+    expect(result.slice(1).filter((id) => id >= CRIT_BOT_ID0)).toHaveLength(7);
+    const place = result.slice(1).indexOf(ME) + 1;
+    expect(place).toBeGreaterThan(1); // the strongest bots ride above FTP and sprint
+    expect(place).toBeLessThan(8);
+  });
+
+  it('items reach your trainer only with ITEM FX on, capped', () => {
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    const host = new Host(gpio, undefined, { now: () => 0 });
+    host.crit.start(true);
+    const race = host.crit.race!;
+    race.start();
+    race.riders.get(ME)!.fx.set(Fx.FLAT, 99).set(Fx.WIND, 99);
+    expect(host.crit.gradeOffsetPct).toBe(3);
+    expect(host.crit.powerFactor).toBeCloseTo(0.6 * 0.85);
+    host.crit.itemFx = false;
+    expect(host.crit.gradeOffsetPct).toBe(0);
+  });
+});

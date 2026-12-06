@@ -52,6 +52,9 @@ local function glist(s)
  if br.inv then add(l,{"JOIN #"..br.inv,"LINK",0,br.inv,0}) end
  add(l,{"NEW PUBLIC RIDE","",1})
  add(l,{"NEW PRIVATE RIDE","LINK",0})
+ -- crit against bots on the circuit
+ add(l,{"CRIT VS BOTS","8 RIDERS",0,nil,4,1})
+ add(l,{"NEW CRIT RACE","PUBLIC",1,nil,4})
  for r in all(br.lob) do
   if #l<7 then add(l,{routes[r[1]] and routes[r[1]].n or "RIDE",r[2].." IN",1,r[3],r[1]}) end
  end
@@ -107,12 +110,12 @@ ui.use{p={
    if btnp(5) then
     dset(4,Z.tab) dset(8,s.ts.s)
     Z.wk=Z.tab==2 and s.ts.s or 0
-    Z.gc=nil Z.gj=nil
+    Z.gc=nil Z.gj=nil Z.cr=nil
     if Z.tab==3 then
      -- join a room or make a new code
      local e=s.gl[s.gs.s]
-     Z.gc=e[4] Z.gp=e[3] Z.gj=e[4]
-     if not Z.gc then
+     Z.gc=e[4] Z.gp=e[3] Z.gj=e[4] or e[5] Z.cr=e[6]
+     if not Z.gc and not Z.cr then
       Z.gc=""
       for i=1,5 do
        local k=1+rnd(31)\1
@@ -175,12 +178,12 @@ ui.use{p={
     dset(3,Z.rs)
     -- hand route, workout, room code and
     -- public flag to the ride cart
-    ui.load("zwoft-ride.p8",Z.rs..","..Z.wk..","..(Z.gc or "")..","..(Z.gp or 0))
+    ui.load("zwoft-ride.p8",Z.rs..","..Z.wk..","..(Z.gc or "")..","..(Z.gp or 0)..","..(Z.cr or 0))
    end
   end,
   draw=function(s)
-   T.screen(Z.gc and "ROOM #"..Z.gc or "CHOOSE ROUTE",1,"O BACK")
-   O.list(routes,{s=Z.rs},3,15,122,12,2,function(r,x,y,w,h,f)
+   T.screen(Z.gc and "ROOM #"..Z.gc or Z.cr and "CRIT VS BOTS" or "CHOOSE ROUTE",1,"O BACK")
+   O.list(routes,{s=Z.rs},3,15,122,10,1,function(r,x,y,w,h,f)
     M.row(x,y,w,h,f,"pin",r.n,dd(r.k))
    end)
    M.card(3,59,122,41)

@@ -55,7 +55,7 @@ describe('companions on the host', () => {
     expect(host.companions.active).toBe(false);
     gpio[PIN.SCENE] = Scene.RIDING;
     writeU16(gpio, PIN.RIDER_POWER, 200);
-    frames(30);
+    frames(120); // they wait 1.5 s for a possible CRIT start
     expect(host.companions.active).toBe(true);
     const names = got.filter((m) => m.type === H2C.RIDER).map((m) => decodeText(m.payload.slice(2)).toUpperCase());
     expect(names).toEqual(['MOSS', 'PIXIE', 'TURBO']);

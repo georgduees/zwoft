@@ -28,7 +28,7 @@ import { NET_VERSION } from './protocol.mjs';
 import { Rooms } from './rooms.mjs';
 import { acceptWebSocket } from './websocket.mjs';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 /** ping interval; connections silent for 3 intervals are dropped */
 export const PING_MS = 20_000;
 const MAX_UPLOAD = 25 * 1024 * 1024;
@@ -253,7 +253,10 @@ export function createServer(config = loadConfig()) {
     }
   }, PING_MS);
   heartbeat.unref();
-  server.on('close', () => { clearInterval(heartbeat); for (const conn of conns) conn.close(1001); });
+  // CRIT races: bots and referee, 5 times a second
+  const races = setInterval(() => rooms.tick(), 200);
+  races.unref();
+  server.on('close', () => { clearInterval(heartbeat); clearInterval(races); for (const conn of conns) conn.close(1001); });
   server.rooms = rooms;
   return server;
 }

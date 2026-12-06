@@ -8,7 +8,10 @@ local jc={ACC,BLU,RED,GRN,YEL,ONACC,TXT}
 local pf={36,32,38,32}
 -- roadside per route (sprites from pzwift):
 -- 0 tree 1 house 2 rock 6 bush 7 flowers 8 fence
-local sc={split"0,0,6,7,0,1,6",split"1,8,1,6,8,7,1",split"2,0,2,6,0,2,7"}
+-- crit: items, effects {bit,text,colour}
+local inm=split"TURBO,TACKS,SHIELD,DRAFT,WIND"
+local fxn={{1,"TURBO!",ACC},{2,"FLAT!",RED},{4,"SHIELD",BLU},{8,"DRAFT!",GRN},{16,"HEADWIND",SUB2}}
+local sc={split"0,0,6,7,0,1,6",split"1,8,1,6,8,7,1",split"2,0,2,6,0,2,7",split"0,6,7,8,0,6,8"}
 
 local function wint(s)
  local a=0
@@ -154,6 +157,35 @@ local function hud_bottom(s)
   A.icon("heart",115,109,RED,.8+.3*max(p<.14 and 1-p/.14 or 0,p>=.2 and p<.34 and .6*(1-(p-.2)/.14) or 0))
  end
 end
+-- crit: place + lap (or warm-up), countdown,
+-- held item, effects, result list
+local function crit_hud(s)
+ local rc=br.race
+ if not rc then return end
+ local ph,l=rc[1],rc[2]
+ tile(0,27,40,16)
+ if ph>2 then
+  A.text("P"..rc[5].."/"..rc[6],2,29,ACC)
+  A.text("LAP "..rc[3].."/"..rc[4],2,36)
+ else
+  A.text(ph==1 and "WARM-UP" or "START",2,29,SUB)
+  A.text(l.."S",2,36)
+ end
+ if ph==2 then A.big(l,64,70,ACC) end
+ if rc[7]>0 then A.chip(inm[rc[7]].." V",2,99,ACC) end
+ local y=64
+ for f in all(fxn) do
+  if rc[8]&f[1]>0 then A.text(f[2],64,y,f[3],1) y+=7 end
+ end
+ local r=br.res
+ if ph==4 and r then
+  tile(30,42,68,8+r[1]*6)
+  for i=2,#r do
+   local id=r[i]
+   A.text(i-1 ..". "..(id==0 and "YOU" or br.nm[id] or "?"),34,38+i*6,id==0 and ACC or TXT)
+  end
+ end
+end
 local hz={0x5050,0x5a5a}
 local function road(s)
  local d,et=s.d,s.et
@@ -204,6 +236,31 @@ local function road(s)
   sspr(sm and (id-7)*18 or id*18,sm and 50 or 32,18,sm and 14 or 18,64+sin(d*3+(1-p)*.1)*20*(1-p)+(i%2*2-1)*((3+p*55)*1.2+w/2+2)-w/2,y-h,w,h,i%2==0)
   pal(2,2)
  end
+ -- crit: start/finish gantry, item boxes
+ if s.cr then
+  for b in all(split"0,.2,.6,1,1.4") do
+   local z=(b-d%s.r.k)%s.r.k*1000
+   if z<150 then
+    local y=60+416/(z+8)
+    local p=(y-60)/67
+    local cx,wd=64+sin(d*3+(1-p)*.1)*20*(1-p),3+p*55
+    if b==0 then
+     local h=p*40
+     rectfill(cx-wd-2,y-h,cx-wd,y,SUB2)
+     rectfill(cx+wd,y-h,cx+wd+2,y,SUB2)
+     rectfill(cx-wd,y-h,cx+wd,y-h+p*6,ACC)
+     for x=cx-wd,cx+wd,max(p*6,2) do rectfill(x,y-1,x+max(p*3,1),y,TXT) end
+    else
+     local r=p*4+1
+     for k=-1,1 do
+      local x=cx+k*wd*.55
+      rectfill(x-r,y-2*r,x+r,y,ACC)
+      if r>3 then print("?",x-1,y-r-2,TXT) end
+     end
+    end
+   end
+  end
+ end
  -- other riders ahead, far ones first:
  -- y and size from 8/(8+metres)
  local l=br.riders()
@@ -224,7 +281,8 @@ local function road(s)
    pal(9,jc[o.j%7+1])
    sspr(pf[flr(q*4)%4+1]%16*8,16,16,16,x-z/2,y-z,z,z)
    pal(9,9)
-   if r<25 then
+   -- names for riders just ahead
+   if r>2 and r<15 then
     local n=br.nm[o.id] or ""
     print(n,x-#n*2,y-z-6,TXT)
    end
@@ -241,8 +299,9 @@ ui.use{p={
   -- 60hz: input+sim, 30hz: scene redraw, 1hz: readouts+board
   fps=30,
   init=function(s)
-   -- route,workout,room code,public
+   -- route,workout,room code,public,crit
    local p=split(stat(6),",",false)
+   s.cr=p[5]=="1" br.race=nil br.res=nil
    Z.rs=tonum(p[1]) or 1 Z.wk=tonum(p[2]) or 0
    s.gc=p[3]!="" and p[3] or nil
    if s.gc then
@@ -261,6 +320,9 @@ ui.use{p={
    local nm=Z.wk>0 and wks[Z.wk][1] or s.r.n
    for i=1,min(#nm,21) do add(pf,ord(nm,i)) end
    br.send(5,pf)
+   -- crit: start against bots, else just
+   -- the item fx setting (race rooms)
+   br.send(8,{s.cr and 1 or 4,ui.get"ifx"})
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
    s.rw={} s.rh={} s.iv=1 s.nx=0
@@ -283,6 +345,10 @@ ui.use{p={
     end
    end
    s.gf=max(s.gf-1,0)
+   -- a race room sends race state too
+   if br.race then s.cr=true end
+   -- crit: down or click z fires the item
+   if s.cr and (btnp(3) or br.key(6)) then br.send(8,{2}) end
    -- up or click y: pause
    if btnp(2) or br.key(5) then ui.open("pause",s) return end
    -- group: the room's route wins (link joins)
@@ -339,6 +405,8 @@ ui.use{p={
    local v=br.on() and br.spd() or max(8,20+s.w/ftp()*15-gr*1.5)
    s.v=v
    s.d+=v/3600/60
+   -- crit countdown: on the start line
+   if s.cr and br.race and br.race[1]==2 then s.d=0 end
    if gr>0 then s.el+=gr/100*v/3.6/60 end
    s.av+=(s.w-s.av)/(s.wn+1) s.wn=min(s.wn+1,30000) s.mx=max(s.mx,s.w) s.kj+=s.w/60/1000
    -- w'bal: drains above ftp, recovers below
@@ -348,7 +416,7 @@ ui.use{p={
    -- zone change: bounce the power number
    if s.zl and z!=s.zl then s.zb=8 end
    s.zl=z s.zb=max((s.zb or 0)-1,0)
-   if Z.wk==0 and not s.gc and s.d>=s.r.k then fin(s) end
+   if Z.wk==0 and not s.gc and not s.cr and s.d>=s.r.k then fin(s) end
   end,
   draw=function(s)
    cls(BG)
@@ -357,11 +425,12 @@ ui.use{p={
    -- group: room code, riders, slipstream
    if s.gc then
     local n=br.net or {1}
-    A.shade(101,27,27,15)
+    tile(101,27,27,16)
     A.text(s.gc,103,29,SUB)
     A.text(n[1]==2 and 1+peek(0x5f9b).." IN" or n[1]==3 and "ERROR" or "...",103,36,n[1]==2 and TXT or RED)
    end
    if s.hud==0 then hud_bottom(s) end
+   if s.cr then crit_hud(s) end
   end},
  pause={
   modal=true,dark=true,

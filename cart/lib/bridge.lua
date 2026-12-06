@@ -76,7 +76,9 @@ end
 -- right/left, 5 y, 6 z), 5 room
 -- {status 0 off,1 connecting,2 in,3 error,
 -- 4 invite -> br.inv; route, id, code},
--- 6 lobby {route,riders,code}, 7 rider name
+-- 6 lobby {route,riders,code}, 7 rider name,
+-- 8 crit {phase,left,lap,laps,place,field,
+-- item,fx}, 9 result {n,ids in order, 0=you}
 function br.msg(t,b)
  if t==1 then br.first=b[2]==1
  elseif t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
@@ -90,7 +92,9 @@ function br.msg(t,b)
    local k=2+i*8
    add(br.lob,{b[k],b[k+1],txt(b,k+2,k+7)})
   end
- elseif t==7 then br.nm[b[1]]=sub(txt(b,3),1,7) end
+ elseif t==7 then br.nm[b[1]]=sub(txt(b,3),1,7)
+ elseif t==8 then br.race=b
+ elseif t==9 then br.res=b end
 end
 -- nearest other riders (group ride):
 -- id, jersey, r = metres ahead (- behind),

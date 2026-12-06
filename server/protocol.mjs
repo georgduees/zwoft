@@ -7,20 +7,27 @@
 //              public u8, name ASCII (rest, <= 8: A-Z 0-9 - . _)
 //   STATE 0x02 STATE_BODY
 //   LEAVE 0x03
+//   USE   0x04 fire your CRIT item
 // server -> client
 //   WELCOME 0x81 ver u8, your id u8, route u8, code 6 ASCII
 //   PEER    0x82 id u8, jersey u8, name ASCII (rest)
 //   GONE    0x83 id u8
 //   STATE   0x84 id u8, STATE_BODY
 //   ERROR   0x85 code u8 (ErrorCode)
+//   RACE    0x86 CRIT state for you: phase, seconds left, lap, laps,
+//                place, field, item, fx bits (u8 each; server/crit.mjs)
+//   RESULT  0x87 count u8, rider ids u8 in finishing order
+//
+// Rooms on the CRIT CIRCUIT (route 4) are races: the server referees and
+// fills the field with bots (ids 200+), see docs/crit.md.
 //
 // STATE_BODY (12 bytes): distance u32 decimeters, speed u16 km/h*100,
 //   power u16 W, heart rate u8, cadence u8, W/kg*10 u8, flags u8 (StateFlag)
 
 export const NET_VERSION = 1;
 export const MsgType = {
-  JOIN: 0x01, STATE: 0x02, LEAVE: 0x03,
-  WELCOME: 0x81, PEER: 0x82, GONE: 0x83, PEER_STATE: 0x84, ERROR: 0x85,
+  JOIN: 0x01, STATE: 0x02, LEAVE: 0x03, USE: 0x04,
+  WELCOME: 0x81, PEER: 0x82, GONE: 0x83, PEER_STATE: 0x84, ERROR: 0x85, RACE: 0x86, RESULT: 0x87,
 };
 export const ErrorCode = { VERSION: 1, FULL: 2, BAD: 3 };
 export const StateFlag = { PAUSED: 1 };
@@ -78,6 +85,9 @@ export function encode(msg) {
       return b;
     }
     case MsgType.LEAVE: return Uint8Array.of(MsgType.LEAVE);
+    case MsgType.USE: return Uint8Array.of(MsgType.USE);
+    case MsgType.RACE: return Uint8Array.from([MsgType.RACE, ...msg.race.slice(0, 8).map((v) => v & 0xff)]);
+    case MsgType.RESULT: return Uint8Array.from([MsgType.RESULT, msg.ids.length, ...msg.ids.slice(0, 64)]);
     case MsgType.WELCOME: return Uint8Array.from([MsgType.WELCOME, NET_VERSION, msg.id, msg.route & 0xff, ...code6(msg.code)]);
     case MsgType.PEER: return Uint8Array.from([MsgType.PEER, msg.id, msg.jersey & 0xff, ...enc.encode(cleanName(msg.name))]);
     case MsgType.GONE: return Uint8Array.of(MsgType.GONE, msg.id);
@@ -98,6 +108,9 @@ export function decode(bytes) {
       case MsgType.STATE:
         return b.length === 1 + STATE_LEN ? { type: MsgType.STATE, state: readState(view, 1) } : null;
       case MsgType.LEAVE: return { type: MsgType.LEAVE };
+      case MsgType.USE: return { type: MsgType.USE };
+      case MsgType.RACE: return b.length === 9 ? { type: MsgType.RACE, race: [...b.subarray(1)] } : null;
+      case MsgType.RESULT: return b.length >= 2 && b.length === 2 + b[1] ? { type: MsgType.RESULT, ids: [...b.subarray(2)] } : null;
       case MsgType.WELCOME:
         return b.length === 4 + CODE_LEN ? { type: MsgType.WELCOME, version: b[1], id: b[2], route: b[3], code: readCode(b, 4) } : null;
       case MsgType.PEER:

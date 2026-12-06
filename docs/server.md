@@ -17,7 +17,7 @@ while somebody is in it.
 | `POST /strava/refresh` | `{refresh_token}` → fresh tokens |
 | `POST /strava/upload?name=&id=` | FIT body, `Authorization: Bearer` → Strava upload (trainer ride) |
 | `GET /strava/upload/:id` | upload status |
-| `WS /rooms/ws` | group-ride rooms, binary protocol v1 (`server/protocol.mjs`) |
+| `WS /rooms/ws` | group-ride rooms and CRIT races, binary protocol v1 (`server/protocol.mjs`) |
 | `GET /rooms` | public rooms for the lobby: `[{code, route, riders}]` |
 | `GET /r/:code` | link preview (OpenGraph title, who is riding) that forwards to `…/zwoft/#CODE` |
 
@@ -31,6 +31,12 @@ while somebody is in it.
 - **Relay with interest management** (`server/rooms.mjs`): clients send
   5 times a second; riders within 300 m get every update, riders further
   away one per second. Up to 50 riders per room.
+- **CRIT races**: a room on the CRIT CIRCUIT (route 4) is a race. The
+  server referees (`server/crit.mjs`), fills the field to 8 with bots
+  (`server/crit-bots.mjs`, ids 200+, announced as PEER, moved 5 times a
+  second as PEER_STATE), and sends each rider RACE (phase, seconds left,
+  lap, laps, place, field, item, effects) on change and RESULT (ids in
+  finishing order) after a race. USE fires your item. Rules: [crit.md](crit.md).
 - **WebSocket** (`server/websocket.mjs`): own minimal RFC 6455 server side,
   only from Zwoft origins, messages up to 1 KB, ping every 20 s, silent
   connections are dropped after 60 s.

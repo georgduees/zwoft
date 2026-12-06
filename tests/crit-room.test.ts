@@ -1,0 +1,177 @@
+import { EventEmitter } from 'node:events';
+import { describe, expect, it } from 'vitest';
+import { CRIT, Fx, Item, Phase } from '../server/crit.mjs';
+import { CRIT_ROUTE, REF, circuitGrade, draftFactor, stepSpeed } from '../server/crit-bots.mjs';
+import { MsgType, decode, encode, type NetMessage, type RiderState } from '../server/protocol.mjs';
+import { Rooms } from '../server/rooms.mjs';
+import { draftFactor as hostDraft } from '../src/physics/draft';
+import { DEFAULT_PROFILE, RidePhysics } from '../src/physics/ride';
+
+class FakeConn extends EventEmitter {
+  got: NetMessage[] = [];
+  send(b: Uint8Array) { this.got.push(decode(b)!); }
+  close() { this.emit('close'); }
+  say(m: NetMessage) { this.emit('message', encode(m)); }
+  of<T extends NetMessage['type']>(type: T) { return this.got.filter((m) => m.type === type) as Extract<NetMessage, { type: T }>[]; }
+}
+const state = (distanceM: number, speedKmh = 36): RiderState => ({ distanceM, speedKmh, powerW: 250, heartRate: 150, cadenceRpm: 90, wattsPerKg: 3.3, flags: 0 });
+
+describe('shared CRIT bots', () => {
+  it('ride the same physics as the host (reference body)', () => {
+    const host = new RidePhysics();
+    const profile = { ...DEFAULT_PROFILE, riderKg: REF.riderKg, heightCm: REF.heightCm, bikeKg: REF.bikeKg };
+    let v = 0;
+    for (let i = 0; i < 600; i++) {
+      const grade = circuitGrade(i * 3);
+      host.step(260, grade, 0.1, profile, 0.2);
+      v = stepSpeed(v, 260, grade, 0.2, 0.1);
+    }
+    expect(v).toBeCloseTo(host.speedMps, 6);
+  });
+
+  it('use the same slipstream as the host', () => {
+    for (const gaps of [[1], [3, 8, 14], [20], [-2, 0.4], [2, 2, 2, 2, 2, 2]]) expect(draftFactor(gaps)).toBeCloseTo(hostDraft(gaps), 10);
+  });
+
+  it('know the circuit: two climbs a lap, closed loop, moderate grades', () => {
+    expect(circuitGrade(0)).toBeCloseTo(circuitGrade(1600), 6);
+    const grades = Array.from({ length: 160 }, (_, i) => circuitGrade(i * 10));
+    expect(Math.max(...grades)).toBeLessThan(10);
+    expect(Math.min(...grades)).toBeGreaterThan(-10);
+    const climbs = grades.filter((g, i) => g > 1 && (grades[i - 1] ?? grades[159]!) <= 1).length;
+    expect(climbs).toBe(2);
+  });
+});
+
+describe('CRIT race rooms on the server', () => {
+  function room() {
+    let now = 0;
+    const rooms = new Rooms({ now: () => now });
+    const join = (name: string) => {
+      const c = new FakeConn();
+      rooms.attach(c);
+      c.say({ type: MsgType.JOIN, code: 'RACE2', route: CRIT_ROUTE, jersey: 0, public: true, name });
+      return c;
+    };
+    const run = (seconds: number, ride: (t: number) => void = () => {}) => {
+      for (let i = 0; i < seconds * 5; i++) { now += 200; ride(now / 1000); rooms.tick(); }
+    };
+    return { rooms, join, run };
+  }
+
+  it('fills the field with bots and refills between races', () => {
+    const { rooms, join, run } = room();
+    const a = join('ANNA');
+    run(1);
+    expect(a.of(MsgType.PEER).filter((p) => p.id >= 200)).toHaveLength(7);
+    const b = join('BEN');
+    expect(b.of(MsgType.PEER).filter((p) => p.id >= 200)).toHaveLength(7); // the newcomer learns the bots
+    run(1);
+    expect(a.of(MsgType.GONE).map((g) => g.id)).toEqual([206]); // one bot makes room
+    expect(rooms.rooms.get('RACE2')!.crit!.bots.list).toHaveLength(6);
+    expect(a.of(MsgType.RACE).at(-1)!.race[0]).toBe(Phase.WARMUP);
+  });
+
+  it('referees a race between two people and six bots, with items, to the result', () => {
+    const { rooms, join, run } = room();
+    const a = join('ANNA');
+    const b = join('BEN');
+    // both people ride steady; their carts reset to 0 in the countdown
+    const m = { a: 0, b: 0 };
+    let phase = 0;
+    const ride = () => {
+      phase = a.of(MsgType.RACE).at(-1)?.race[0] ?? 0;
+      if (phase === Phase.COUNTDOWN) { m.a = 0; m.b = 0; } else { m.a += 9.5 * 0.2; m.b += 9 * 0.2; }
+      a.say({ type: MsgType.STATE, state: state(m.a) });
+      b.say({ type: MsgType.STATE, state: state(m.b) });
+    };
+    run(CRIT.warmupS + CRIT.countdownS + 1, ride);
+    expect(phase).toBe(Phase.RACE);
+    expect(rooms.rooms.get('RACE2')!.crit!.race.riders.size).toBe(8);
+    let used = false;
+    for (let s = 0; s < 900 && phase === Phase.RACE; s++) {
+      run(1, ride);
+      if (!used && (a.of(MsgType.RACE).at(-1)!.race[6] ?? 0) !== Item.NONE) { a.say({ type: MsgType.USE }); used = true; }
+    }
+    expect(used).toBe(true);
+    expect(phase).toBe(Phase.RESULT);
+    const result = a.of(MsgType.RESULT)[0]!.ids;
+    expect(result).toHaveLength(8);
+    expect(result.indexOf(1)).toBeLessThan(result.indexOf(2)); // ANNA was faster than BEN
+    expect(b.of(MsgType.RESULT)[0]!.ids).toEqual(result);
+    const last = a.of(MsgType.RACE).at(-1)!.race;
+    expect(last[4]).toBe(result.indexOf(1) + 1); // your place
+    expect(last[5]).toBe(8);
+  });
+
+  it('a hit reaches the rider as an effect bit', () => {
+    const { rooms, join, run } = room();
+    const a = join('ANNA');
+    const b = join('BEN');
+    run(CRIT.warmupS + CRIT.countdownS + 1);
+    const race = rooms.rooms.get('RACE2')!.crit!.race;
+    a.say({ type: MsgType.STATE, state: state(300) });
+    b.say({ type: MsgType.STATE, state: state(320) });
+    run(0.4);
+    race.riders.get(1)!.item = Item.WIND;
+    a.say({ type: MsgType.USE });
+    run(0.4);
+    const leader = race.order().find((id) => race.riders.get(id)!.racing)!;
+    expect(race.fxOf(leader) & Fx.WIND).toBe(Fx.WIND);
+    if (leader === 2) expect((b.of(MsgType.RACE).at(-1)!.race[7]! & Fx.WIND)).toBe(Fx.WIND);
+  });
+});
+
+describe('a race room in the browser host', () => {
+  it('forwards race state and result to the cart, holds you in the countdown and fires items at the server', async () => {
+    const { C2H, CritAction, GPIO_SIZE, H2C, PIN, RoomAction, Scene } = await import('../src/bridge/layout');
+    const { Mailbox } = await import('../src/bridge/mailbox');
+    const { writeU16 } = await import('../src/bridge/live');
+    const { Host } = await import('../src/host/host');
+    const { loopbackTransport } = await import('../src/net/transport');
+    let now = 0;
+    const rooms = new Rooms({ now: () => now });
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    const host = new Host(gpio, undefined, { now: () => now, group: { transport: loopbackTransport(rooms), name: () => 'ANNA' } });
+    const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+    host.start();
+    const got: { type: number; payload: number[] }[] = [];
+    const frames = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        now += 100;
+        got.push(...cart.poll());
+        host.tick(now);
+        if (i % 2 === 0) rooms.tick();
+        for (let k = 0; k < 4; k++) await Promise.resolve();
+      }
+    };
+    cart.send(C2H.ROOM, [RoomAction.JOIN, CRIT_ROUTE, 1, 0, ...[...'RACE3'].map((c) => c.charCodeAt(0))]);
+    cart.send(C2H.CRIT, [CritAction.FX, 1]);
+    gpio[PIN.SCENE] = Scene.RIDING;
+    writeU16(gpio, PIN.RIDER_POWER, 250);
+    await frames(30);
+    const race = () => got.filter((g) => g.type === H2C.RACE).at(-1)?.payload ?? [];
+    expect(race()[0]).toBe(Phase.WARMUP);
+    expect(got.filter((g) => g.type === H2C.RIDER && g.payload[0]! >= 200)).toHaveLength(7);
+    await frames((CRIT.warmupS - 1) * 10);
+    expect(race()[0]).toBe(Phase.COUNTDOWN);
+    await frames(5);
+    expect(host.physics.speedMps).toBe(0); // on the line
+    const room = rooms.rooms.get('RACE3')!;
+    room.crit!.race.tick(1e6, new Map()); // skip ahead: the countdown ends
+    await frames(10);
+    expect(race()[0]).toBe(Phase.RACE);
+    room.crit!.race.riders.get(1)!.item = Item.TURBO;
+    cart.send(C2H.CRIT, [CritAction.USE]);
+    await frames(10);
+    expect(room.crit!.race.fxOf(1) & Fx.TURBO).toBe(Fx.TURBO);
+    expect(race()[7]! & Fx.TURBO).toBe(Fx.TURBO);
+    // the race ends: ANNA's id becomes 0 (you) for the cart
+    room.crit!.race.riders.get(1)!.m = 10_000;
+    room.crit!.race.tick(1e6 + 1, new Map([[1, 10_001]]));
+    room.crit!.race.result = [203, 1, 200];
+    rooms.rooms.get('RACE3')!.riders.forEach((r) => (r as { conn: { send(b: Uint8Array): void } }).conn.send(encode({ type: MsgType.RESULT, ids: [203, 1, 200] })));
+    await frames(10);
+    expect(got.find((g) => g.type === H2C.RESULT)?.payload).toEqual([3, 203, 0, 200]);
+  });
+});

@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-06
+
+### Added
+- CRIT against bots (GROUP → CRIT VS BOTS): 3 laps of the new 1.6 km CRIT
+  CIRCUIT against seven bots riding 84–108 % of your FTP. A race goes
+  warm-up → countdown on the line → race → result, then again. The HUD
+  shows place, lap, countdown, your item, effects and the result list.
+  The road shows the start/finish gantry and item boxes. Items: TURBO,
+  TACKS (flat for the next rider), SHIELD (also repairs), DRAFT, WIND
+  (headwind for the leader), weighted by place. Your trainer feels them
+  (capped at ±3 %, setting ITEM FX). Fire with ⬇️ or Click Z.
+  Rules: docs/crit.md.
+- CRIT races with people: GROUP → NEW CRIT RACE (or a CRIT room from the
+  lobby or a link). The room server referees and fills the field to 8
+  with bots between races (people replace bots). Race state, results and
+  items go over the room protocol (RACE, RESULT, USE); zwoft-api 0.3.0.
+- Fairness ARCADE in races: everybody rides the reference body with power
+  relative to their own FTP, so equal effort means equal speed.
+- Referee (`server/crit.mjs`) and bots (`server/crit-bots.mjs`) are shared
+  by the browser and the server; the bots' physics is a copy of the host
+  physics, checked by a test. Bots ride the circuit's real grade where
+  they are.
+
+### Known limitations
+- Fairness REAL (true W/kg) and FIT laps per race are not built yet;
+  tacks are not drawn on the road.
+
 ## [0.6.0] - 2026-12-05
 
 ### Added
@@ -204,7 +231,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions: CI (typecheck, unit and browser tests) and GitHub Pages
   deployment for releases on `main`.
 
-[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/georgduees/zwoft/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/georgduees/zwoft/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/georgduees/zwoft/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/georgduees/zwoft/compare/v0.3.0...v0.4.0
