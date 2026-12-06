@@ -7,7 +7,7 @@ export const CRIT: {
   lapM: number; laps: number; warmupS: number; countdownS: number; resultS: number; closeS: number; botCloseS: number;
   boxesM: number[]; fxS: Record<number, number>; tacksBackM: number; tacksS: number;
   pull: { maxM: number; share: number; capJ: number; minJ: number; rateW: number; cda: number };
-  repair: { tubes: number; tubeS: number; patchS: number; pump: number[]; pumpGapS: number; helpM: number; helpPct: number; throwBackM: number; throwAheadM: number; throwJ: number; throwPct: number };
+  repair: { tubes: number; tubeS: number; patchS: number; graceS: number; pump: number[]; pumpGapS: number; helpM: number; helpPct: number; throwBackM: number; throwAheadM: number; throwJ: number; throwPct: number };
 };
 
 export function rng(seed: number): () => number;

@@ -8,14 +8,15 @@ import { PULL } from './pull.mjs';
 /**
  * Flats are repaired, not timed: you stand, the trainer goes light.
  * Easy pedalling on the spot fits the spare tube in tubeS seconds (or
- * patches in patchS without one); pump strokes (timing game) add
+ * patches in patchS without one); after a repair graceS seconds without
+ * a new flat; pump strokes (timing game) add
  * pump[q] % (q 0 miss, 1 good, 2 perfect), at most one per pumpGapS;
  * somebody stopped beside you (helpM, < 1.4 m/s) adds helpPct %/s.
  * Riding past a flat rider (throwBackM behind to throwAheadM ahead)
  * you may throw him your spare tube (timing): a hit gives him a tube
  * and you throwJ of PULL bank.
  */
-export const REPAIR = { tubes: 1, tubeS: 15, patchS: 30, pump: [-5, 8, 12], pumpGapS: 0.35, helpM: 5, helpPct: 4, throwBackM: 10, throwAheadM: 5, throwJ: 500, throwPct: 10 };
+export const REPAIR = { tubes: 1, tubeS: 10, patchS: 20, graceS: 10, pump: [-5, 8, 12], pumpGapS: 0.35, helpM: 5, helpPct: 4, throwBackM: 10, throwAheadM: 5, throwJ: 500, throwPct: 10 };
 
 /** A puncture: the spare tube goes in if there is one, else a patch. */
 export function puncture(race, r) {
@@ -27,6 +28,7 @@ export function puncture(race, r) {
 
 export function fixed(race, r) {
   r.flat = null;
+  r.graceUntil = race.t + REPAIR.graceS;
   r.fx.delete(Fx.FLAT);
 }
 
