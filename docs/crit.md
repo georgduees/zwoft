@@ -35,7 +35,8 @@ CRIT CIRCUIT, 1.6 km with two short climbs, 3 laps, field of 8.
 - Countdown: everybody stands on the line (you are held at distance 0,
   your game speed is 0; your trainer stays in SIM).
 - Place: finishers by time, then by distance. The race ends when every
-  human finished, or 45 s after the first finisher.
+  human finished, 45 s after the first human finished, or 3 min after the
+  first bot finished (so nobody stalls the race).
 - Joining during a race (stage 2): warm-up without items and outside the
   result until the next start.
 
