@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A CRIT closed 45 s after the first finisher, even a bot, so slower
+  people never crossed the line. Now 45 s after the first person, or at
+  most 3 min after the first bot (zwoft-api 0.3.2).
+
+### Added
+- Live test with two browsers racing a CRIT room (`LIVE=1`,
+  e2e/crit-live.spec.ts).
+
 ## [0.7.1] - 2026-12-06
 
 ### Added

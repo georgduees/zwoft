@@ -109,6 +109,23 @@ describe('CRIT referee', () => {
   });
 });
 
+describe('CRIT race end', () => {
+  it('waits for the people: 45 s after the first person, at most 3 min after the first bot', () => {
+    const { race, step } = racing();
+    const end = race.laps * race.lapM;
+    step(1, [[2, end], [1, end - 800]]); // the bot finishes, you are 800 m behind
+    step(CRIT.closeS + 1, [[1, end - 400]]);
+    expect(race.phase).toBe(Phase.RACE); // still racing: no person finished yet
+    step(10, [[1, end]]);
+    expect(race.phase).toBe(Phase.RESULT); // you finished, the last person
+    expect(race.result).toEqual([2, 1]);
+    const r2 = racing();
+    r2.step(1, [[2, end], [1, 100]]);
+    r2.step(CRIT.botCloseS + 1, [[1, 200]]);
+    expect(r2.race.phase).toBe(Phase.RESULT); // a stalled rider does not block the race forever
+  });
+});
+
 describe('CRIT on the host', () => {
   it('races you against seven bots: countdown on the line, items, result', () => {
     const gpio = new Array<number>(GPIO_SIZE).fill(0);
