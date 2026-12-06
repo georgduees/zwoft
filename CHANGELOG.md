@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-06
+
+### Fixed
+- The browser test for pushing keeps the bot alongside while the key is
+  held (it failed on the slower CI runner; the game was fine).
+
 ## [0.12.0] - 2026-12-06
 
 ### Added
