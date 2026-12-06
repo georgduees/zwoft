@@ -4,9 +4,10 @@
 
 import { occurrences, startRooms, type Schedule } from '../../server/events.mjs';
 import { Phase } from '../../server/crit.mjs';
-import { StateFlag } from '../../server/protocol.mjs';
+import { StateFlag, laneFlags, laneOfFlags } from '../../server/protocol.mjs';
+import { laneWeight } from '../../server/rules/lanes.mjs';
 import { writeS16 } from '../bridge/live';
-import { H2C, NetStatus, PIN, RIDER_BYTES, RIDER_SLOTS, RiderFlag, RoomAction, Scene, type Gpio } from '../bridge/layout';
+import { H2C, NetStatus, PIN, RIDER_BYTES, RIDER_SLOTS, RiderFlag, RoomAction, Scene, cartLane, slotJersey, type Gpio } from '../bridge/layout';
 import { encodeText, type Mailbox } from '../bridge/mailbox';
 import { draftFactor } from '../physics/draft';
 import { RoomClient, type Peer } from '../net/room-client';
@@ -162,13 +163,16 @@ export class GroupRide {
       const n = near[i];
       if (!n) { g[at] = 0; continue; }
       g[at] = n.peer.id;
-      g[at + 1] = n.peer.jersey;
+      g[at + 1] = slotJersey(n.peer.jersey, laneOfFlags(n.peer.state?.flags ?? 0));
       writeS16(g, at + 2, n.rel * 10);
       g[at + 4] = Math.min(255, Math.round((n.peer.state?.wattsPerKg ?? 0) * 10));
       g[at + 5] = Math.min(127, Math.round((n.peer.state?.cadenceRpm ?? 0) / 2)) | ((n.peer.state?.flags ?? 0) & StateFlag.PAUSED ? RiderFlag.PAUSED : 0);
     }
     const riding = me.scene === Scene.RIDING;
-    this.draft = riding ? draftFactor(near.filter((n) => !((n.peer.state?.flags ?? 0) & StateFlag.PAUSED)).map((n) => n.rel)) : 0;
+    // race rooms: slipstream by lane (full on yours, half from the next)
+    const myLane = cartLane(g);
+    const rolling = near.filter((n) => !((n.peer.state?.flags ?? 0) & StateFlag.PAUSED));
+    this.draft = riding ? draftFactor(rolling.map((n) => n.rel), rolling.map((n) => laneWeight(laneOfFlags(n.peer.state?.flags ?? 0), myLane))) : 0;
     if ((riding || me.scene === Scene.PAUSED) && now - this.lastSent >= SEND_EVERY_MS) {
       this.lastSent = now;
       c.sendState({
@@ -178,7 +182,7 @@ export class GroupRide {
         heartRate: me.heartRate,
         cadenceRpm: riding ? me.cadenceRpm : 0,
         wattsPerKg: riding && me.riderKg ? me.powerW / me.riderKg : 0,
-        flags: riding ? 0 : StateFlag.PAUSED,
+        flags: (riding ? 0 : StateFlag.PAUSED) | laneFlags(myLane),
       });
     }
   }

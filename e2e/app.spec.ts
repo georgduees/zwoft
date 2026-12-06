@@ -223,6 +223,32 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
   await page.evaluate(() => { const c = window.__zwoft!.host.crit; c.race!.start(); });
   await expect.poll(() => page.evaluate(() => window.__zwoft?.host.crit.phase)).toBe(3);
   await page.waitForTimeout(3000);
+  // lanes: right arrow moves you over; tacks on your lane flash a warning
+  expect(await pin(page, 23)).toBe(2); // middle
+  await press(page, 'ArrowRight');
+  await expect.poll(() => pin(page, 23)).toBe(3);
+  await expect.poll(() => page.evaluate(() => window.__zwoft!.host.crit.race!.riders.get(0)!.lane)).toBe(2);
+  await page.evaluate(() => { const r = window.__zwoft!.host.crit.race!; const me = r.riders.get(0)!; r.hazards.push({ m: me.m + 25, lane: 2, by: 210, until: r.t + 60, gone: false }); });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'test-results/crit-lanes.png' });
+  await page.evaluate(() => { const r = window.__zwoft!.host.crit.race!; r.hazards = []; });
+  // pushing: a bot alongside on the next lane, hold down half a second
+  const pushing = () => page.evaluate(() => window.__zwoft!.host.crit.race!.riders.get(0)!.push?.role ?? null);
+  for (let i = 0; i < 5 && (await pushing()) === null; i++) {
+    await page.evaluate(() => {
+      const c = window.__zwoft!.host.crit;
+      const me = c.race!.riders.get(0)!;
+      const b = c.bots!.list[0]!;
+      b.m = me.m + 0.5; b.v = 0;
+      Object.assign(c.race!.riders.get(b.id)!, { m: b.m, lane: 1, push: null });
+    });
+    await page.keyboard.down('ArrowDown');
+    await page.waitForTimeout(700);
+    await page.keyboard.up('ArrowDown');
+  }
+  expect(await pushing()).toBe('pushing');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/crit-push.png' });
   await page.evaluate(() => { const r = window.__zwoft!.host.crit.race!; r.pedaling = () => false; r.puncture(r.riders.get(0)!); });
   await page.waitForTimeout(800);
   await page.screenshot({ path: 'test-results/crit-flat.png' });

@@ -210,7 +210,8 @@ local function road(s)
    local y=60+52*k
    local p=(y-60)/67
    local z=16*k
-   local x=64+sin(d*3+(1-p)*.1)*20*(1-p)+(o.id*3%5-2)*(3+p*55)*.3
+   -- on its lane in races, else spread by id
+   local x=64+sin(d*3+(1-p)*.1)*20*(1-p)+(o.l>0 and (o.l-2)*.55 or (o.id*3%5-2)*.3)*(3+p*55)
    -- each rider pedals at its own cadence
    local q=(s.op[o.id] or 0)+o.c/1800
    s.op[o.id]=q%1
@@ -225,7 +226,7 @@ local function road(s)
   end
  end
  pal(9,jc[ui.get"jer"+1])
- spr(pf[flr(s.ph*4)+1],56,96,2,2)
+ spr(pf[flr(s.ph*4)+1],56+s.lx,96,2,2)
  pal(9,9)
 end
 
@@ -259,15 +260,19 @@ ui.use{p={
    br.send(5,pf)
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
-   s.rw={} s.rh={} s.iv=1 s.nx=0
+   s.rw={} s.rh={} s.iv=1 s.nx=0 s.lx=0
+   -- no lane unless the race cart sets one
+   poke(0x5f97,0)
    s.bl=100 s.av=0 s.wn=0 s.kj=0 s.el=0 s.mx=0
    X.init(s)
   end,
   update=function(s)
    if btnp(4) then s.hud=(s.hud+1)%3 end
    if btnp(5) then s.pg=s.pg%3+1 end
-   -- shift: click +/- or left/right
-   local sh=(br.key(1) or btnp(1)) and 1 or (br.key(2) or btnp(0)) and -1 or 0
+   -- shift: click +/- or left/right (races:
+   -- o + left/right, arrows switch lanes)
+   local k=not X.ln or btn(4)
+   local sh=(br.key(1) or k and btnp(1)) and 1 or (br.key(2) or k and btnp(0)) and -1 or 0
    if sh!=0 then
     local n=mid(1,s.ge+sh,24)
     if n!=s.ge then

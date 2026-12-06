@@ -17,7 +17,7 @@ import { CritCore } from './crit-session.mjs';
 import { findEvent, resultKey } from './events.mjs';
 import { PEN_STRENGTH } from './crit-bots.mjs';
 import { CRIT_TRACKS } from './tracks.mjs';
-import { ErrorCode, MsgType, NET_VERSION, decode, encode } from './protocol.mjs';
+import { ErrorCode, MsgType, NET_VERSION, decode, encode, laneFlags, laneOfFlags } from './protocol.mjs';
 
 export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const NEAR_M = 300;
@@ -168,13 +168,17 @@ export class Rooms {
       const { added, removed } = c.refill(humans.length);
       for (const b of added) this.broadcast(room, encode({ type: MsgType.PEER, id: b.id, jersey: b.jersey, name: b.name }));
       for (const id of removed) this.broadcast(room, encode({ type: MsgType.GONE, id }));
+      for (const r of humans) {
+        const lane = laneOfFlags(r.state?.flags ?? 0);
+        if (lane !== undefined) c.setLane(r.id, lane);
+      }
       const { result, tacks } = c.step(dt, new Map(humans.map((r) => [r.id, r.state?.distanceM ?? 0])));
       if (result) {
         this.broadcast(room, encode({ type: MsgType.RESULT, ids: result }));
         if (room.event) this.onResult(eventResult(room, race));
       }
       if (tacks) this.broadcast(room, encode({ type: MsgType.TACKS, at: tacks }));
-      for (const b of bots.list) this.broadcast(room, encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b) }));
+      for (const b of bots.list) this.broadcast(room, encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b, race.riders.get(b.id)?.lane) }));
       if (room.watchers.size) {
         const view = c.watchState();
         if (view.join() !== c.view) {
@@ -281,9 +285,9 @@ function eventResult(room, race) {
 
 
 /** A bot as a rider state for the clients (distance >= 0 on the wire). */
-function botState(b) {
+function botState(b, lane) {
   return {
     distanceM: Math.max(0, b.m), speedKmh: b.v * 3.6, powerW: b.powerW, heartRate: 0,
-    cadenceRpm: b.v > 0.5 ? b.cadence : 0, wattsPerKg: b.powerW / b.kg, flags: 0,
+    cadenceRpm: b.v > 0.5 ? b.cadence : 0, wattsPerKg: b.powerW / b.kg, flags: laneFlags(lane),
   };
 }

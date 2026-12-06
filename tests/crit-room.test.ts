@@ -153,10 +153,10 @@ describe('CRIT rules and tacks over the wire', () => {
     race.riders.get(1)!.item = Item.TACKS;
     a.say({ type: MsgType.USE });
     run(0.4);
-    expect(b.of(MsgType.TACKS).at(-1)!.at).toEqual([300 - CRIT.tacksBackM]);
+    expect(b.of(MsgType.TACKS).at(-1)!.at).toEqual([300 - CRIT.tacksBackM + 16384]);
     // a newcomer sees them too
     const c = join('CARL', false);
-    expect(c.of(MsgType.TACKS).at(-1)!.at).toEqual([300 - CRIT.tacksBackM]);
+    expect(c.of(MsgType.TACKS).at(-1)!.at).toEqual([300 - CRIT.tacksBackM + 16384]);
   });
 
   it('the item in your hand is gone when you finish', () => {

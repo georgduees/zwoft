@@ -89,6 +89,35 @@ light. Everybody starts with one spare tube.
 Bots stop, pump on their level's skill and sometimes throw a tube (more
 often on EASY: good sports).
 
+## Lanes
+
+The road has three lanes (left, middle, right; the idea comes from
+pZwift). ← / → or a long press on the Click's +/- switches lanes; in a
+race the arrows steer, so shifting on the keyboard is 🅾️ + ← / →.
+People start in the middle lane, bots spread over all three.
+
+- **Tacks lie on one lane**, the lane of whoever dropped them; only riders
+  on that lane run over them. Tacks within 40 m on your lane flash
+  `TACKS!`: switch lanes in time. Leaving their lane in the last 2 s
+  before them is a **dodge**: `dodged! +pull`, 250 J of PULL bank.
+- **Slipstream by lane:** full behind a rider on your lane, half from the
+  next lane, none two lanes over. The PULL bank counts the same way.
+- **Pushing:** riding alongside someone on the next lane (within 1.5 m),
+  hold ⬇️ (or the Click's Z) for half a second: you push them on. They
+  get power ×1.15 and the trainer 1 % lighter; you give power ×0.85 and
+  1 % heavier. Neither of you can switch lanes (so no dodging tacks)
+  while it lasts; it ends when you come apart (3 m), after 12 s, at a
+  flat or the finish, or with another long press. Bring someone back
+  into the bunch after a flat, at a price.
+- Bots now and then follow the wheel ahead onto its lane and spot tacks
+  on theirs by their level (EASY 15 %, NORMAL 40 %, HARD 75 %), then
+  move to a free lane. They do not push (yet).
+
+Wire: state flags bits 1-2 = lane + 1; tacks carry the lane in the top
+two bits of their u16 (metres + lane × 16384); GPIO pin 23 is your lane
++ 1 (cart → host), the rider slots carry lane + 1 in bits 6-7 of the
+jersey byte.
+
 ## PULL and BOOST
 
 Slipstream is physics: the rider on a wheel (up to 4 m) needs fewer watts
@@ -171,7 +200,7 @@ your slot is empty. Odds depend on your place (front third, middle, back):
 | Item | front | middle | back | Effect |
 |---|---:|---:|---:|---|
 | TURBO | 2 | 3 | 4 | 5 s: power ×1.3, trainer −2 % |
-| TACKS | 2 | 1 | 1 | dropped 8 m behind you for 60 s; the next rider over them gets a FLAT |
+| TACKS | 2 | 1 | 1 | dropped 8 m behind you on your lane for 60 s; the next rider over them on that lane gets a FLAT |
 | SHIELD | 4 | 2 | 1 | 8 s immune; also repairs a flat and clears headwind |
 | DRAFT | 2 | 3 | 3 | 6 s full slipstream (36 %) |
 | WIND | 0 | 1 | 2 | the leader rides 6 s into a HEADWIND |
@@ -182,11 +211,13 @@ your slot is empty. Odds depend on your place (front third, middle, back):
 | HEADWIND (6 s) | power ×0.85 | +1.5 % |
 | TURBO | power ×1.3 | −2 % |
 | BOOST | power ×1.25 | none |
+| PUSHED | power ×1.15 | −1 % |
+| PUSHING | power ×0.85 | +1 % |
 
 The trainer offset is capped at ±3 %, only applies during the race,
 expires with the effect and is off with the setting **ITEM FX = OFF**.
 Fire your item with ⬇️ or the Click's Z button.
 
-Tacks show on the road as a dark strip of spikes until someone rides
+Tacks show on their lane as a dark strip of spikes until someone rides
 over them (or 60 s). Bots wait 1–5 s before using an item, drop tacks only with someone 3–25 m
 behind them and keep a shield until they need it.

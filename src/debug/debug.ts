@@ -22,7 +22,7 @@ const LABELS: Record<SensorKind, string> = { trainer: 'Trainer (FTMS)', power: '
 const STATE_NAMES = ['not connected', 'connecting…', 'connected', 'error'];
 const EVENT_NAMES: Record<number, string> = {
   [InputEvent.SHIFT_UP]: 'shift up', [InputEvent.SHIFT_DOWN]: 'shift down',
-  [InputEvent.LANE_RIGHT]: 'lane right', [InputEvent.LANE_LEFT]: 'lane left',
+  [InputEvent.LANE_RIGHT]: 'lane right', [InputEvent.LANE_LEFT]: 'lane left', [InputEvent.Z_HOLD]: 'z held',
   [InputEvent.Y]: 'Y (pause)', [InputEvent.Z]: 'Z (power-up)',
 };
 

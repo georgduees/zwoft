@@ -3,6 +3,7 @@
 // the result. Without a code it lists the public rooms.
 
 import { ErrorCode } from '../../server/protocol.mjs';
+import { tackOf } from '../../server/rules/lanes.mjs';
 import { site } from '../../site.config.ts';
 import { NetStatus } from '../bridge/layout';
 import { parseRoomCode } from '../host/room-code';
@@ -117,7 +118,7 @@ function drawCourse(): void {
     }
     ctx.fillStyle = '#000';
     for (const t of tacks) {
-      const p = coursePoint(r, t, w, h);
+      const p = coursePoint(r, tackOf(t).m, w, h);
       ctx.fillRect(p.x - 1, p.y - 1, 3, 1);
     }
   }

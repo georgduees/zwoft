@@ -5,6 +5,7 @@
 //  B                -> O button (back)
 //  +/- short press  -> shift up/down
 //  +/- held         -> lane right/left (once per hold)
+//  Z held           -> push (races)
 //  Y, Z             -> events (reserved: pause, power-ups)
 //
 // Buttons of both pods are merged, so either pod can be connected alone.
@@ -25,6 +26,8 @@ export const InputEvent = {
   LANE_LEFT: 4,
   Y: 5,
   Z: 6,
+  /** Z held (races: push the rider alongside) */
+  Z_HOLD: 7,
 } as const;
 export type InputEventCode = (typeof InputEvent)[keyof typeof InputEvent];
 
@@ -33,8 +36,8 @@ export const HOLD_MS = 500;
 export class ControllerInput {
   private pods: ClickButtons[] = [noButtons(), noButtons()];
   private pressed = noButtons();
-  private downAt: Partial<Record<'plus' | 'minus', number>> = {};
-  private held = { plus: false, minus: false };
+  private downAt: Partial<Record<'plus' | 'minus' | 'z', number>> = {};
+  private held = { plus: false, minus: false, z: false };
   private events: InputEventCode[] = [];
 
   /** New button state from pod 0 or 1. */
@@ -45,18 +48,17 @@ export class ControllerInput {
     for (const b of CLICK_BUTTONS) {
       if (merged[b] === this.pressed[b]) continue;
       this.pressed[b] = merged[b];
-      if (b === 'plus' || b === 'minus') {
+      if (b === 'plus' || b === 'minus' || b === 'z') {
+        // a press counts on release; held HOLD_MS it is a lane switch (+/-) or a push (z)
         if (merged[b]) {
           this.downAt[b] = now;
           this.held[b] = false;
         } else {
-          if (!this.held[b]) this.events.push(b === 'plus' ? InputEvent.SHIFT_UP : InputEvent.SHIFT_DOWN);
+          if (!this.held[b]) this.events.push(b === 'plus' ? InputEvent.SHIFT_UP : b === 'minus' ? InputEvent.SHIFT_DOWN : InputEvent.Z);
           delete this.downAt[b];
         }
       } else if (merged[b] && b === 'y') {
         this.events.push(InputEvent.Y);
-      } else if (merged[b] && b === 'z') {
-        this.events.push(InputEvent.Z);
       }
     }
   }
@@ -75,11 +77,11 @@ export class ControllerInput {
 
   /** Pending events, including holds that just reached HOLD_MS. */
   takeEvents(now: number): InputEventCode[] {
-    for (const b of ['plus', 'minus'] as const) {
+    for (const b of ['plus', 'minus', 'z'] as const) {
       const at = this.downAt[b];
       if (at !== undefined && !this.held[b] && now - at >= HOLD_MS) {
         this.held[b] = true;
-        this.events.push(b === 'plus' ? InputEvent.LANE_RIGHT : InputEvent.LANE_LEFT);
+        this.events.push(b === 'plus' ? InputEvent.LANE_RIGHT : b === 'minus' ? InputEvent.LANE_LEFT : InputEvent.Z_HOLD);
       }
     }
     const out = this.events;

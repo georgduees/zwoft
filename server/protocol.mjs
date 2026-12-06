@@ -36,7 +36,8 @@
 // fills the field with bots (ids 200+), see docs/crit.md.
 //
 // STATE_BODY (12 bytes): distance u32 decimeters, speed u16 km/h*100,
-//   power u16 W, heart rate u8, cadence u8, W/kg*10 u8, flags u8 (StateFlag)
+//   power u16 W, heart rate u8, cadence u8, W/kg*10 u8, flags u8 (StateFlag;
+//   bits 1-2: CRIT lane + 1, 0 = no lane)
 
 export const NET_VERSION = 1;
 export const MsgType = {
@@ -46,6 +47,9 @@ export const MsgType = {
 /** NOT_FOUND: a spectator asked for a room nobody rides in */
 export const ErrorCode = { VERSION: 1, FULL: 2, BAD: 3, NOT_FOUND: 4 };
 export const StateFlag = { PAUSED: 1 };
+/** CRIT lane (0-2, undefined = none) in the state flags, bits 1-2 */
+export const laneFlags = (lane) => (lane === undefined || lane === null || lane < 0 ? 0 : ((lane + 1) & 3) << 1);
+export const laneOfFlags = (flags) => { const l = ((flags >> 1) & 3) - 1; return l >= 0 && l <= 2 ? l : undefined; };
 export const CODE_LEN = 6;
 export const NAME_MAX = 8;
 const STATE_LEN = 12;

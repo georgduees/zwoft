@@ -4,7 +4,7 @@
 -- race, the panels and the timing games.
 -- crit: items, effects {bit,text,colour}
 local inm=split"TURBO,TACKS,SHIELD,DRAFT,WIND"
-local fxn={{1,"TURBO!",ACC},{2,"FLAT!",RED},{4,"SHIELD",BLU},{8,"DRAFT!",GRN},{16,"HEADWIND",SUB2},{32,"BOOST!",GRN}}
+local fxn={{1,"TURBO!",ACC},{2,"FLAT!",RED},{4,"SHIELD",BLU},{8,"DRAFT!",GRN},{16,"HEADWIND",SUB2},{32,"BOOST!",GRN},{64,"PUSHING",SUB2},{128,"PUSHED!",GRN}}
 
 -- race messages: 8 race {phase,left,lap,
 -- laps,place,field,item,fx}, 10 tacks,
@@ -20,19 +20,42 @@ function br.h(t,b)
  end
 end
 
+-- down/click z: at a flat pump, passing
+-- one throw your tube, else item/boost
+local function act(s)
+ local rp=br.rp
+ br.send(8,rp and rp[1]<101 and {5,s.tq} or rp and rp[3]>0 and {6,s.tq} or {2})
+end
+
 X={
+ -- arrows switch lanes (engine: o+arrows shift)
+ ln=true,
  init=function(s)
+  s.ln=1 s.dh=0
   -- against bots: start the race; a race
   -- room: just the item fx setting
   br.send(8,{s.ar[5]=="1" and 1 or 4,ui.get"ifx",ui.get"fair",ui.get"blv"})
  end,
  update=function(s)
-  -- down or click z: at a flat pump, passing
-  -- one throw your tube, else item/boost
-  if btnp(3) or br.key(6) then
-   local rp=br.rp
-   br.send(8,rp and rp[1]<101 and {5,s.tq} or rp and rp[3]>0 and {6,s.tq} or {2})
+  -- lanes 0-2: left/right, click +/- held;
+  -- locked while pushing or pushed
+  if (br.race and br.race[8] or 0)&192==0 and not btn(4) then
+   s.ln=mid(0,s.ln+((btnp(1) or br.key(3)) and 1 or (btnp(0) or br.key(4)) and -1 or 0),2)
   end
+  poke(0x5f97,s.ln+1)
+  s.lx+=((s.ln-1)*21-s.lx)*.2
+  -- down: tap = act, hold .5 s = push
+  -- the rider alongside (on/off); click z
+  -- likewise (host sends 6 tap, 7 hold)
+  if btn(3) then
+   s.dh+=1
+   if s.dh==30 then br.send(8,{7}) end
+  else
+   if s.dh>0 and s.dh<30 then act(s) end
+   s.dh=0
+  end
+  if br.key(6) then act(s) end
+  if br.key(7) then br.send(8,{7}) end
  end,
  power=function(s,tw) return tw end,
  mode=function() return 1 end,
@@ -60,17 +83,20 @@ X={
     end
    end
   end
-  -- tacks someone dropped: a dark strip
-  -- of spikes across the road
+  -- tacks someone dropped: spikes across
+  -- their lane (metres, lane in the top
+  -- bits); on yours within 40 m: warning
   local tk=br.tk or {0}
+  s.tw=false
   for i=2,#tk,2 do
-   local z=tk[i]+tk[i+1]*256-d*1000
+   local l,z=tk[i+1]\64,tk[i]+(tk[i+1]&63)*256-d*1000
    if z>0 and z<60 then
     local y,p,cx,wd=at(d,z)
-    local h=max(1,p*5)
-    rectfill(cx-wd*.85,y,cx+wd*.85,y+h/2,0)
-    for x=-.8,.8,.16 do
-     local sx=cx+x*wd
+    local h,c=max(1,p*5),cx+(l-1)*wd*.55
+    if l==s.ln and z<40 then s.tw=true end
+    rectfill(c-wd*.27,y,c+wd*.27,y+h/2,0)
+    for x=-.24,.24,.12 do
+     local sx=c+x*wd
      line(sx-h/2,y,sx,y-h,TXT) line(sx,y-h,sx+h/2,y,TXT)
     end
    end
@@ -108,6 +134,7 @@ X={
     A.text(f and "PUMP V "..rp[1].."%" or "TUBE! V",36,47,f and RED or GRN)
     s.tq=abs(x-64)<3 and 2 or abs(x-64)<7 and 1 or 0
    end
+   if s.tw and t()%.4<.25 then A.text("TACKS! \139\145",64,56,RED,1) end
    if rc[7]>0 then A.chip(inm[rc[7]].." V",2,99,ACC)
    elseif pl and pl[1]>16 and ph==3 then A.chip("BOOST V",2,99,GRN) end
    local y=64
