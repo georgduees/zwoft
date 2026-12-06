@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ones roll, the sprinter wins the final sprint; a human at FTP finishes
   mid-field. In events with pens the bots match the pen. Spectator and
   result pages name their type.
+- The bots race (ideas from kart-racer AI, own code): W′ that runs out,
+  bunch riding (chase a gap, sit in the wheel), attacks by type, items
+  used for a reason, reaction at GO, dodging tacks. Setting BOT LEVEL
+  (EASY, NORMAL, HARD) against bots, with a mild catch-up on EASY and
+  NORMAL; race rooms and events ride NORMAL without catch-up.
 
 ### Added
 - Events (docs/events.md): a schedule (`public/events.json`) of crit races

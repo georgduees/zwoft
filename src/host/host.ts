@@ -22,6 +22,7 @@ import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride
 import { Recorder, SNAP_EVERY_S } from '../record/recorder';
 import { GroupRide, type GroupOptions } from './group';
 import { Companions } from './companions';
+import { SKILLS } from '../../server/crit-bots.mjs';
 import { CritSession, RACE_PROFILE, itemGrade, racePower } from './crit';
 import { DRAFT_CAP, fxPower } from '../../server/crit-bots.mjs';
 import { Fx, Phase } from '../../server/crit.mjs';
@@ -360,7 +361,7 @@ export class Host {
         if (payload[0] === CritAction.START) {
           this.companions.stop();
           this.itemFx = payload[1] !== 0;
-          this.crit.start(this.itemFx, payload[2] === 1);
+          this.crit.start(this.itemFx, payload[2] === 1, SKILLS[payload[3] ?? 1] ?? 'NORMAL');
         } else if (payload[0] === CritAction.USE) {
           if (this.crit.active) this.crit.use();
           else this.group?.client.use();

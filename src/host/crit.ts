@@ -51,11 +51,13 @@ export class CritSession {
 
   get active(): boolean { return this.race !== null; }
 
-  start(itemFx: boolean, real = false): void {
+  /** `skill`: the bots' level; against bots alone they also close up to you (catch-up). */
+  start(itemFx: boolean, real = false, skill = 'NORMAL'): void {
     this.real = real;
     this.tacks = '';
-    this.race = new CritRace({ seed: this.seed() });
-    this.bots = new CritBots(this.race, { id0: CRIT_BOT_ID0 });
+    const seed = this.seed();
+    this.race = new CritRace({ seed });
+    this.bots = new CritBots(this.race, { id0: CRIT_BOT_ID0, skill, rubber: true, seed });
     this.itemFx = itemFx;
     this.t = 0;
     this.sent = '';

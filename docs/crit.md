@@ -92,6 +92,38 @@ every start (people replace bots); in events with pens the bots are
 stronger or weaker by pen (A ×1.25, B ×1, C ×0.85, D ×0.7). Spectators
 and results show their type.
 
+### How they race
+
+Ideas from kart-racer AI (SuperTuxKart's computer opponents: skill levels,
+items used for a reason, slipstream seeking, start reaction, dodging,
+catch-up), turned into bike racing; own code.
+
+- **W′** (anaerobic capacity: sprinter 22 kJ … hobby 9 kJ): above FTP it
+  drains, below it refills. Empty means cracked: 85 % FTP until 40 % is
+  back.
+- **Bunch**: a gap of up to 25 m to the next rider is closed with up to
+  +20 % (while W′ lasts); in the wheel (≤ 1.6 m) a bot sits in (-12 %)
+  instead of riding past. So groups form and hold.
+- **Attacks** by type: climber and puncheur on the climbs, the rouleur
+  from afar on the last lap, the allrounder on a climb of the last lap;
+  +22 % for 10-20 s. The sprinter and the diesel wait.
+- **Items**: after a reaction pause and for a reason: TURBO in the
+  sprinter's final, on the climber's climb, or to bridge a 5-40 m gap;
+  DRAFT behind a rider; SHIELD when hit or leading (the wind goes for the
+  leader); TACKS with someone 3-25 m behind; WIND from behind. Nobody
+  holds an item longer than 90 s.
+- **Skill** (setting BOT LEVEL, against bots): EASY (×0.92, slow off the
+  line, items mostly at random, no dodging), NORMAL (×0.96, mostly
+  tactical, dodges tacks 25 %), HARD (×1.1, quick off the line, always
+  tactical, dodges 50 %). Race rooms and events ride NORMAL.
+- **Catch-up** only in CRIT VS BOTS on EASY and NORMAL: bots more than
+  60 m ahead of you ease off a little, bots far behind dig in, never in
+  the final sprint. Never with people or in events, so results stay
+  honest.
+
+At FTP you finish about 2nd-4th on EASY, 3rd-5th on NORMAL and 6th on
+HARD; the sprinter or the puncheur usually wins.
+
 ## Items
 
 Item boxes at 200, 600, 1000 and 1400 m of every lap; you get one if

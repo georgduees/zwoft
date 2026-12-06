@@ -228,6 +228,7 @@ describe('a race room in the browser host', () => {
 
 describe('bot rider types', async () => {
   const { BOT_PROFILES, BOT_TYPES, CritBots, botPower, bodyOf } = await import('../server/crit-bots.mjs');
+  const BOT_SKILLS = await import('../server/crit-bots.mjs');
   it('have amateur bodies and FTPs (2.5-3.8 W/kg)', () => {
     for (const p of BOT_PROFILES) {
       expect(p.kg).toBeGreaterThanOrEqual(55);
@@ -239,23 +240,23 @@ describe('bot rider types', async () => {
   });
 
   it('ride to their type: the climber goes uphill, the rouleur on the flat, the sprinter in the final', () => {
-    const solo = (type: string, from: number, to: number) => {
-      const p = BOT_PROFILES.find((x) => x.type === type)!;
-      const b = { ...p, label: '', cadence: 90, id: 0, m: 0, v: 0, powerW: 0, useAt: null, body: bodyOf(p.kg, p.cm, 8, BOT_TYPES[p.type].aero) };
-      // steady state speed on a constant grade
-      const grade = from;
+    const bunch = new CritBots(new CritRace());
+    bunch.fill(7);
+    const bot = (type: string) => bunch.list.find((b) => b.type === type)!;
+    const steady = (type: string, grade: number) => {
+      const b = bot(type);
       let v = 5;
-      for (let i = 0; i < 3000; i++) v = stepSpeed(v, botPower(b, grade, to, Phase.RACE, false), grade, 0, 0.1, b.body);
+      for (let i = 0; i < 3000; i++) v = stepSpeed(v, botPower(b, grade, 5000, Phase.RACE, false), grade, 0, 0.1, b.body);
       return v;
     };
-    const up = (t: string) => solo(t, 6, 5000);
-    const flat = (t: string) => solo(t, 0, 5000);
+    const up = (t: string) => steady(t, 6);
+    const flat = (t: string) => steady(t, 0);
     expect(up('climber')).toBeGreaterThan(Math.max(up('rouleur'), up('sprinter'), up('diesel')));
     expect(flat('rouleur')).toBeGreaterThan(Math.max(flat('climber'), flat('puncheur'), flat('hobby')));
     expect(flat('sprinter')).toBeGreaterThan(flat('climber'));
-    const sprinter = BOT_PROFILES.find((x) => x.type === 'sprinter')!;
-    const s = { ...sprinter, label: '', cadence: 90, id: 0, m: 0, v: 0, powerW: 0, useAt: null, body: bodyOf(82, 183) };
+    const s = bot('sprinter');
     expect(botPower(s, 0, 200, Phase.RACE, false) / botPower(s, 0, 2000, Phase.RACE, false)).toBeCloseTo(BOT_TYPES.sprinter.sprint);
+    expect(bodyOf(59, 168).mass).toBe(67);
   });
 
   it('get stronger or weaker by start pen', () => {
@@ -263,7 +264,56 @@ describe('bot rider types', async () => {
     const d = new CritBots(new CritRace(), { strength: 0.7 });
     a.fill(7);
     d.fill(7);
-    expect(a.list[0]!.ftpW).toBe(Math.round(BOT_PROFILES[0]!.ftpW * 1.25));
-    expect(d.list[6]!.ftpW).toBe(Math.round(BOT_PROFILES[6]!.ftpW * 0.7));
+    expect(a.list[0]!.ftpW).toBe(Math.round(BOT_PROFILES[0]!.ftpW * 1.25 * 0.96)); // NORMAL skill on top
+    expect(d.list[6]!.ftpW).toBe(Math.round(BOT_PROFILES[6]!.ftpW * 0.7 * 0.96));
+  });
+
+  it('race like kart AI on three levels: stronger, quicker off the line, cleverer with items', () => {
+    const { SKILL } = BOT_SKILLS;
+    expect(SKILL.EASY.strength).toBeLessThan(SKILL.NORMAL.strength);
+    expect(SKILL.HARD.react[1]).toBeLessThan(SKILL.EASY.react[0]);
+    // a full race against each level: you at FTP finish further back the harder it gets
+    const place = (skill: string) => {
+      const race = new CritRace({ seed: 5 });
+      const bots = new CritBots(race, { skill, seed: 5 });
+      race.join(1, { name: 'YOU' });
+      bots.fill(7);
+      let t = 0;
+      let v = 0;
+      let m = 0;
+      while (race.phase !== Phase.RACE) { t += 0.2; bots.tick(0.2, [0]); race.tick(t, new Map()); }
+      while (race.phase === Phase.RACE && t < 2000) {
+        t += 0.2;
+        bots.tick(0.2, [m]);
+        v = stepSpeed(v, 250, circuitGrade(m), draftFactor(bots.list.map((b) => b.m - m)), 0.2);
+        m += v * 0.2;
+        race.tick(t, new Map([[1, m], ...bots.list.map((b) => [b.id, b.m] as [number, number])]));
+        bots.useItems([m]);
+      }
+      return race.result.indexOf(1) + 1;
+    };
+    const [easy, normal, hard] = ['EASY', 'NORMAL', 'HARD'].map(place);
+    expect(easy).toBeLessThanOrEqual(normal!);
+    expect(normal).toBeLessThan(hard!);
+    expect(hard).toBeLessThan(8); // still ahead of the hobby rider
+  });
+
+  it('stay in the wheel instead of riding past, and crack when W\' is spent', () => {
+    const race = new CritRace({ seed: 2 });
+    const bots = new CritBots(race);
+    race.join(1);
+    bots.fill(7);
+    race.start();
+    const b = bots.list.find((x) => x.type === 'diesel')!;
+    const others = bots.list.filter((x) => x !== b);
+    others.forEach((o, i) => { o.m = -500 - i; });
+    b.m = 100;
+    const free = bots.racePower(b, 0, [200], 1);
+    const wheel = bots.racePower(b, 0, [101], 1);
+    const chase = bots.racePower(b, 0, [115], 1);
+    expect(wheel).toBeLessThan(free);
+    expect(chase).toBeGreaterThan(free);
+    b.cracked = true;
+    expect(bots.racePower(b, 0, [115], 1)).toBeLessThanOrEqual(b.ftpW * 0.85);
   });
 });

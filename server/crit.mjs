@@ -72,6 +72,8 @@ export class CritRace {
     this.firstHuman = null;
     /** finishing order of the last race: ids */
     this.result = [];
+    /** (id) => true: this rider rides around tacks (skilled bots set it) */
+    this.dodge = () => false;
   }
 
   /** Adds a rider; joining during a race means warming up until the next start. */
@@ -162,6 +164,8 @@ export class CritRace {
       // tacks on the road
       for (const h of this.hazards) {
         if (!h.gone && h.by !== r.id && h.m > before && h.m <= m) {
+          // a rider who spots them rides around; they stay for the next
+          if (this.dodge(r.id)) continue;
           h.gone = true;
           if (this.fxOf(r.id) & Fx.SHIELD) continue;
           this.give(r, Fx.FLAT);

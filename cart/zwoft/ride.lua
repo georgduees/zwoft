@@ -340,7 +340,7 @@ ui.use{p={
    br.send(5,pf)
    -- crit: start against bots, else just
    -- the item fx setting (race rooms)
-   br.send(8,{s.cr and 1 or 4,ui.get"ifx",ui.get"fair"})
+   br.send(8,{s.cr and 1 or 4,ui.get"ifx",ui.get"fair",ui.get"blv"})
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
    s.rw={} s.rh={} s.iv=1 s.nx=0

@@ -25,6 +25,7 @@ export class CritRace {
   constructor(options?: { seed?: number; laps?: number; lapM?: number; once?: boolean });
   once: boolean;
   random: () => number;
+  dodge: (id: number) => boolean;
   raceStart: number;
   firstFinish: number | null;
   readonly riders: Map<number, CritRider>;
