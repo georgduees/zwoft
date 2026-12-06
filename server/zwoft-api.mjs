@@ -8,7 +8,7 @@
 //   GET  /strava/callback            -> exchanges the code, redirects back to
 //                                       URL#strava=<base64url token json>
 //   POST /strava/refresh             {refresh_token} -> fresh tokens
-//   POST /strava/upload?name=&type=  body: FIT bytes, Authorization: Bearer
+//   POST /strava/upload?name=&type=&share=  body: FIT bytes, Authorization: Bearer
 //                                       -> Strava upload status
 //   GET  /strava/upload/:id          Authorization: Bearer -> upload status
 //   GET  /rooms                      -> public group-ride rooms (lobby)
@@ -20,6 +20,10 @@
 //   GET  /events/results/:key        -> one result
 //   GET  /e/:key                     -> share preview of a result (OpenGraph),
 //                                       forwards to events.html#key
+//   GET  /s/:data                    -> share preview of a ride (OpenGraph); the
+//                                       link carries the ride (server/ride-card.mjs),
+//                                       forwards to ride.html#s=data
+//   GET  /s/:data.png                -> its 1200x630 picture
 //
 // Config (environment or ~/zwoft-api/strava.env): STRAVA_CLIENT_ID,
 // STRAVA_CLIENT_SECRET, PORT (3210), PUBLIC_URL, SITE_URL, ALLOWED_ORIGINS
@@ -32,9 +36,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { NET_VERSION } from './protocol.mjs';
 import { Rooms } from './rooms.mjs';
+import { CARD_GRID, cardSummary, decodeRideCard, drawRideCard } from './ride-card.mjs';
+import { paintPng } from './png.mjs';
 import { acceptWebSocket } from './websocket.mjs';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 /** ping interval; connections silent for 3 intervals are dropped */
 export const PING_MS = 20_000;
 const MAX_UPLOAD = 25 * 1024 * 1024;
@@ -182,6 +188,31 @@ function resultPage(config, key, r) {
 <script>location.replace(${JSON.stringify(target)})</script></body></html>`;
 }
 
+/** Link preview for a shared ride: its picture, then on to the ride page. */
+function ridePage(config, data, card) {
+  const target = `${new URL('ride.html', config.siteUrl).href}#s=${data}`;
+  const title = card ? `${card.title || 'Indoor ride'} · ${cardSummary(card)}` : 'A ride on Zwoft';
+  const text = card
+    ? [card.elevationM && `${card.elevationM} m up`, card.npW && `NP ${card.npW} W`, card.tss && `TSS ${card.tss}`, card.avgHr && `HR ${card.avgHr}`]
+      .filter(Boolean).join(' · ') + ' – ridden on Zwoft, pixel indoor cycling in the browser'
+    : 'Pixel indoor cycling with your smart trainer';
+  const image = card ? `${config.publicUrl}/s/${data}.png` : new URL('og/zwoft.png', config.siteUrl).href;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(text)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Zwoft">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(text)}">
+<meta property="og:url" content="${esc(`${config.publicUrl}/s/${data}`)}">
+<meta property="og:image" content="${esc(image)}"><meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(card ? `Ride stats: ${cardSummary(card)}` : 'Zwoft')}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(image)}">
+<meta http-equiv="refresh" content="0; url=${esc(target)}">
+</head><body style="background:#111d35;color:#fff1e8;font-family:monospace">
+<p><a style="color:#ff6c24" href="${esc(target)}">${esc(title)}</a></p>
+<script>location.replace(${JSON.stringify(target)})</script></body></html>`;
+}
+
 /** Keeps only what the browser needs from Strava's token response. */
 const tokens = (t) => ({
   access_token: t.access_token, refresh_token: t.refresh_token, expires_at: t.expires_at,
@@ -189,6 +220,7 @@ const tokens = (t) => ({
 });
 
 export function createServer(config = loadConfig()) {
+  config = { siteUrl: 'https://www.duees.de/zwoft/', ...config };
   const configured = Boolean(config.clientId && config.clientSecret);
 
   async function strava(pathname, init) {
@@ -233,6 +265,22 @@ export function createServer(config = loadConfig()) {
           res.end(resultPage(config, resultKey[1], r));
         } else if (r) json(res, 200, r, cors);
         else json(res, 404, { error: 'no such result' }, cors);
+        return;
+      }
+      const shared = url.pathname.match(/^\/s\/([A-Za-z0-9_-]{30,800})(\.png)?$/);
+      if (req.method === 'GET' && shared) {
+        const card = decodeRideCard(shared[1]);
+        if (shared[2]) {
+          if (!card) { json(res, 404, { error: 'not a ride link' }, cors); return; }
+          // the link is the ride: the same link always makes the same picture
+          const png = paintPng(CARD_GRID.w, CARD_GRID.h, CARD_GRID.px, (fill) => drawRideCard(fill, card));
+          res.writeHead(200, { 'content-type': 'image/png', 'content-length': png.length, 'cache-control': 'public, max-age=31536000, immutable' });
+          res.end(png);
+        } else {
+          const page = ridePage(config, shared[1], card);
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=86400' });
+          res.end(page);
+        }
         return;
       }
       const room = url.pathname.match(/^\/r\/([A-Za-z0-9]{5,6})$/);
@@ -300,7 +348,9 @@ export function createServer(config = loadConfig()) {
         form.set('data_type', type);
         form.set('trainer', '1');
         form.set('name', (url.searchParams.get('name') ?? 'Zwoft ride').slice(0, 100));
-        form.set('description', 'Ridden on Zwoft – pixel indoor cycling');
+        // a ride link (server/ride-card.mjs): its picture shows in the activity's link preview
+        const card = url.searchParams.get('share') ?? '';
+        form.set('description', `Ridden on Zwoft – pixel indoor cycling${decodeRideCard(card) ? `\nStats picture: ${config.publicUrl}/s/${card}` : ''}`);
         form.set('external_id', (url.searchParams.get('id') ?? '').slice(0, 64));
         const r = await strava('/api/v3/uploads', { method: 'POST', headers: { authorization: auth }, body: form });
         json(res, r.status, r.body, cors);

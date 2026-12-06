@@ -7,6 +7,9 @@ import { clock } from '../share/dashboard';
 import { cardBlob, dashboardBlob, exportRide, frameOf, rideStem, shareFile, timelapseBlob } from '../share/render';
 import { ZONE_COLORS } from '../share/share-image';
 import { rideStats } from '../share/stats';
+import { CARD_GRID, cardSummary, decodeRideCard, drawRideCard } from '../../server/ride-card.mjs';
+import { rideLink, shareLink } from '../share/ride-link';
+import { site } from '../../site.config.ts';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel) as T;
 
@@ -65,7 +68,27 @@ function fillNumbers(ride: Ride): void {
   }));
 }
 
+/** A ride someone shared (ride.html#s=<data>): its picture, drawn from the link. */
+function showShared(data: string): boolean {
+  const card = decodeRideCard(data);
+  if (!card) return false;
+  const { w, h, px } = CARD_GRID;
+  const canvas = document.createElement('canvas');
+  canvas.width = w * px;
+  canvas.height = h * px;
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+  drawRideCard((x, y, rw, rh, color) => { ctx.fillStyle = color; ctx.fillRect(x * px, y * px, rw * px, rh * px); }, card);
+  $<HTMLImageElement>('#shared-card').src = canvas.toDataURL('image/png');
+  $('#shared').hidden = false;
+  $('#title').textContent = (card.title || 'indoor ride').toLowerCase();
+  $('#when').textContent = `${new Date(card.startedAt).toLocaleDateString(undefined, { dateStyle: 'full' })} · ${cardSummary(card)}`;
+  document.title = `Zwoft – ${card.title || 'ride'}`;
+  return true;
+}
+
 async function main(): Promise<void> {
+  const shared = location.hash.match(/^#s=([A-Za-z0-9_-]+)$/);
+  if (shared && showShared(shared[1] as string)) return;
   const id = new URLSearchParams(location.search).get('id') ?? '';
   const ride = await store.get(id);
   if (!ride) {
@@ -90,6 +113,10 @@ async function main(): Promise<void> {
     for (const fig of document.querySelectorAll<HTMLElement>('.shot')) fig.classList.toggle('on', Number(fig.dataset.t) === hero?.t);
   }
 
+  action($('#share-link'), async () => {
+    const how = await shareLink(rideLink(ride, site.api), `Zwoft – ${ride.title || 'ride'}`);
+    if (how === 'copied') alert('Link copied: paste it anywhere, it shows a picture of this ride.');
+  });
   action($('#share-dashboard'), async () => shareFile(dashboard ?? await dashboardBlob(ride), `${rideStem(ride)}.png`));
   action($('#share-card'), async () => shareFile(await cardBlob(ride), `${rideStem(ride)}-card.png`));
   $('#fit').addEventListener('click', () => exportRide(ride, 1));
