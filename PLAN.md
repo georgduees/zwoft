@@ -137,6 +137,37 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
   Stufen grün/gelb/rot nach Feldstärke, Entscheidungen zu Items, Spur und
   Taktik.
 
+### 3.3.1 Rennhandwerk (Entwurf für 0.10.0)
+Ziel: realistisch im Ablauf, spielerisch in der Bedienung (Kart-Racer-Gefühl).
+
+- **PULL/BOOST** (in 0.9.0): Wer Windschatten gibt, bekommt die Hälfte der
+  Watt gutgeschrieben, die der Hintermann spart; USE ohne Item = BOOST.
+- **Platten = Reparatur statt Strafzeit:** Man steht, die Rolle wird
+  leicht (gedeckelt, Watchdog). Fortschritt 0-100 %:
+  - lockeres Treten auf der Stelle (Kurbelumdrehungen zählen, ~15 s mit
+    Ersatzschlauch, ohne Trainer nur Pumpen);
+  - **Pumpspiel** (Timing-Balken wie beim Angeln in Stardew Valley): ein
+    Zeiger wandert, V/Click in der grünen Zone = Pumpstoß (+8 %, Mitte
+    +12 %), daneben = Ventil verrutscht (−5 %, kurz Pause); geschickt
+    ~6 s, ungeschickt länger als nur Treten;
+  - **Helfen:** Wer neben dir anhält (≤ 5 m, < 5 km/h), gibt +4 %/s und
+    bekommt dafür PULL-Guthaben; kostet ihn Zeit, belohnt Teamplay.
+  - Ohne Ersatzschlauch wird geflickt: doppelt so lange.
+- **Ausrüstung am Start:** 1 Ersatzschlauch, 2 Flaschen, 2 Riegel.
+  Dazu ein **ENERGY**-Balken für Menschen (W′-Modell wie bei den Bots,
+  in ARCADE relativ zur eigenen FTP; leer = Spieltempo gedeckelt, nie
+  der Trainer). Riegel: langsam viel Energie; Flasche: schnell wenig.
+- **Nachschub:** einmal pro Runde Verpflegungszone auf der Flachen:
+  Musette per Timing-Tastendruck greifen (verpasst = weg); das neutrale
+  Service-Motorrad bringt einen Schlauch, wie SHIELD heute. Item-Boxen
+  bleiben die Kart-Items.
+- **Wertungen:** Zwischensprint und Bergwertung in bestimmten Runden,
+  Punkte/Trikot im Ergebnis und auf der Zuschauerseite; Sprinter und
+  Kletterer-Bots jagen „ihre“ Wertung.
+- Grenze: das Ride-Cart hat noch ~400 Tokens frei; Inventar, Pumpspiel
+  und ENERGY brauchen voraussichtlich mehr, also Anzeige-Logik in den
+  Host verschieben oder Cart teilen.
+
 ### 3.4 Räume und Lobby
 - Jeder Raum hat einen Code (5–6 Zeichen ohne verwechselbare Zeichen),
   Beitritt über `…/zwoft/#K7F2Q`, QR-Code und „Link kopieren“.
