@@ -1,10 +1,11 @@
 // Minimal FIT activity encoder (Garmin's binary format, preferred by
 // Garmin Connect; Strava, TrainingPeaks and intervals.icu read it too).
-// Writes file_id, timer events, one record per sample, one lap, one session
+// Writes file_id, timer events, one record per sample, a lap per ride lap (CRIT: warm-up, race laps,
+// after the finish), one session
 // (cycling / virtual activity) and the activity message. Own code after the
 // public FIT protocol description; tested against Garmin's decoder.
 
-import { summarize, type Ride } from './ride';
+import { lapSlices, summarize, summarizeSamples, type Ride } from './ride';
 
 /** FIT time is seconds since 1989-12-31 00:00 UTC. */
 const FIT_EPOCH_S = 631065600;
@@ -133,10 +134,20 @@ export function toFit(ride: Ride): Uint8Array {
   });
   w.write(MSG.event, [end, EVENT.TIMER, EVENT_TYPE.STOP_ALL]);
   const totals = [start, elapsedS * 1000, timerS * 1000, sum.distanceM * 100, sum.energyKj];
-  w.write(MSG.lap, [end, ...totals, nonZero(Math.round(sum.avgHeartRate)), sum.avgPowerW, sum.maxPowerW,
-    EVENT.LAP, EVENT_TYPE.STOP, SPORT_CYCLING]);
+  const laps = lapSlices(ride);
+  let lapStartM = 0;
+  laps.forEach((lap, i) => {
+    const one = laps.length === 1;
+    const ls = one ? sum : summarizeSamples(lap, lapStartM);
+    const lapStart = one ? start : fitTime(lap[0]?.t ?? ride.startedAt);
+    const lapEnd = one || i === laps.length - 1 ? end : fitTime(laps[i + 1]?.[0]?.t ?? ride.startedAt);
+    const lapTotals = one ? totals : [lapStart, Math.max(lapEnd - lapStart, ls.durationS) * 1000, ls.durationS * 1000, ls.distanceM * 100, ls.energyKj];
+    w.write(MSG.lap, [lapEnd, ...lapTotals, nonZero(Math.round(ls.avgHeartRate)), ls.avgPowerW, ls.maxPowerW,
+      EVENT.LAP, EVENT_TYPE.STOP, SPORT_CYCLING]);
+    lapStartM = lap.at(-1)?.distanceM ?? lapStartM;
+  });
   w.write(MSG.session, [end, ...totals, nonZero(Math.round(sum.avgHeartRate)), sum.avgPowerW, sum.maxPowerW,
-    SPORT_CYCLING, SUB_SPORT_VIRTUAL, EVENT.SESSION, EVENT_TYPE.STOP, 0, 1]);
+    SPORT_CYCLING, SUB_SPORT_VIRTUAL, EVENT.SESSION, EVENT_TYPE.STOP, 0, laps.length]);
   const offsetS = -new Date(ride.startedAt).getTimezoneOffset() * 60;
   w.write(MSG.activity, [end, timerS * 1000, 1, 0 /* manual */, EVENT.ACTIVITY, EVENT_TYPE.STOP, end + offsetS]);
   return w.file();

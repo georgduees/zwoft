@@ -14,6 +14,8 @@ export interface JoinRequest {
   name: string;
   jersey: number;
   public: boolean;
+  /** CRIT room you open: fairness REAL (else ARCADE) */
+  real?: boolean;
 }
 
 export interface Peer {
@@ -36,6 +38,8 @@ export interface RoomEvents {
   onRace?: (race: number[]) => void;
   /** CRIT rooms: a race ended, rider ids in finishing order */
   onResult?: (ids: number[]) => void;
+  /** CRIT rooms: tacks on the road changed (race metres) */
+  onTacks?: (at: number[]) => void;
 }
 
 export class RoomClient {
@@ -47,6 +51,8 @@ export class RoomClient {
   readonly peers = new Map<number, Peer>();
   /** last RACE state in a CRIT room, null elsewhere */
   race: number[] | null = null;
+  /** CRIT room fairness: REAL (true W/kg) or ARCADE */
+  real = false;
   private transport: Transport | null = null;
   private request: JoinRequest | null = null;
   private attempt = 0;
@@ -77,6 +83,7 @@ export class RoomClient {
     }
     this.id = 0;
     this.race = null;
+    this.real = false;
     this.setStatus(NetStatus.OFF);
     this.dropPeers();
   }
@@ -154,6 +161,12 @@ export class RoomClient {
         break;
       case MsgType.RESULT:
         this.events.onResult?.(msg.ids);
+        break;
+      case MsgType.RULES:
+        this.real = msg.real;
+        break;
+      case MsgType.TACKS:
+        this.events.onTacks?.(msg.at);
         break;
       case MsgType.ERROR:
         this.error = msg.code;

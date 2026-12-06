@@ -5,7 +5,7 @@ export const FAR_EVERY_MS: number;
 export interface RoomConn extends EventEmitter { send(bytes: Uint8Array): void; close(code?: number): void }
 export class Rooms {
   constructor(options?: { maxRiders?: number; now?: () => number });
-  rooms: Map<string, { code: string; route: number; public: boolean; riders: Map<number, unknown>; crit: { race: import('./crit.mjs').CritRace; bots: import('./crit-bots.mjs').CritBots } | null }>;
+  rooms: Map<string, { code: string; route: number; public: boolean; riders: Map<number, unknown>; crit: { race: import('./crit.mjs').CritRace; bots: import('./crit-bots.mjs').CritBots; real: boolean } | null }>;
   attach(conn: RoomConn): unknown;
   list(): { code: string; route: number; riders: number }[];
   info(code: string): { code: string; route: number; riders: number; names: string[] } | null;

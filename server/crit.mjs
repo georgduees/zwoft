@@ -159,6 +159,7 @@ export class CritRace {
       }
       if (m >= this.laps * this.lapM) {
         r.finished = this.t;
+        r.item = Item.NONE;
         r.fx.clear();
         if (this.firstFinish === null) this.firstFinish = this.t;
         events.push({ kind: 'finish', id: r.id, place: this.placeOf(r.id) });
@@ -169,6 +170,7 @@ export class CritRace {
       || (this.firstFinish !== null && this.t >= this.firstFinish + CRIT.closeS);
     if (field.length && done) {
       this.result = this.order().filter((id) => this.riders.get(id)?.racing);
+      this.hazards = [];
       this.setPhase(Phase.RESULT, CRIT.resultS);
       events.push({ kind: 'phase', phase: this.phase });
     }
@@ -197,6 +199,11 @@ export class CritRace {
       if (x < 0) return i + 1;
     }
     return Item.TURBO;
+  }
+
+  /** Tacks still on the road: race metres. */
+  get tacks() {
+    return this.hazards.filter((h) => !h.gone && h.until > this.t).map((h) => h.m);
   }
 
   give(r, fx) {

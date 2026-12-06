@@ -176,4 +176,53 @@ describe('CRIT on the host', () => {
     host.crit.itemFx = false;
     expect(host.crit.gradeOffsetPct).toBe(0);
   });
+
+  it('fairness REAL rides your own body and watts, ARCADE the reference body relative to FTP', () => {
+    const speed = (real: boolean) => {
+      const gpio = new Array<number>(GPIO_SIZE).fill(0);
+      let now = 0;
+      const host = new Host(gpio, undefined, { now: () => now });
+      const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+      host.start();
+      // a light rider (60 kg) at 250 W FTP: 4.2 W/kg against the reference 3.3
+      cart.send(C2H.PROFILE, [60, 70, 7, 50, 50, 0, 0]);
+      cart.send(C2H.CRIT, [CritAction.START, 1, real ? 1 : 0]);
+      gpio[PIN.SCENE] = Scene.RIDING;
+      for (let i = 0; i < 5; i++) { now += 100; cart.poll(); host.tick(now); }
+      host.crit.race!.start();
+      host.crit.race!.riders.forEach((r) => r.fx.clear());
+      writeU16(gpio, PIN.RIDER_POWER, 250);
+      for (let i = 0; i < 600; i++) { now += 100; cart.poll(); host.tick(now); }
+      return host.physics.speedMps;
+    };
+    const real = speed(true);
+    const arcade = speed(false);
+    expect(real).toBeGreaterThan(arcade); // lighter and smaller: faster in REAL
+    expect(arcade).toBeGreaterThan(5);
+  });
+
+  it('tells the cart where tacks lie and marks laps in the recording', async () => {
+    const { MemoryRideStore } = await import('../src/record/store');
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    let now = 0;
+    const host = new Host(gpio, undefined, { now: () => now, clock: () => now, store: new MemoryRideStore() });
+    const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+    host.start();
+    const got: Message[] = [];
+    const frames = (n: number) => { for (let i = 0; i < n; i++) { now += 100; got.push(...cart.poll()); host.tick(now); } };
+    cart.send(C2H.CRIT, [CritAction.START, 1, 0]);
+    gpio[PIN.SCENE] = Scene.RIDING;
+    writeU16(gpio, PIN.RIDER_POWER, 200);
+    frames(20);
+    const race = host.crit.race!;
+    race.start();
+    frames(20);
+    race.riders.get(ME)!.m = 500;
+    race.riders.get(ME)!.item = Item.TACKS;
+    host.crit.use();
+    frames(10);
+    const tacks = got.filter((g) => g.type === H2C.TACKS).at(-1)!.payload;
+    expect(tacks).toEqual([1, (500 - CRIT.tacksBackM) & 0xff, (500 - CRIT.tacksBackM) >> 8]);
+    expect(host.recorder!.ride!.laps).toEqual([2]); // the race starts a lap after the warm-up
+  });
 });
