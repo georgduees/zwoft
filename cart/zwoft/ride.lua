@@ -24,7 +24,7 @@ X={
   -- a race room: on to the race cart
   local n=br.net
   if s.gc and n and n[1]==2 and routes[n[2]] and routes[n[2]].c then
-   ui.load("zwoft-race.p8",n[2]..",0,"..s.gc..","..(s.p[4] or 0)..",0")
+   ui.load("zwoft-race.p8",n[2]..",0,"..s.gc..","..(s.ar[4] or 0)..",0")
    return true
   end
  end,

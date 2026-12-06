@@ -24,7 +24,7 @@ X={
  init=function(s)
   -- against bots: start the race; a race
   -- room: just the item fx setting
-  br.send(8,{s.p[5]=="1" and 1 or 4,ui.get"ifx",ui.get"fair",ui.get"blv"})
+  br.send(8,{s.ar[5]=="1" and 1 or 4,ui.get"ifx",ui.get"fair",ui.get"blv"})
  end,
  update=function(s)
   -- down or click z: at a flat pump, passing

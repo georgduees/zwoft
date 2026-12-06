@@ -237,7 +237,7 @@ ui.use{p={
   init=function(s)
    -- route,workout,room code,public,crit
    local p=split(stat(6),",",false)
-   s.p=p
+   s.ar=p
    Z.rs=tonum(p[1]) or 1 Z.wk=tonum(p[2]) or 0
    s.gc=p[3]!="" and p[3] or nil
    if s.gc then
