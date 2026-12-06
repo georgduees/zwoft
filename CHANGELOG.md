@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-06
+
 ### Added
 - CRIT against bots (GROUP → CRIT VS BOTS): 3 laps of the new 1.6 km CRIT
   CIRCUIT against seven bots riding 84–108 % of your FTP. A race goes
@@ -27,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by the browser and the server; the bots' physics is a copy of the host
   physics, checked by a test. Bots ride the circuit's real grade where
   they are.
+
+### Known limitations
+- Fairness REAL (true W/kg) and FIT laps per race are not built yet;
+  tacks are not drawn on the road.
 
 ## [0.6.0] - 2026-12-05
 
@@ -225,7 +231,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions: CI (typecheck, unit and browser tests) and GitHub Pages
   deployment for releases on `main`.
 
-[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/georgduees/zwoft/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/georgduees/zwoft/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/georgduees/zwoft/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/georgduees/zwoft/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/georgduees/zwoft/compare/v0.3.0...v0.4.0
