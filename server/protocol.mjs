@@ -9,7 +9,9 @@
 //              the room must exist), name ASCII (rest, <= 8)
 //   STATE 0x02 STATE_BODY
 //   LEAVE 0x03
-//   USE   0x04 fire your CRIT item
+//   USE   0x04 fire your CRIT item (or BOOST); [1, q]: a pump stroke at a
+//              flat, [2, q]: throw your spare tube (q 0 miss, 1 good, 2 perfect)
+//   REPAIR  0x8C flat % (255 none), spare tubes, 1 = you can throw a tube now (CRIT, on change)
 // server -> client
 //   WELCOME 0x81 ver u8, your id u8, route u8, code 6 ASCII
 //   PEER    0x82 id u8, jersey u8, name ASCII (rest)
@@ -39,7 +41,7 @@
 export const NET_VERSION = 1;
 export const MsgType = {
   JOIN: 0x01, STATE: 0x02, LEAVE: 0x03, USE: 0x04,
-  WELCOME: 0x81, PEER: 0x82, GONE: 0x83, PEER_STATE: 0x84, ERROR: 0x85, RACE: 0x86, RESULT: 0x87, RULES: 0x88, TACKS: 0x89, ORDER: 0x8a, PULL: 0x8b,
+  WELCOME: 0x81, PEER: 0x82, GONE: 0x83, PEER_STATE: 0x84, ERROR: 0x85, RACE: 0x86, RESULT: 0x87, RULES: 0x88, TACKS: 0x89, ORDER: 0x8a, PULL: 0x8b, REPAIR: 0x8c,
 };
 /** NOT_FOUND: a spectator asked for a room nobody rides in */
 export const ErrorCode = { VERSION: 1, FULL: 2, BAD: 3, NOT_FOUND: 4 };
@@ -98,7 +100,8 @@ export function encode(msg) {
       return b;
     }
     case MsgType.LEAVE: return Uint8Array.of(MsgType.LEAVE);
-    case MsgType.USE: return Uint8Array.of(MsgType.USE);
+    case MsgType.USE: return msg.action ? Uint8Array.of(MsgType.USE, msg.action, msg.q ?? 0) : Uint8Array.of(MsgType.USE);
+    case MsgType.REPAIR: return Uint8Array.from([MsgType.REPAIR, ...msg.repair.slice(0, 3).map((v) => v & 0xff)]);
     case MsgType.RACE: return Uint8Array.from([MsgType.RACE, ...msg.race.slice(0, 8).map((v) => v & 0xff)]);
     case MsgType.RESULT: return Uint8Array.from([MsgType.RESULT, msg.ids.length, ...msg.ids.slice(0, 64)]);
     case MsgType.PULL: return Uint8Array.from([MsgType.PULL, Math.min(255, msg.pct), Math.min(255, msg.towing)]);
@@ -132,7 +135,8 @@ export function decode(bytes) {
       case MsgType.STATE:
         return b.length === 1 + STATE_LEN ? { type: MsgType.STATE, state: readState(view, 1) } : null;
       case MsgType.LEAVE: return { type: MsgType.LEAVE };
-      case MsgType.USE: return { type: MsgType.USE };
+      case MsgType.USE: return b.length === 3 ? { type: MsgType.USE, action: b[1], q: b[2] } : { type: MsgType.USE };
+      case MsgType.REPAIR: return b.length === 4 ? { type: MsgType.REPAIR, repair: [...b.subarray(1)] } : null;
       case MsgType.RACE: return b.length === 9 ? { type: MsgType.RACE, race: [...b.subarray(1)] } : null;
       case MsgType.RESULT: return b.length >= 2 && b.length === 2 + b[1] ? { type: MsgType.RESULT, ids: [...b.subarray(2)] } : null;
       case MsgType.PULL: return b.length === 3 ? { type: MsgType.PULL, pct: b[1], towing: b[2] } : null;

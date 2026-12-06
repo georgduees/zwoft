@@ -35,6 +35,17 @@ export const CRIT = {
    * (+25 % for bank / rateW seconds, at least minJ).
    */
   pull: { maxM: 4, share: 0.5, capJ: 1500, minJ: 250, rateW: 62.5, cda: 0.32 },
+  /**
+   * Flats are repaired, not timed: you stand, the trainer goes light.
+   * Easy pedalling on the spot fits the spare tube in tubeS seconds (or
+   * patches in patchS without one); pump strokes (timing game) add
+   * pump[q] % (q 0 miss, 1 good, 2 perfect), at most one per pumpGapS;
+   * somebody stopped beside you (helpM, < 1.4 m/s) adds helpPct %/s.
+   * Riding past a flat rider (throwBackM behind to throwAheadM ahead)
+   * you may throw him your spare tube (timing): a hit gives him a tube
+   * and you throwJ of PULL bank.
+   */
+  repair: { tubes: 1, tubeS: 15, patchS: 30, pump: [-5, 8, 12], pumpGapS: 0.35, helpM: 5, helpPct: 4, throwBackM: 10, throwAheadM: 5, throwJ: 500, throwPct: 10 },
 };
 
 /** Item odds by place: front (first third), middle, back. Order: TURBO, TACKS, SHIELD, DRAFT, WIND. */
@@ -80,12 +91,14 @@ export class CritRace {
     this.result = [];
     /** (id) => true: this rider rides around tacks (skilled bots set it) */
     this.dodge = () => false;
+    /** (id) => true: this rider pedals (fixing a flat on the spot); the room or host sets it from cadence */
+    this.pedaling = () => true;
   }
 
   /** Adds a rider; joining during a race means warming up until the next start. */
   join(id, { name = '', bot = false } = {}) {
     const racing = this.phase === Phase.RACE;
-    this.riders.set(id, { id, name, bot, m: 0, item: Item.NONE, fx: new Map(), finished: null, racing: !racing });
+    this.riders.set(id, { id, name, bot, m: 0, item: Item.NONE, fx: new Map(), finished: null, racing: !racing, tubes: CRIT.repair.tubes, flat: null });
     if (this.phase === Phase.OFF) this.setPhase(Phase.WARMUP, CRIT.warmupS);
   }
 
@@ -177,13 +190,14 @@ export class CritRace {
           if (this.dodge(r.id)) continue;
           h.gone = true;
           if (this.fxOf(r.id) & Fx.SHIELD) continue;
-          this.give(r, Fx.FLAT);
+          this.puncture(r);
           events.push({ kind: 'hit', id: r.id, fx: Fx.FLAT, by: h.by });
         }
       }
       if (m >= this.laps * this.lapM) {
         r.finished = this.t;
         r.item = Item.NONE;
+        r.flat = null;
         r.fx.clear();
         if (this.firstFinish === null) this.firstFinish = this.t;
         if (!r.bot && this.firstHuman === null) this.firstHuman = this.t;
@@ -192,6 +206,7 @@ export class CritRace {
     }
     this.hazards = this.hazards.filter((h) => !h.gone && h.until > this.t);
     this.pulls(field, from, dtS);
+    events.push(...this.repairs(field, from, dtS));
     const done = field.every((r) => r.finished !== null || r.bot)
       || (this.firstHuman !== null && this.t >= this.firstHuman + CRIT.closeS)
       || (this.firstFinish !== null && this.t >= this.firstFinish + CRIT.botCloseS);
@@ -229,6 +244,87 @@ export class CritRace {
     }
   }
 
+  /** A puncture: the spare tube goes in if there is one, else a patch. */
+  puncture(r) {
+    const patch = (r.tubes ?? 0) === 0;
+    if (!patch) r.tubes--;
+    r.flat = { pct: 0, patch, pumpAt: -Infinity };
+    r.fx.set(Fx.FLAT, Infinity);
+  }
+
+  fixed(r) {
+    r.flat = null;
+    r.fx.delete(Fx.FLAT);
+  }
+
+  /** Repair progress: pedalling on the spot and riders stopped beside you. Returns 'fixed' events. */
+  repairs(field, from, dtS) {
+    const R = CRIT.repair;
+    const events = [];
+    if (dtS <= 0) return events;
+    const stopped = field.filter((o) => o.finished === null && !o.flat && Math.abs(o.m - (from.get(o.id) ?? o.m)) / dtS < 1.4);
+    for (const r of field) {
+      if (!r.flat) continue;
+      if (this.pedaling(r.id)) r.flat.pct += (100 / (r.flat.patch ? R.patchS : R.tubeS)) * dtS;
+      r.flat.pct += stopped.filter((o) => o !== r && Math.abs(o.m - r.m) <= R.helpM).length * R.helpPct * dtS;
+      if (r.flat.pct >= 100) {
+        this.fixed(r);
+        events.push({ kind: 'fixed', id: r.id });
+      }
+    }
+    return events;
+  }
+
+  /** A pump stroke from the timing game (q 0 miss, 1 good, 2 perfect). */
+  pump(id, q) {
+    const r = this.riders.get(id);
+    const R = CRIT.repair;
+    if (!r?.flat || this.phase !== Phase.RACE || this.t - r.flat.pumpAt < R.pumpGapS) return [];
+    r.flat.pumpAt = this.t;
+    r.flat.pct = Math.max(0, r.flat.pct + R.pump[Math.max(0, Math.min(2, q))]);
+    if (r.flat.pct < 100) return [];
+    this.fixed(r);
+    return [{ kind: 'fixed', id }];
+  }
+
+  /** The flat rider you could throw your spare tube to now, or null. */
+  throwTarget(id) {
+    const r = this.riders.get(id);
+    const R = CRIT.repair;
+    if (!r || this.phase !== Phase.RACE || r.flat || r.finished !== null || !(r.tubes > 0)) return null;
+    let best = null;
+    for (const o of this.riders.values()) {
+      const gap = o.m - r.m;
+      if (o === r || !o.flat || !o.racing || gap > R.throwBackM || gap < -R.throwAheadM) continue;
+      if (!best || Math.abs(gap) < Math.abs(best.m - r.m)) best = o;
+    }
+    return best;
+  }
+
+  /** You throw your spare tube (timing: q 0 misses). A hit: he gets a tube (a patch job becomes a tube job), you earn PULL bank. */
+  throwTube(id, q) {
+    const r = this.riders.get(id);
+    const to = this.throwTarget(id);
+    if (!r || !to) return [];
+    const R = CRIT.repair;
+    r.tubes--;
+    const hit = q > 0;
+    if (hit) {
+      if (to.flat.patch) {
+        to.flat.patch = false;
+        to.flat.pct = Math.min(99, to.flat.pct + R.throwPct);
+      } else to.tubes = (to.tubes ?? 0) + 1;
+      r.bank = Math.min(CRIT.pull.capJ, (r.bank ?? 0) + R.throwJ);
+    }
+    return [{ kind: 'throw', id, to: to.id, hit }];
+  }
+
+  /** Repair state for the HUD: flat % (255 = no flat), spare tubes, 1 if you can throw a tube now. */
+  repairOf(id) {
+    const r = this.riders.get(id);
+    return [r?.flat ? Math.min(100, Math.floor(r.flat.pct)) : 255, r?.tubes ?? 0, this.throwTarget(id) ? 1 : 0];
+  }
+
   /** PULL state of a rider: bank 0-100 %, riders on the wheel now. */
   pullOf(id) {
     const r = this.riders.get(id);
@@ -243,7 +339,7 @@ export class CritRace {
     this.firstHuman = null;
     this.hazards = [];
     for (const r of this.riders.values()) {
-      Object.assign(r, { m: 0, item: Item.NONE, finished: null, racing: true, bank: 0, towing: 0 });
+      Object.assign(r, { m: 0, item: Item.NONE, finished: null, racing: true, bank: 0, towing: 0, tubes: CRIT.repair.tubes, flat: null });
       r.fx.clear();
     }
   }
@@ -287,7 +383,7 @@ export class CritRace {
     if (item === Item.TURBO) this.give(r, Fx.TURBO);
     else if (item === Item.DRAFT) this.give(r, Fx.DRAFT);
     else if (item === Item.SHIELD) {
-      r.fx.delete(Fx.FLAT); // the shield doubles as roadside service
+      if (r.flat) this.fixed(r); // the shield doubles as roadside service
       r.fx.delete(Fx.WIND);
       this.give(r, Fx.SHIELD);
     } else if (item === Item.TACKS) {

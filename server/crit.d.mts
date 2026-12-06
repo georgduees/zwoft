@@ -5,6 +5,7 @@ export const CRIT: {
   lapM: number; laps: number; warmupS: number; countdownS: number; resultS: number; closeS: number; botCloseS: number;
   boxesM: number[]; fxS: Record<number, number>; tacksBackM: number; tacksS: number;
   pull: { maxM: number; share: number; capJ: number; minJ: number; rateW: number; cda: number };
+  repair: { tubes: number; tubeS: number; patchS: number; pump: number[]; pumpGapS: number; helpM: number; helpPct: number; throwBackM: number; throwAheadM: number; throwJ: number; throwPct: number };
 };
 
 export function rng(seed: number): () => number;
@@ -13,6 +14,7 @@ export function leftWire(left: number): number;
 export interface CritRider {
   id: number; name: string; bot: boolean; m: number; item: number;
   fx: Map<number, number>; finished: number | null; racing: boolean;
+  bank?: number; towing?: number; tubes: number; flat: { pct: number; patch: boolean; pumpAt: number } | null;
 }
 export interface Hazard { m: number; by: number; until: number; gone: boolean }
 export type CritEvent =
@@ -21,7 +23,9 @@ export type CritEvent =
   | { kind: 'hit'; id: number; fx: number; by: number }
   | { kind: 'finish'; id: number; place: number }
   | { kind: 'use'; id: number; item: number }
-  | { kind: 'boost'; id: number; s: number };
+  | { kind: 'boost'; id: number; s: number }
+  | { kind: 'fixed'; id: number }
+  | { kind: 'throw'; id: number; to: number; hit: boolean };
 
 export class CritRace {
   constructor(options?: { seed?: number; laps?: number; lapM?: number; once?: boolean });
@@ -49,6 +53,12 @@ export class CritRace {
   order(): number[];
   placeOf(id: number): number;
   pullOf(id: number): { pct: number; towing: number };
+  pedaling: (id: number) => boolean;
+  puncture(r: CritRider): void;
+  pump(id: number, q: number): CritEvent[];
+  throwTarget(id: number): { id: number; m: number } | null;
+  throwTube(id: number, q: number): CritEvent[];
+  repairOf(id: number): [number, number, number];
   pulls(field: unknown[], from: Map<number, number>, dtS: number): void;
   tick(t: number, distances: Map<number, number>): CritEvent[];
   start(): void;

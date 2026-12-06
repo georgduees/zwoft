@@ -80,17 +80,19 @@ export function draftFactor(gaps) {
 }
 
 /** What an effect does to game speed (power factor) and the trainer (% grade). */
-export const FX_POWER = { [Fx.TURBO]: 1.3, [Fx.FLAT]: 0.6, [Fx.WIND]: 0.85, [Fx.BOOST]: 1.25 };
-export const FX_GRADE = { [Fx.TURBO]: -2, [Fx.FLAT]: 2, [Fx.WIND]: 1.5 };
+export const FX_POWER = { [Fx.TURBO]: 1.3, [Fx.FLAT]: 0, [Fx.WIND]: 0.85, [Fx.BOOST]: 1.25 };
+export const FX_GRADE = { [Fx.TURBO]: -2, [Fx.FLAT]: -3, [Fx.WIND]: 1.5 };
 export const ITEM_GRADE_CAP = 3;
+const POWER_BITS = Object.entries(FX_POWER).map(([bit, k]) => [Number(bit), k]);
+const GRADE_BITS = Object.entries(FX_GRADE).map(([bit, pct]) => [Number(bit), pct]);
 export function fxPower(fx) {
   let f = 1;
-  for (const [bit, k] of Object.entries(FX_POWER)) if (fx & Number(bit)) f *= k;
+  if (fx) for (const [bit, k] of POWER_BITS) if (fx & bit) f *= k;
   return f;
 }
 export function fxGrade(fx) {
   let g = 0;
-  for (const [bit, pct] of Object.entries(FX_GRADE)) if (fx & Number(bit)) g += pct;
+  if (fx) for (const [bit, pct] of GRADE_BITS) if (fx & bit) g += pct;
   return Math.max(-ITEM_GRADE_CAP, Math.min(ITEM_GRADE_CAP, g));
 }
 
@@ -220,6 +222,13 @@ export class CritBots {
       const fx = race.fxOf(b.id);
       const gaps = [...this.list.filter((o) => o !== b).map((o) => o.m - b.m), ...humans.map((m) => m - b.m)];
       const draft = fx & Fx.DRAFT ? DRAFT_CAP : draftFactor(gaps);
+      // a flat: stand and fix it (pedalling is counted by the referee), pump on the beat of the skill
+      if (fx & Fx.FLAT) {
+        b.v = 0;
+        b.powerW = 0;
+        if (this.random() < dtS * 2) race.pump(b.id, this.random() < this.skill.tactic ? 2 : this.random() < 0.6 ? 1 : 0);
+        continue;
+      }
       b.v = stepSpeed(b.v, b.powerW * fxPower(fx), grade, draft, dtS, b.body);
       b.m += b.v * dtS;
       // W': drains above FTP, refills below (faster the emptier it is)
@@ -277,6 +286,11 @@ export class CritBots {
     const all = () => [...humans, ...this.list.map((o) => o.m)];
     for (const b of this.list) {
       const item = race.riders.get(b.id)?.item ?? Item.NONE;
+      // a spare tube for somebody with a flat: sometimes, and more often on the lower levels (good sports)
+      if (race.throwTarget(b.id) && b.throwFor !== race.throwTarget(b.id).id) {
+        b.throwFor = race.throwTarget(b.id).id;
+        if (this.random() < 0.5 - 0.3 * this.skill.tactic) events.push(...race.throwTube(b.id, this.random() < 0.7 ? 1 : 0));
+      }
       if (item === Item.NONE) {
         b.useAt = null;
         this.useBoost(b, all());
