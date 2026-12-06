@@ -8,7 +8,7 @@ export const DRAFT_CAP: number;
 export const ITEM_GRADE_CAP: number;
 export const FX_POWER: Record<number, number>;
 export const FX_GRADE: Record<number, number>;
-export function circuitGrade(m: number): number;
+export function circuitGrade(m: number, track?: import('./tracks.mjs').Track): number;
 export interface Body { mass: number; cda: number }
 export function cdaOf(kg: number, cm: number, aero?: number): number;
 export function bodyOf(kg: number, cm: number, bikeKg?: number, aero?: number): Body;

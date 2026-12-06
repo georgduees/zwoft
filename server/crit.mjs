@@ -8,14 +8,23 @@
 // service/shield, draft) plus kart-racer staples (items weighted by
 // place, headwind for the leader); own code.
 
-export const Phase = { OFF: 0, WARMUP: 1, COUNTDOWN: 2, RACE: 3, RESULT: 4 };
-export const Item = { NONE: 0, TURBO: 1, TACKS: 2, SHIELD: 3, DRAFT: 4, WIND: 5 };
 /** active effects, a bit each */
-export const Fx = { TURBO: 1, FLAT: 2, SHIELD: 4, DRAFT: 8, WIND: 16, BOOST: 32 };
+import { Fx, Item, Phase } from './crit-defs.mjs';
+import * as pull from './rules/pull.mjs';
+import * as repair from './rules/repair.mjs';
+import { trackOf } from './tracks.mjs';
+
+export { Fx, Item, Phase };
+
+/** The crit track races default to (cart route number). */
+export const DEFAULT_TRACK = 4;
+const defaultTrack = trackOf(DEFAULT_TRACK);
+
 
 export const CRIT = {
-  lapM: 1600,
-  laps: 3,
+  /** the default track's lap and laps (a race takes them from its track) */
+  lapM: defaultTrack.km * 1000,
+  laps: defaultTrack.crit.laps,
   warmupS: 20,
   countdownS: 5,
   resultS: 12,
@@ -23,29 +32,16 @@ export const CRIT = {
   closeS: 45,
   /** after the first bot finishes, people still get this long (nobody stalls the race) */
   botCloseS: 180,
-  /** item boxes, metres into every lap */
-  boxesM: [200, 600, 1000, 1400],
+  /** item boxes of the default track, metres into every lap */
+  boxesM: defaultTrack.crit.boxesM,
   fxS: { [Fx.TURBO]: 5, [Fx.FLAT]: 6, [Fx.SHIELD]: 8, [Fx.DRAFT]: 6, [Fx.WIND]: 6 },
   /** tacks land this far behind you and stay this long */
   tacksBackM: 8,
   tacksS: 60,
-  /**
-   * PULL: who gives slipstream earns half of the watts the rider on his
-   * wheel saves (J, up to capJ); USE with no item spends it all as BOOST
-   * (+25 % for bank / rateW seconds, at least minJ).
-   */
-  pull: { maxM: 4, share: 0.5, capJ: 1500, minJ: 250, rateW: 62.5, cda: 0.32 },
-  /**
-   * Flats are repaired, not timed: you stand, the trainer goes light.
-   * Easy pedalling on the spot fits the spare tube in tubeS seconds (or
-   * patches in patchS without one); pump strokes (timing game) add
-   * pump[q] % (q 0 miss, 1 good, 2 perfect), at most one per pumpGapS;
-   * somebody stopped beside you (helpM, < 1.4 m/s) adds helpPct %/s.
-   * Riding past a flat rider (throwBackM behind to throwAheadM ahead)
-   * you may throw him your spare tube (timing): a hit gives him a tube
-   * and you throwJ of PULL bank.
-   */
-  repair: { tubes: 1, tubeS: 15, patchS: 30, pump: [-5, 8, 12], pumpGapS: 0.35, helpM: 5, helpPct: 4, throwBackM: 10, throwAheadM: 5, throwJ: 500, throwPct: 10 },
+  /** PULL and BOOST (rules/pull.mjs) */
+  pull: pull.PULL,
+  /** flats and their repair (rules/repair.mjs) */
+  repair: repair.REPAIR,
 };
 
 /** Item odds by place: front (first third), middle, back. Order: TURBO, TACKS, SHIELD, DRAFT, WIND. */
@@ -74,11 +70,17 @@ export function rng(seed) {
 
 export class CritRace {
   /** `once`: an event race, which stays in its result instead of starting again. */
-  constructor({ seed = 1, laps = CRIT.laps, lapM = CRIT.lapM, once = false } = {}) {
+  /** `track`: the cart route number of a crit track; laps and lap length come from it unless given. */
+  constructor({ seed = 1, track = DEFAULT_TRACK, laps, lapM, once = false } = {}) {
+    const t = trackOf(track);
+    if (!t?.crit) throw new Error(`not a crit track: ${track}`);
     this.random = rng(seed);
     this.once = once;
-    this.laps = laps;
-    this.lapM = lapM;
+    this.trackNo = track;
+    this.track = t;
+    this.laps = laps ?? t.crit.laps;
+    this.lapM = lapM ?? t.km * 1000;
+    this.boxesM = t.crit.boxesM;
     this.riders = new Map();
     this.hazards = [];
     this.phase = Phase.OFF;
@@ -175,7 +177,7 @@ export class CritRace {
       if (m <= before) continue;
       // item boxes passed since the last tick
       for (let lap = Math.floor(before / this.lapM); lap <= Math.floor(m / this.lapM); lap++) {
-        for (const box of CRIT.boxesM) {
+        for (const box of this.boxesM) {
           const at = lap * this.lapM + box;
           if (at > before && at <= m && r.item === Item.NONE && at < this.laps * this.lapM) {
             r.item = this.roll(r.id);
@@ -219,117 +221,21 @@ export class CritRace {
     return events;
   }
 
-  /**
-   * Slipstream bookkeeping: every rider on a wheel (up to pull.maxM) saves
-   * aero watts; the rider in front banks pull.share of them.
-   */
-  pulls(field, from, dtS) {
-    const P = CRIT.pull;
-    const live = field.filter((r) => r.finished === null);
-    for (const r of live) r.towing = 0;
-    if (dtS <= 0) return;
-    for (const f of live) {
-      const v = (f.m - (from.get(f.id) ?? f.m)) / dtS;
-      if (v < 3) continue;
-      let front = null;
-      for (const o of live) {
-        const gap = o.m - f.m;
-        if (o !== f && gap > 0 && gap <= P.maxM && (!front || gap < front.m - f.m)) front = o;
-      }
-      if (!front) continue;
-      const gap = front.m - f.m;
-      const savedW = 0.5 * 1.225 * P.cda * v ** 3 * 0.25 * Math.exp(-Math.max(gap - 0.5, 0) / 6);
-      front.bank = Math.min(P.capJ, (front.bank ?? 0) + P.share * savedW * dtS);
-      front.towing++;
-    }
-  }
-
-  /** A puncture: the spare tube goes in if there is one, else a patch. */
-  puncture(r) {
-    const patch = (r.tubes ?? 0) === 0;
-    if (!patch) r.tubes--;
-    r.flat = { pct: 0, patch, pumpAt: -Infinity };
-    r.fx.set(Fx.FLAT, Infinity);
-  }
-
-  fixed(r) {
-    r.flat = null;
-    r.fx.delete(Fx.FLAT);
-  }
-
-  /** Repair progress: pedalling on the spot and riders stopped beside you. Returns 'fixed' events. */
-  repairs(field, from, dtS) {
-    const R = CRIT.repair;
-    const events = [];
-    if (dtS <= 0) return events;
-    const stopped = field.filter((o) => o.finished === null && !o.flat && Math.abs(o.m - (from.get(o.id) ?? o.m)) / dtS < 1.4);
-    for (const r of field) {
-      if (!r.flat) continue;
-      if (this.pedaling(r.id)) r.flat.pct += (100 / (r.flat.patch ? R.patchS : R.tubeS)) * dtS;
-      r.flat.pct += stopped.filter((o) => o !== r && Math.abs(o.m - r.m) <= R.helpM).length * R.helpPct * dtS;
-      if (r.flat.pct >= 100) {
-        this.fixed(r);
-        events.push({ kind: 'fixed', id: r.id });
-      }
-    }
-    return events;
-  }
-
-  /** A pump stroke from the timing game (q 0 miss, 1 good, 2 perfect). */
-  pump(id, q) {
-    const r = this.riders.get(id);
-    const R = CRIT.repair;
-    if (!r?.flat || this.phase !== Phase.RACE || this.t - r.flat.pumpAt < R.pumpGapS) return [];
-    r.flat.pumpAt = this.t;
-    r.flat.pct = Math.max(0, r.flat.pct + R.pump[Math.max(0, Math.min(2, q))]);
-    if (r.flat.pct < 100) return [];
-    this.fixed(r);
-    return [{ kind: 'fixed', id }];
-  }
-
-  /** The flat rider you could throw your spare tube to now, or null. */
-  throwTarget(id) {
-    const r = this.riders.get(id);
-    const R = CRIT.repair;
-    if (!r || this.phase !== Phase.RACE || r.flat || r.finished !== null || !(r.tubes > 0)) return null;
-    let best = null;
-    for (const o of this.riders.values()) {
-      const gap = o.m - r.m;
-      if (o === r || !o.flat || !o.racing || gap > R.throwBackM || gap < -R.throwAheadM) continue;
-      if (!best || Math.abs(gap) < Math.abs(best.m - r.m)) best = o;
-    }
-    return best;
-  }
-
-  /** You throw your spare tube (timing: q 0 misses). A hit: he gets a tube (a patch job becomes a tube job), you earn PULL bank. */
-  throwTube(id, q) {
-    const r = this.riders.get(id);
-    const to = this.throwTarget(id);
-    if (!r || !to) return [];
-    const R = CRIT.repair;
-    r.tubes--;
-    const hit = q > 0;
-    if (hit) {
-      if (to.flat.patch) {
-        to.flat.patch = false;
-        to.flat.pct = Math.min(99, to.flat.pct + R.throwPct);
-      } else to.tubes = (to.tubes ?? 0) + 1;
-      r.bank = Math.min(CRIT.pull.capJ, (r.bank ?? 0) + R.throwJ);
-    }
-    return [{ kind: 'throw', id, to: to.id, hit }];
-  }
-
-  /** Repair state for the HUD: flat % (255 = no flat), spare tubes, 1 if you can throw a tube now. */
-  repairOf(id) {
-    const r = this.riders.get(id);
-    return [r?.flat ? Math.min(100, Math.floor(r.flat.pct)) : 255, r?.tubes ?? 0, this.throwTarget(id) ? 1 : 0];
-  }
-
+  // rules (rules/*.mjs), as methods
+  pulls(field, from, dtS) { pull.pulls(this, field, from, dtS); }
   /** PULL state of a rider: bank 0-100 %, riders on the wheel now. */
-  pullOf(id) {
-    const r = this.riders.get(id);
-    return { pct: Math.round(((r?.bank ?? 0) / CRIT.pull.capJ) * 100), towing: r?.towing ?? 0 };
-  }
+  pullOf(id) { return pull.pullOf(this, id); }
+  puncture(r) { repair.puncture(this, r); }
+  fixed(r) { repair.fixed(this, r); }
+  repairs(field, from, dtS) { return repair.repairs(this, field, from, dtS); }
+  /** A pump stroke from the timing game (q 0 miss, 1 good, 2 perfect). */
+  pump(id, q) { return repair.pump(this, id, q); }
+  /** The flat rider you could throw your spare tube to now, or null. */
+  throwTarget(id) { return repair.throwTarget(this, id); }
+  /** You throw your spare tube (timing: q 0 misses). */
+  throwTube(id, q) { return repair.throwTube(this, id, q); }
+  /** Repair state for the HUD: flat % (255 = no flat), spare tubes, 1 if you can throw a tube now. */
+  repairOf(id) { return repair.repairOf(this, id); }
 
   /** GO: everybody in the field starts from the line. */
   start() {
@@ -371,11 +277,7 @@ export class CritRace {
     if (!r || this.phase !== Phase.RACE || r.finished !== null) return [];
     if (r.item === Item.NONE) {
       // BOOST: the banked pull, all at once
-      const bank = r.bank ?? 0;
-      if (bank < CRIT.pull.minJ || this.fxOf(id) & Fx.BOOST) return [];
-      r.bank = 0;
-      r.fx.set(Fx.BOOST, this.t + bank / CRIT.pull.rateW);
-      return [{ kind: 'boost', id, s: bank / CRIT.pull.rateW }];
+      return pull.boost(this, r);
     }
     const item = r.item;
     r.item = Item.NONE;

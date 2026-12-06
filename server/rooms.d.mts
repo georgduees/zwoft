@@ -11,7 +11,7 @@ export interface EventResult {
 export class Rooms {
   constructor(options?: { maxRiders?: number; now?: () => number; schedule?: () => import('./events.mjs').Schedule | null; onResult?: (record: EventResult) => void });
   onResult: (record: EventResult) => void;
-  rooms: Map<string, { code: string; route: number; public: boolean; riders: Map<number, unknown>; watchers: Set<unknown>; event: { id: string; name: string; start: number; pen: string; fair: string } | null; crit: { race: import('./crit.mjs').CritRace; bots: import('./crit-bots.mjs').CritBots; real: boolean } | null }>;
+  rooms: Map<string, { code: string; route: number; public: boolean; riders: Map<number, unknown>; watchers: Set<unknown>; event: { id: string; name: string; start: number; pen: string; fair: string } | null; crit: (import('./crit-session.mjs').CritCore & { real: boolean }) | null }>;
   attach(conn: RoomConn): unknown;
   list(): { code: string; route: number; riders: number }[];
   info(code: string): { code: string; route: number; riders: number; watching: number; names: string[] } | null;

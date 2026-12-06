@@ -31,23 +31,18 @@
 // Physics: the same road-load model as src/physics/power.ts and
 // RidePhysics (tests/crit-bots.test.ts keeps them in step).
 
-import { CRIT, Fx, Item, Phase, rng } from './crit.mjs';
+import { CRIT, DEFAULT_TRACK, Fx, Item, Phase, rng } from './crit.mjs';
+import { gradeAt, trackOf } from './tracks.mjs';
 
 export const REF = { ftpW: 250, riderKg: 75, heightCm: 178, bikeKg: 8 };
 /** the room route that is a race: CRIT CIRCUIT (cart/zwoft/common.lua) */
-export const CRIT_ROUTE = 4;
+export const CRIT_ROUTE = DEFAULT_TRACK;
 export const FIELD = 8;
 
-/** CRIT CIRCUIT: 1.6 km, a = .6, f = 2 (cart routes[4]) */
-const CIRCUIT = { k: 1.6, a: 0.6, f: 2 };
-/** PICO-8's sin: one turn per 1, and upside down */
-const p8sin = (x) => -Math.sin(2 * Math.PI * x);
-const prof = (p) => 0.5 + 0.2 * p8sin(p * CIRCUIT.f) + 0.05 * p8sin(p * CIRCUIT.f * 3) * CIRCUIT.a;
 
 /** Road grade in % at `m` metres into the circuit, as the cart computes it. */
-export function circuitGrade(m) {
-  const p = (((m / 1000) / CIRCUIT.k) % 1 + 1) % 1;
-  return (prof(p + 0.01) - prof(p)) * 300 * CIRCUIT.a;
+export function circuitGrade(m, track = trackOf(CRIT_ROUTE)) {
+  return gradeAt(track, m);
 }
 
 // --- physics (mirrors integrateSpeedMps) ---
@@ -211,7 +206,7 @@ export class CritBots {
         b.goAt = this.t + race.left + r0 + this.random() * (r1 - r0);
         continue;
       }
-      const grade = circuitGrade(b.m);
+      const grade = gradeAt(race.track, b.m);
       const wave = 1 + 0.05 * Math.sin(this.t / 7 + b.id);
       if (race.phase === Phase.RACE) {
         b.powerW = this.t < b.goAt ? 0 : this.racePower(b, grade, humans, wave);
@@ -307,7 +302,7 @@ export class CritBots {
       const ahead = all().map((m) => m - b.m).filter((g) => g > 0).sort((x, y) => x - y)[0] ?? Infinity;
       const behind = all().some((m) => b.m - m > 3 && b.m - m < 25);
       const leading = race.placeOf(b.id) === 1;
-      const grade = circuitGrade(b.m);
+      const grade = gradeAt(race.track, b.m);
       const t = BOT_TYPES[b.type];
       const held = this.t - b.gotAt;
       let use = true;

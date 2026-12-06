@@ -158,6 +158,7 @@ describe('CRIT on the host', () => {
     frames(30);
     expect(host.crit.active).toBe(true);
     host.crit.race!.random = rng(42); // a fixed seed: the same items every run
+    host.crit.bots!.random = rng(43); // and the same bot decisions
     expect(host.companions.active).toBe(false);
     expect(got.filter((g) => g.type === H2C.RIDER)).toHaveLength(7);
     frames((CRIT.warmupS - 2) * 10);
