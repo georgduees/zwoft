@@ -5,7 +5,7 @@ trainer and heart-rate sensor via Web Bluetooth, then ride solo, on group
 rides, or in arcade crit races with power-ups — together with friends and
 bots.
 
-Status: early development (0.12.0): solo rides with companions, group
+Status: early development (0.12.1): solo rides with companions, group
 rides (AUSFAHRT), crit races against bots and people (rider-type bots,
 PULL/BOOST, flats with a pump game and thrown tubes), scheduled events with results (events.html), watching rooms
 and races live (watch.html), FIT/TCX export and Strava upload work; race

@@ -234,17 +234,20 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
   await page.evaluate(() => { const r = window.__zwoft!.host.crit.race!; r.hazards = []; });
   // pushing: a bot alongside on the next lane, hold down half a second
   const pushing = () => page.evaluate(() => window.__zwoft!.host.crit.race!.riders.get(0)!.push?.role ?? null);
+  // keep the bot beside you while the key is held (you ride on at ~10 m/s)
+  const beside = () => page.evaluate(() => {
+    const c = window.__zwoft!.host.crit;
+    const me = c.race!.riders.get(0)!;
+    const b = c.bots!.list[0]!;
+    b.m = me.m + 0.5;
+    b.v = 0;
+    Object.assign(c.race!.riders.get(b.id)!, { m: b.m, lane: 1 });
+  });
   for (let i = 0; i < 5 && (await pushing()) === null; i++) {
-    await page.evaluate(() => {
-      const c = window.__zwoft!.host.crit;
-      const me = c.race!.riders.get(0)!;
-      const b = c.bots!.list[0]!;
-      b.m = me.m + 0.5; b.v = 0;
-      Object.assign(c.race!.riders.get(b.id)!, { m: b.m, lane: 1, push: null });
-    });
     await page.keyboard.down('ArrowDown');
-    await page.waitForTimeout(700);
+    for (let k = 0; k < 16; k++) { await beside(); await page.waitForTimeout(50); }
     await page.keyboard.up('ArrowDown');
+    await page.waitForTimeout(200);
   }
   expect(await pushing()).toBe('pushing');
   await page.waitForTimeout(300);
