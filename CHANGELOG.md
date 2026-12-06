@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-06
+
+### Changed
+- Races run in their own race cart; solo and group rides stay in the
+  ride cart. Both share one engine (`cart/zwoft/engine.lua`), which
+  frees tokens for lanes, cups and race craft.
+- The browser (CRIT against bots) and the room server run one race core
+  (`server/crit-session.mjs`); PULL/BOOST and flats are rule modules
+  (`server/rules/`), tracks are data (`server/tracks.mjs`).
+- The race result is a panel the host sends to the cart.
+- zwoft-api 0.7.0 runs the same core (no protocol change).
+
+### Fixed
+- Tests check that the exported carts match their sources, so a stale
+  cart export can no longer ship.
+
 ## [0.10.0] - 2026-12-06
 
 ### Added
