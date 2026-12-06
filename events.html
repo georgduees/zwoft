@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111d35">
+<meta name="description" content="Zwoft events: scheduled crit races and group rides, and their results.">
+<meta property="og:title" content="Zwoft · events">
+<meta property="og:description" content="Scheduled crit races and group rides, and their results.">
+<meta property="og:image" content="https://www.duees.de/zwoft/og/zwoft.png">
+<title>Zwoft – events</title>
+<link rel="icon" href="./label.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="/src/ride/ride.css">
+<link rel="stylesheet" href="/src/watch/watch.css">
+<link rel="stylesheet" href="/src/events/events.css">
+</head>
+<body>
+<header>
+  <h1>Zwoft <span id="title">events</span></h1>
+  <p id="when">Scheduled races and rides. Times in your timezone.</p>
+  <p class="links"><a href="./">← ride</a> · <a href="watch.html">watch live</a></p>
+</header>
+<main>
+  <section class="card wide" id="one" hidden>
+    <h2 id="one-title">Result</h2>
+    <p class="hint" id="one-when"></p>
+    <table id="one-table" class="standings"></table>
+    <p class="tools"><button type="button" id="share">Share result</button><span class="hint" id="shared"></span></p>
+  </section>
+  <section class="card wide">
+    <h2>Coming up</h2>
+    <table id="schedule" class="standings"></table>
+    <p class="hint">Join in the game under GROUP from 30 minutes before the start; races start on the minute.
+      Events with pens split the field by W/kg (A ≥ 4.0, B ≥ 3.2, C ≥ 2.5, D).</p>
+  </section>
+  <section class="card">
+    <h2>Results</h2>
+    <table id="results" class="standings"></table>
+    <p class="hint" id="no-results" hidden>No results yet.</p>
+  </section>
+</main>
+<script type="module" src="/src/events/events.ts"></script>
+</body>
+</html>

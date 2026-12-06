@@ -64,6 +64,7 @@ export default defineConfig({
         debug: fileURLToPath(new URL('./debug.html', import.meta.url)),
         ride: fileURLToPath(new URL('./ride.html', import.meta.url)),
         watch: fileURLToPath(new URL('./watch.html', import.meta.url)),
+        events: fileURLToPath(new URL('./events.html', import.meta.url)),
       },
     },
   },

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Events (docs/events.md): a schedule (`public/events.json`) of crit races
+  and group rides, among them an hourly crit and a Tuesday crit with
+  pens A–D by W/kg. The game lists the next events under GROUP; joining
+  opens 30 min before; crit events start on the minute and race once.
+- Results: the server keeps every crit event's result; `events.html` shows
+  the schedule and results, and a result can be shared as a link with a
+  preview (zwoft-api 0.4.0: /events/results, /e/:key).
+- The GROUP list scrolls.
+
 ## [0.8.0] - 2026-12-06
 
 ### Added

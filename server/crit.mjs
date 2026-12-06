@@ -38,6 +38,11 @@ const ODDS = [
   [4, 1, 1, 3, 2],
 ];
 
+/** Seconds left for the one-byte wire field: up to 200 s as is, longer as 200 + minutes (≤ 55 min). */
+export function leftWire(left) {
+  return left <= 200 ? left : Math.min(255, 200 + Math.ceil(left / 60));
+}
+
 /** mulberry32: small, fast, good enough for games */
 export function rng(seed) {
   let a = seed >>> 0;
@@ -51,8 +56,10 @@ export function rng(seed) {
 }
 
 export class CritRace {
-  constructor({ seed = 1, laps = CRIT.laps, lapM = CRIT.lapM } = {}) {
+  /** `once`: an event race, which stays in its result instead of starting again. */
+  constructor({ seed = 1, laps = CRIT.laps, lapM = CRIT.lapM, once = false } = {}) {
     this.random = rng(seed);
+    this.once = once;
     this.laps = laps;
     this.lapM = lapM;
     this.riders = new Map();
@@ -85,7 +92,7 @@ export class CritRace {
 
   /** Seconds until the phase ends (warm-up, countdown, result). */
   get left() {
-    return Math.max(0, Math.ceil(this.phaseEnds - this.t));
+    return this.phaseEnds === Infinity ? 0 : Math.max(0, Math.ceil(this.phaseEnds - this.t));
   }
 
   /** Active effect bits of a rider. */
@@ -130,8 +137,9 @@ export class CritRace {
     if (this.phase !== Phase.RACE && this.t >= this.phaseEnds) {
       if (this.phase === Phase.WARMUP) this.setPhase(Phase.COUNTDOWN, CRIT.countdownS);
       else if (this.phase === Phase.COUNTDOWN) this.start();
+      else if (this.once) this.phaseEnds = Infinity;
       else this.setPhase(Phase.WARMUP, CRIT.warmupS);
-      events.push({ kind: 'phase', phase: this.phase });
+      if (this.phaseEnds !== Infinity) events.push({ kind: 'phase', phase: this.phase });
     }
     if (this.phase !== Phase.RACE) return events;
     const field = [...this.riders.values()].filter((r) => r.racing);

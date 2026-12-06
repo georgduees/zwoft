@@ -94,6 +94,7 @@ after a user gesture. Keyboard keys count, gamepad buttons do not.
 | 7 | RIDER | id, jersey, name (up to 8) |
 | 8 | RACE | phase (0 off, 1 warm-up, 2 countdown, 3 race, 4 result), seconds left, lap, laps, your place, field size, held item (0 none, 1 turbo, 2 tacks, 3 shield, 4 draft, 5 wind), effect bits (1 turbo, 2 flat, 4 shield, 8 draft, 16 wind) | on every change; in the countdown the cart holds you on the line (distance 0) |
 | 9 | RESULT | count, then rider ids in finishing order (0 = you) | when a race ends | a rider joined your room |
+| 11 | EVENTS | count, then per event: route, minutes to start (0 now; > 180: 180 + hours), code (6), name (16, capitals) | before every LOBBY |
 | 10 | TACKS | count, then race metres as u16 little endian (up to 16) | when tacks are dropped or gone; the cart draws them on the road |
 
 ## Controllers (Zwift Click)

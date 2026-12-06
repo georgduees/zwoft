@@ -5,11 +5,15 @@
 // rider.
 // Spectators (JOIN with WATCH) see everything and are seen by nobody; they
 // do not keep a room alive.
+// Event rooms (a code from the schedule, server/events.mjs) take route,
+// fairness and start time from the schedule; a crit event races once and
+// reports its result (onResult).
 // Rooms on the CRIT CIRCUIT are races: the server referees (crit.mjs) and
 // fills the field with bots (crit-bots.mjs); tick() moves them on and
 // sends everybody their race state.
 
-import { CritRace, Phase } from './crit.mjs';
+import { CRIT, CritRace, Phase, leftWire } from './crit.mjs';
+import { findEvent, resultKey } from './events.mjs';
 import { CRIT_ROUTE, CritBots, FIELD, REF } from './crit-bots.mjs';
 import { ErrorCode, MsgType, NET_VERSION, decode, encode } from './protocol.mjs';
 
@@ -21,9 +25,12 @@ export const MAX_WATCHERS = 100;
 const validCode = (code) => code.length >= 5 && code.length <= 6 && [...code].every((c) => ROOM_ALPHABET.includes(c));
 
 export class Rooms {
-  constructor({ maxRiders = 50, now = () => Date.now() } = {}) {
+  /** `schedule()`: the event schedule (or null); `onResult(record)`: an event race ended. */
+  constructor({ maxRiders = 50, now = () => Date.now(), schedule = () => null, onResult = () => {} } = {}) {
     this.maxRiders = maxRiders;
     this.now = now;
+    this.schedule = schedule;
+    this.onResult = onResult;
     /** code -> { code, route, public, created, riders: Map<id, rider> } */
     this.rooms = new Map();
   }
@@ -63,11 +70,24 @@ export class Rooms {
     }
     let room = this.rooms.get(msg.code);
     if (!room) {
-      room = { code: msg.code, route: msg.route, public: msg.public, created: this.now(), riders: new Map(), watchers: new Set(), crit: null };
-      if (msg.route === CRIT_ROUTE) {
-        const race = new CritRace({ seed: this.now() & 0xffff });
-        // fairness ARCADE or REAL comes from the rider who opens the room
-        room.crit = { race, bots: new CritBots(race, { id0: 200 }), t: 0, last: this.now(), sent: new Map(), real: !!msg.real, tacks: '' };
+      const schedule = this.schedule();
+      const ev = schedule ? findEvent(schedule, msg.code, this.now()) : null;
+      room = { code: msg.code, route: msg.route, public: msg.public, created: this.now(), riders: new Map(), watchers: new Set(), crit: null, event: null };
+      if (ev) {
+        room.route = ev.event.route;
+        room.public = true;
+        room.event = { id: ev.event.id, name: ev.event.name, start: ev.start, pen: ev.pen, fair: ev.event.fair === 'real' ? 'real' : 'arcade' };
+      }
+      if (room.route === CRIT_ROUTE) {
+        const race = new CritRace({ seed: this.now() & 0xffff, once: !!ev });
+        // fairness ARCADE or REAL: from the schedule, else from the rider who opens the room
+        const real = ev ? room.event.fair === 'real' : !!msg.real;
+        room.crit = { race, bots: new CritBots(race, { id0: 200 }), t: 0, last: this.now(), sent: new Map(), real, tacks: '' };
+        // an event starts on time: warm up until then (or the usual 20 s when late)
+        if (ev) {
+          const untilS = (ev.start - this.now()) / 1000 - CRIT.countdownS;
+          race.setPhase(Phase.WARMUP, Math.max(untilS, CRIT.warmupS));
+        }
       }
       this.rooms.set(msg.code, room);
     }
@@ -151,6 +171,7 @@ export class Rooms {
       bots.useItems(at);
       if (before !== race.phase && race.phase === Phase.RESULT) {
         this.broadcast(room, encode({ type: MsgType.RESULT, ids: race.result }));
+        if (room.event) this.onResult(eventResult(room, race));
       }
       const tacks = race.tacks;
       if (tacks.join() !== c.tacks) {
@@ -176,7 +197,7 @@ export class Rooms {
       for (const r of humans) {
         const me = race.riders.get(r.id);
         const racing = (race.phase === Phase.RACE || race.phase === Phase.RESULT) && me?.racing;
-        const state = [race.phase, race.left, race.lapOf(r.id), race.laps, racing ? race.placeOf(r.id) : 0, field, me?.item ?? 0, race.fxOf(r.id)];
+        const state = [race.phase, leftWire(race.left), race.lapOf(r.id), race.laps, racing ? race.placeOf(r.id) : 0, field, me?.item ?? 0, race.fxOf(r.id)];
         const key = state.join();
         if (c.sent.get(r.id) === key) continue;
         c.sent.set(r.id, key);
@@ -250,11 +271,27 @@ export class Rooms {
   }
 }
 
+/** What an event race leaves behind: who, in which order, how fast. */
+function eventResult(room, race) {
+  const e = room.event;
+  return {
+    key: resultKey(e.id, e.start, e.pen), id: e.id, name: e.name, pen: e.pen, route: room.route, start: e.start, fair: e.fair,
+    riders: race.result.map((id, i) => {
+      const r = race.riders.get(id);
+      return {
+        place: i + 1, name: r?.name ?? '?', bot: !!r?.bot,
+        timeS: r && r.finished !== null ? Math.round((r.finished - race.raceStart) * 10) / 10 : null,
+        km: Math.round(Math.min(r?.m ?? 0, race.laps * race.lapM)) / 1000,
+      };
+    }),
+  };
+}
+
 /** The race as a spectator sees it: no place, item or effects; the leader's lap. */
 function watchState(race) {
   const leader = race.order()[0];
   const field = [...race.riders.values()].filter((r) => r.racing).length;
-  return [race.phase, race.left, leader === undefined ? 0 : race.lapOf(leader), race.laps, 0, field, 0, 0];
+  return [race.phase, leftWire(race.left), leader === undefined ? 0 : race.lapOf(leader), race.laps, 0, field, 0, 0];
 }
 
 /** A bot as a rider state for the clients (distance >= 0 on the wire). */

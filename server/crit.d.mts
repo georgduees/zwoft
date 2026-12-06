@@ -7,6 +7,7 @@ export const CRIT: {
 };
 
 export function rng(seed: number): () => number;
+export function leftWire(left: number): number;
 
 export interface CritRider {
   id: number; name: string; bot: boolean; m: number; item: number;
@@ -21,7 +22,11 @@ export type CritEvent =
   | { kind: 'use'; id: number; item: number };
 
 export class CritRace {
-  constructor(options?: { seed?: number; laps?: number; lapM?: number });
+  constructor(options?: { seed?: number; laps?: number; lapM?: number; once?: boolean });
+  once: boolean;
+  random: () => number;
+  raceStart: number;
+  firstFinish: number | null;
   readonly riders: Map<number, CritRider>;
   hazards: Hazard[];
   phase: number;

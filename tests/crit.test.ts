@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRIT, CritRace, Fx, Item, Phase } from '../server/crit.mjs';
+import { CRIT, CritRace, Fx, Item, Phase, rng } from '../server/crit.mjs';
 import { C2H, CartId, CritAction, GPIO_SIZE, H2C, PIN, Scene } from '../src/bridge/layout';
 import { readU16, writeU16 } from '../src/bridge/live';
 import { Mailbox, type Message } from '../src/bridge/mailbox';
@@ -157,6 +157,7 @@ describe('CRIT on the host', () => {
     writeU16(gpio, PIN.RIDER_POWER, 250); // at FTP: mid-field
     frames(30);
     expect(host.crit.active).toBe(true);
+    host.crit.race!.random = rng(42); // a fixed seed: the same items every run
     expect(host.companions.active).toBe(false);
     expect(got.filter((g) => g.type === H2C.RIDER)).toHaveLength(7);
     frames((CRIT.warmupS - 2) * 10);

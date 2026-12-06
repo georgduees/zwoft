@@ -56,7 +56,7 @@ export function phaseLine(race: number[] | null): string {
   const [phase = 0, left = 0, lap = 0, laps = 0] = race;
   if (phase === 3) return `LAP ${lap}/${laps}`;
   if (phase === 2) return `COUNTDOWN ${left}`;
-  if (phase === 1) return `WARM-UP ${left} s`;
+  if (phase === 1) return `WARM-UP ${left > 200 ? `${left - 200} min` : `${left} s`}`;
   return PHASE_NAMES[phase] ?? '';
 }
 

@@ -169,7 +169,7 @@ local function crit_hud(s)
   A.text("LAP "..rc[3].."/"..rc[4],2,36)
  else
   A.text(ph==1 and "WARM-UP" or "START",2,29,SUB)
-  A.text(l.."S",2,36)
+  A.text(l>200 and l-200 .."M" or l.."S",2,36)
  end
  if ph==2 then A.big(l,64,70,ACC) end
  if rc[7]>0 then A.chip(inm[rc[7]].." V",2,99,ACC) end

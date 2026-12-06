@@ -1,0 +1,5 @@
+#schedule td, #results td { text-align: left; color: var(--txt); }
+#schedule td.n, #results td.n { text-align: right; color: #ffec27; }
+#schedule .soon td:first-child { color: #00e436; }
+#schedule a, #results a { color: var(--acc); }
+#one-table td.n { text-align: right; color: #ffec27; }
