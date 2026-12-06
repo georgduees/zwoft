@@ -58,7 +58,8 @@ export class Rooms {
       room = { code: msg.code, route: msg.route, public: msg.public, created: this.now(), riders: new Map(), crit: null };
       if (msg.route === CRIT_ROUTE) {
         const race = new CritRace({ seed: this.now() & 0xffff });
-        room.crit = { race, bots: new CritBots(race, { id0: 200 }), t: 0, last: this.now(), sent: new Map() };
+        // fairness ARCADE or REAL comes from the rider who opens the room
+        room.crit = { race, bots: new CritBots(race, { id0: 200 }), t: 0, last: this.now(), sent: new Map(), real: !!msg.real, tacks: '' };
       }
       this.rooms.set(msg.code, room);
     }
@@ -79,6 +80,8 @@ export class Rooms {
     }
     room.riders.set(id, rider);
     if (room.crit) {
+      rider.conn.send(encode({ type: MsgType.RULES, real: room.crit.real }));
+      if (room.crit.race.tacks.length) rider.conn.send(encode({ type: MsgType.TACKS, at: room.crit.race.tacks }));
       room.crit.race.join(id, { name: rider.name });
       for (const b of room.crit.bots.list) {
         rider.conn.send(encode({ type: MsgType.PEER, id: b.id, jersey: b.jersey, name: b.name }));
@@ -110,6 +113,11 @@ export class Rooms {
       bots.useItems(at);
       if (before !== race.phase && race.phase === Phase.RESULT) {
         this.broadcast(room, encode({ type: MsgType.RESULT, ids: race.result }));
+      }
+      const tacks = race.tacks;
+      if (tacks.join() !== c.tacks) {
+        c.tacks = tacks.join();
+        this.broadcast(room, encode({ type: MsgType.TACKS, at: tacks }));
       }
       for (const b of bots.list) this.broadcast(room, encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b) }));
       const field = [...race.riders.values()].filter((r) => r.racing).length;

@@ -37,6 +37,12 @@ export interface MyState {
   riderKg: number;
 }
 
+/** H2C.TACKS: count, then race metres as u16 little endian (at most 16). */
+export function tacksPayload(at: number[]): number[] {
+  const list = at.slice(0, 16).map((m) => Math.min(65535, Math.max(0, Math.round(m))));
+  return [list.length, ...list.flatMap((m) => [m & 0xff, m >> 8])];
+}
+
 /** The cart's distance: 16.16 fixed point km in 4 bytes. */
 export function readDistanceM(gpio: Gpio): number {
   const raw = ((gpio[PIN.DISTANCE] ?? 0) | ((gpio[PIN.DISTANCE + 1] ?? 0) << 8) | ((gpio[PIN.DISTANCE + 2] ?? 0) << 16) | ((gpio[PIN.DISTANCE + 3] ?? 0) << 24));
@@ -59,6 +65,7 @@ export class GroupRide {
       onPeer: (peer, joined) => this.peerChanged(peer, joined),
       // CRIT rooms: the server referees; the cart gets the same messages as against bots
       onRace: (race) => this.mailbox.send(H2C.RACE, race),
+      onTacks: (at) => this.mailbox.send(H2C.TACKS, tacksPayload(at)),
       onResult: (ids) => this.mailbox.send(H2C.RESULT, [Math.min(ids.length, 26), ...ids.slice(0, 26).map((id) => (id === this.client.id ? 0 : id))]),
     }, this.now);
   }
@@ -66,6 +73,8 @@ export class GroupRide {
   /** CRIT room: phase and your effects (0 elsewhere). */
   get racePhase(): number { return this.client.status === NetStatus.JOINED ? this.client.race?.[0] ?? 0 : 0; }
   get raceFx(): number { return this.client.status === NetStatus.JOINED ? this.client.race?.[7] ?? 0 : 0; }
+  /** CRIT room fairness REAL (the room's rule) */
+  get raceReal(): boolean { return this.client.status === NetStatus.JOINED && this.client.real; }
 
   /** C2H.ROOM from the cart. */
   handle(payload: number[]): void {
@@ -73,7 +82,7 @@ export class GroupRide {
     if (action === RoomAction.JOIN) {
       const code = String.fromCharCode(...payload.slice(4)).toUpperCase().trim();
       if (code === this.invite) this.invite = null;
-      this.client.join({ code, route, public: pub === 1, jersey, name: this.options.name() });
+      this.client.join({ code, route, public: (pub & 1) === 1, real: (pub & 2) === 2, jersey, name: this.options.name() });
     } else if (action === RoomAction.LEAVE) {
       this.client.leave();
     } else if (action === RoomAction.LOBBY) {

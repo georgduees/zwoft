@@ -39,12 +39,25 @@ CRIT CIRCUIT, 1.6 km with two short climbs, 3 laps, field of 8.
 - Joining during a race (stage 2): warm-up without items and outside the
   result until the next start.
 
-## Fairness ARCADE
+## Fairness ARCADE or REAL
 
-In a race everybody rides the same reference body (75 kg, 178 cm, 8 kg
-bike) with power relative to their own FTP: your watts × 250 / your FTP.
-Equal effort, equal speed, whatever your FTP or weight. (REAL, with your
-own W/kg, can come later as a room option.)
+Setting CRIT FAIR (OPTIONS):
+
+- **ARCADE** (default): in a race everybody rides the same reference body
+  (75 kg, 178 cm, 8 kg bike) with power relative to their own FTP: your
+  watts × 250 / your FTP. Equal effort, equal speed, whatever your FTP or
+  weight.
+- **REAL**: your own watts and body, so W/kg decides, as on the road.
+
+Against bots your setting applies. A race room takes the setting of the
+rider who opens it; everybody in it rides that rule (server message RULES).
+The bots ride the reference body either way.
+
+## Recording
+
+A CRIT ride is recorded like any ride, with laps: one for the warm-up,
+one per race lap and one after the finish (FIT lap messages, TCX Lap
+elements).
 
 ## Bots
 
@@ -78,5 +91,6 @@ The trainer offset is capped at ±3 %, only applies during the race,
 expires with the effect and is off with the setting **ITEM FX = OFF**.
 Fire your item with ⬇️ or the Click's Z button.
 
-Bots wait 1–5 s before using an item, drop tacks only with someone 3–25 m
+Tacks show on the road as a dark strip of spikes until someone rides
+over them (or 60 s). Bots wait 1–5 s before using an item, drop tacks only with someone 3–25 m
 behind them and keep a shield until they need it.

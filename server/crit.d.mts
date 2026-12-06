@@ -34,6 +34,8 @@ export class CritRace {
   leave(id: number): void;
   setPhase(phase: number, seconds: number): void;
   readonly left: number;
+  /** tacks still on the road, race metres */
+  readonly tacks: number[];
   fxOf(id: number): number;
   lapOf(id: number): number;
   order(): number[];

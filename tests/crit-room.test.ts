@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { CRIT, Fx, Item, Phase } from '../server/crit.mjs';
+import { CRIT, CritRace, Fx, Item, Phase } from '../server/crit.mjs';
 import { CRIT_ROUTE, REF, circuitGrade, draftFactor, stepSpeed } from '../server/crit-bots.mjs';
 import { MsgType, decode, encode, type NetMessage, type RiderState } from '../server/protocol.mjs';
 import { Rooms } from '../server/rooms.mjs';
@@ -47,10 +47,10 @@ describe('CRIT race rooms on the server', () => {
   function room() {
     let now = 0;
     const rooms = new Rooms({ now: () => now });
-    const join = (name: string) => {
+    const join = (name: string, real = false) => {
       const c = new FakeConn();
       rooms.attach(c);
-      c.say({ type: MsgType.JOIN, code: 'RACE2', route: CRIT_ROUTE, jersey: 0, public: true, name });
+      c.say({ type: MsgType.JOIN, code: 'RACE2', route: CRIT_ROUTE, jersey: 0, public: true, real, name });
       return c;
     };
     const run = (seconds: number, ride: (t: number) => void = () => {}) => {
@@ -119,6 +119,56 @@ describe('CRIT race rooms on the server', () => {
     const leader = race.order().find((id) => race.riders.get(id)!.racing)!;
     expect(race.fxOf(leader) & Fx.WIND).toBe(Fx.WIND);
     if (leader === 2) expect((b.of(MsgType.RACE).at(-1)!.race[7]! & Fx.WIND)).toBe(Fx.WIND);
+  });
+});
+
+describe('CRIT rules and tacks over the wire', () => {
+  it('encodes RULES, TACKS and the JOIN flags', () => {
+    expect(decode(encode({ type: MsgType.RULES, real: true }))).toEqual({ type: MsgType.RULES, real: true });
+    expect(decode(encode({ type: MsgType.TACKS, at: [0, 812, 4790] }))).toEqual({ type: MsgType.TACKS, at: [0, 812, 4790] });
+    expect(decode(encode({ type: MsgType.TACKS, at: [] }))).toEqual({ type: MsgType.TACKS, at: [] });
+    const j = decode(encode({ type: MsgType.JOIN, code: 'RACE2', route: 4, jersey: 1, public: false, real: true, name: 'A' }));
+    expect(j).toMatchObject({ public: false, real: true });
+    expect(decode(encode({ type: MsgType.JOIN, code: 'RACE2', route: 4, jersey: 1, public: true, name: 'A' }))).toMatchObject({ public: true, real: false });
+  });
+
+  it('the room keeps the fairness of the rider who opened it and shows tacks on the road', () => {
+    let now = 0;
+    const rooms = new Rooms({ now: () => now });
+    const join = (name: string, real: boolean) => {
+      const c = new FakeConn();
+      rooms.attach(c);
+      c.say({ type: MsgType.JOIN, code: 'RACE4', route: CRIT_ROUTE, jersey: 0, public: false, real, name });
+      return c;
+    };
+    const a = join('ANNA', true);
+    const b = join('BEN', false);
+    expect(a.of(MsgType.RULES)).toEqual([{ type: MsgType.RULES, real: true }]);
+    expect(b.of(MsgType.RULES)).toEqual([{ type: MsgType.RULES, real: true }]);
+    const run = (s: number) => { for (let i = 0; i < s * 5; i++) { now += 200; rooms.tick(); } };
+    run(CRIT.warmupS + CRIT.countdownS + 1);
+    const race = rooms.rooms.get('RACE4')!.crit!.race;
+    a.say({ type: MsgType.STATE, state: state(300) });
+    run(0.4);
+    race.riders.get(1)!.item = Item.TACKS;
+    a.say({ type: MsgType.USE });
+    run(0.4);
+    expect(b.of(MsgType.TACKS).at(-1)!.at).toEqual([300 - CRIT.tacksBackM]);
+    // a newcomer sees them too
+    const c = join('CARL', false);
+    expect(c.of(MsgType.TACKS).at(-1)!.at).toEqual([300 - CRIT.tacksBackM]);
+  });
+
+  it('the item in your hand is gone when you finish', () => {
+    const race = new CritRace();
+    race.join(1);
+    race.join(2);
+    race.tick(CRIT.warmupS + 0.1, new Map());
+    race.tick(CRIT.warmupS + CRIT.countdownS + 0.2, new Map());
+    expect(race.phase).toBe(Phase.RACE);
+    race.riders.get(1)!.item = Item.TURBO;
+    race.tick(100, new Map([[1, 10_000], [2, 100]]));
+    expect(race.riders.get(1)!.item).toBe(Item.NONE);
   });
 });
 

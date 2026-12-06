@@ -94,7 +94,8 @@ function br.msg(t,b)
   end
  elseif t==7 then br.nm[b[1]]=sub(txt(b,3),1,7)
  elseif t==8 then br.race=b
- elseif t==9 then br.res=b end
+ elseif t==9 then br.res=b
+ elseif t==10 then br.tk=b end
 end
 -- nearest other riders (group ride):
 -- id, jersey, r = metres ahead (- behind),

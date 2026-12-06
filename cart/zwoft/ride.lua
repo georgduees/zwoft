@@ -260,6 +260,23 @@ local function road(s)
     end
    end
   end
+  -- tacks someone dropped: a dark strip
+  -- of spikes across the road
+  local tk=br.tk or {0}
+  for i=2,#tk,2 do
+   local z=tk[i]+tk[i+1]*256-d*1000
+   if z>0 and z<60 then
+    local y=60+416/(z+8)
+    local p=(y-60)/67
+    local cx,wd=64+sin(d*3+(1-p)*.1)*20*(1-p),3+p*55
+    local h=max(1,p*5)
+    rectfill(cx-wd*.85,y,cx+wd*.85,y+h/2,0)
+    for x=-.8,.8,.16 do
+     local sx=cx+x*wd
+     line(sx-h/2,y,sx,y-h,TXT) line(sx,y-h,sx+h/2,y,TXT)
+    end
+   end
+  end
  end
  -- other riders ahead, far ones first:
  -- y and size from 8/(8+metres)
@@ -301,11 +318,12 @@ ui.use{p={
   init=function(s)
    -- route,workout,room code,public,crit
    local p=split(stat(6),",",false)
-   s.cr=p[5]=="1" br.race=nil br.res=nil
+   s.cr=p[5]=="1" br.race=nil br.res=nil br.tk=nil
    Z.rs=tonum(p[1]) or 1 Z.wk=tonum(p[2]) or 0
    s.gc=p[3]!="" and p[3] or nil
    if s.gc then
-    local m={1,Z.rs,tonum(p[4]) or 0,ui.get"jer"}
+    -- flags: public, fairness REAL (crit)
+    local m={1,Z.rs,(tonum(p[4]) or 0)+ui.get"fair"*2,ui.get"jer"}
     for i=1,#s.gc do add(m,ord(s.gc,i)) end
     br.send(7,m)
    end
@@ -322,7 +340,7 @@ ui.use{p={
    br.send(5,pf)
    -- crit: start against bots, else just
    -- the item fx setting (race rooms)
-   br.send(8,{s.cr and 1 or 4,ui.get"ifx"})
+   br.send(8,{s.cr and 1 or 4,ui.get"ifx",ui.get"fair"})
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
    s.rw={} s.rh={} s.iv=1 s.nx=0

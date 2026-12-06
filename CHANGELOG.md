@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- CRIT fairness REAL (setting CRIT FAIR): your own watts and body, W/kg
+  decides. A race room takes the rule of the rider who opens it.
+- CRIT rides are recorded with laps (warm-up, each race lap, after the
+  finish) in FIT and TCX.
+- Tacks are drawn on the road. Room protocol: RULES and TACKS messages,
+  JOIN flags (old clients ignore the new messages); zwoft-api 0.3.1.
+
+### Fixed
+- The item in your hand is gone when you finish.
+- ITEM FX shared its saved slot with THEME (switching one changed the
+  other); it has its own slot now (back to ON once).
+
 ## [0.7.0] - 2026-12-06
 
 ### Added

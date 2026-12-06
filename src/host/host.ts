@@ -94,6 +94,8 @@ export class Host {
   private companionsOn = true;
   /** the rider's ITEM FX setting: CRIT effects on the trainer */
   private itemFx = true;
+  /** last CRIT lap marked in the recording */
+  private lapMark = '';
   private greetedMenu = false;
   private tickCount = 0;
 
@@ -358,7 +360,7 @@ export class Host {
         if (payload[0] === CritAction.START) {
           this.companions.stop();
           this.itemFx = payload[1] !== 0;
-          this.crit.start(this.itemFx);
+          this.crit.start(this.itemFx, payload[2] === 1);
         } else if (payload[0] === CritAction.USE) {
           if (this.crit.active) this.crit.use();
           else this.group?.client.use();
@@ -397,6 +399,9 @@ export class Host {
   /** CRIT phase (against bots or in a race room), 0 = no race */
   private get racePhase(): number { return this.crit.active ? this.crit.phase : this.group?.racePhase ?? 0; }
   private get raceFx(): number { return this.crit.active ? this.crit.fx : this.group?.raceFx ?? 0; }
+  /** CRIT fairness REAL: own body and watts; else ARCADE */
+  private get raceReal(): boolean { return this.crit.active ? this.crit.real : this.group?.raceReal ?? false; }
+  private get raceLap(): number { return this.crit.active ? this.crit.race?.lapOf(0) ?? 0 : this.group?.client.race?.[2] ?? 0; }
 
   /** drag saved in the slipstream of companions or group riders */
   private get draft(): number {
@@ -429,7 +434,10 @@ export class Host {
         this.physics.fromCadence(cadence, gearRatio(state.gear), dt);
       } else {
         const watts = readU16(this.gpio, PIN.RIDER_POWER);
-        if (this.racePhase) {
+        if (this.racePhase && this.raceReal) {
+          // CRIT fairness REAL: your watts and body (W/kg decides), item effects
+          this.physics.step(watts * fxPower(this.raceFx), state.gradePct, dt, this.profile, this.draft);
+        } else if (this.racePhase) {
           // CRIT fairness ARCADE: power relative to your FTP, reference body, item effects
           this.physics.step(racePower(watts, this.profile) * fxPower(this.raceFx), state.gradePct, dt, RACE_PROFILE(this.profile), this.draft);
         } else {
@@ -455,6 +463,12 @@ export class Host {
     this.control.offsetPct = itemGrade(this.racePhase, this.raceFx, this.crit.active ? this.crit.itemFx : this.itemFx);
     const recorder = this.recorder;
     if (recorder) {
+      // CRIT: a lap in the recording at the start, every lap and when the race ends
+      const mark = this.racePhase === Phase.RACE ? `r${this.raceLap}` : this.racePhase === Phase.RESULT ? 'end' : '';
+      if (mark !== this.lapMark) {
+        if (mark && state.scene === Scene.RIDING) recorder.lap();
+        this.lapMark = mark;
+      }
       const finished = recorder.last;
       recorder.tick({
         scene: state.scene,

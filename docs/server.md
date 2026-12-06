@@ -24,7 +24,7 @@ while somebody is in it.
 ### Rooms
 
 - **Protocol** (`server/protocol.mjs`, shared with the browser): byte 0 is
-  the type. JOIN (version, code, route, jersey, public, name), STATE
+  the type. JOIN (version, code, route, jersey, flags: public, CRIT REAL; name), STATE
   (12 bytes: distance dm, speed, power, heart rate, cadence, W/kg, flags),
   LEAVE; the server answers WELCOME (your id, the room's route), PEER,
   GONE, STATE of others (14 bytes) and ERROR (version, full, bad code).
@@ -36,7 +36,9 @@ while somebody is in it.
   (`server/crit-bots.mjs`, ids 200+, announced as PEER, moved 5 times a
   second as PEER_STATE), and sends each rider RACE (phase, seconds left,
   lap, laps, place, field, item, effects) on change and RESULT (ids in
-  finishing order) after a race. USE fires your item. Rules: [crit.md](crit.md).
+  finishing order) after a race, RULES (fairness of the room, from the
+  rider who opened it) after WELCOME and TACKS (positions) on change.
+  USE fires your item. Rules: [crit.md](crit.md).
 - **WebSocket** (`server/websocket.mjs`): own minimal RFC 6455 server side,
   only from Zwoft origins, messages up to 1 KB, ping every 20 s, silent
   connections are dropped after 60 s.
