@@ -1,6 +1,7 @@
 // Entry point: start screen (connect sensors, start the cart) and the host
 // loop that bridges Web Bluetooth and the PICO-8 GPIO pins.
 
+import { penFor, type Schedule } from '../server/events.mjs';
 import type { BluetoothLike, SensorKind } from './ble/devices';
 import type { MockClick, MockLog, MockRadio } from './ble/mock';
 import { DeviceState, NetStatus } from './bridge/layout';
@@ -247,7 +248,14 @@ if (nameInput) {
 }
 
 // group rides: zwoft-api rooms; with ?mock=1 an in-page room with simulated riders
-const localRooms = mock ? new Rooms() : null;
+// the event schedule, served next to the game (public/events.json)
+let schedule: Schedule | null = null;
+const loadSchedule = async (): Promise<Schedule | null> => {
+  if (!schedule) schedule = await (await fetch('./events.json', { cache: 'no-cache' })).json() as Schedule;
+  return schedule;
+};
+const localRooms = mock ? new Rooms({ schedule: () => schedule }) : null;
+if (localRooms) void loadSchedule().catch(() => null);
 const simRiders = localRooms ? new SimRiders(localRooms) : null;
 // the in-page server also referees CRIT races (bots fill the field there)
 if (localRooms) setInterval(() => localRooms.tick(), 200);
@@ -259,6 +267,8 @@ const group = {
   name: () => riderName,
   lobby: async () => (localRooms ? localRooms.list() : (await fetch(`${site.api}/rooms`)).json()),
   invite: room,
+  schedule: () => loadSchedule().catch(() => null),
+  pen: () => penFor(host.profile.ftpW, host.profile.riderKg),
   onJoin: (code: string, route: number) => { if (route !== CRIT_ROUTE) simRiders?.join(code, route); },
 };
 

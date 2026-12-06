@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 import { CRIT, CritRace, Fx, Item, Phase } from '../server/crit.mjs';
-import { CRIT_ROUTE, REF, circuitGrade, draftFactor, stepSpeed } from '../server/crit-bots.mjs';
+import { CRIT_ROUTE, REF, circuitGrade, draftFactor, fxPower, stepSpeed } from '../server/crit-bots.mjs';
 import { MsgType, decode, encode, type NetMessage, type RiderState } from '../server/protocol.mjs';
 import { Rooms } from '../server/rooms.mjs';
 import { draftFactor as hostDraft } from '../src/physics/draft';
@@ -223,5 +223,137 @@ describe('a race room in the browser host', () => {
     rooms.rooms.get('RACE3')!.riders.forEach((r) => (r as { conn: { send(b: Uint8Array): void } }).conn.send(encode({ type: MsgType.RESULT, ids: [203, 1, 200] })));
     await frames(10);
     expect(got.find((g) => g.type === H2C.RESULT)?.payload).toEqual([3, 203, 0, 200]);
+  });
+});
+
+describe('bot rider types', async () => {
+  const { BOT_PROFILES, BOT_TYPES, CritBots, botPower, bodyOf } = await import('../server/crit-bots.mjs');
+  const BOT_SKILLS = await import('../server/crit-bots.mjs');
+  it('have amateur bodies and FTPs (2.5-3.8 W/kg)', () => {
+    for (const p of BOT_PROFILES) {
+      expect(p.kg).toBeGreaterThanOrEqual(55);
+      expect(p.kg).toBeLessThanOrEqual(90);
+      expect(p.ftpW / p.kg).toBeGreaterThanOrEqual(2.5);
+      expect(p.ftpW / p.kg).toBeLessThanOrEqual(3.8);
+    }
+    expect(new Set(BOT_PROFILES.map((p) => p.type)).size).toBe(7);
+  });
+
+  it('ride to their type: the climber goes uphill, the rouleur on the flat, the sprinter in the final', () => {
+    const bunch = new CritBots(new CritRace());
+    bunch.fill(7);
+    const bot = (type: string) => bunch.list.find((b) => b.type === type)!;
+    const steady = (type: string, grade: number) => {
+      const b = bot(type);
+      let v = 5;
+      for (let i = 0; i < 3000; i++) v = stepSpeed(v, botPower(b, grade, 5000, Phase.RACE, false), grade, 0, 0.1, b.body);
+      return v;
+    };
+    const up = (t: string) => steady(t, 6);
+    const flat = (t: string) => steady(t, 0);
+    expect(up('climber')).toBeGreaterThan(Math.max(up('rouleur'), up('sprinter'), up('diesel')));
+    expect(flat('rouleur')).toBeGreaterThan(Math.max(flat('climber'), flat('puncheur'), flat('hobby')));
+    expect(flat('sprinter')).toBeGreaterThan(flat('climber'));
+    const s = bot('sprinter');
+    expect(botPower(s, 0, 200, Phase.RACE, false) / botPower(s, 0, 2000, Phase.RACE, false)).toBeCloseTo(BOT_TYPES.sprinter.sprint);
+    expect(bodyOf(59, 168).mass).toBe(67);
+  });
+
+  it('get stronger or weaker by start pen', () => {
+    const a = new CritBots(new CritRace(), { strength: 1.25 });
+    const d = new CritBots(new CritRace(), { strength: 0.7 });
+    a.fill(7);
+    d.fill(7);
+    expect(a.list[0]!.ftpW).toBe(Math.round(BOT_PROFILES[0]!.ftpW * 1.25 * 0.96)); // NORMAL skill on top
+    expect(d.list[6]!.ftpW).toBe(Math.round(BOT_PROFILES[6]!.ftpW * 0.7 * 0.96));
+  });
+
+  it('race like kart AI on three levels: stronger, quicker off the line, cleverer with items', () => {
+    const { SKILL } = BOT_SKILLS;
+    expect(SKILL.EASY.strength).toBeLessThan(SKILL.NORMAL.strength);
+    expect(SKILL.HARD.react[1]).toBeLessThan(SKILL.EASY.react[0]);
+    // a full race against each level: you at FTP finish further back the harder it gets
+    const place = (skill: string) => {
+      const race = new CritRace({ seed: 5 });
+      const bots = new CritBots(race, { skill, seed: 5 });
+      race.join(1, { name: 'YOU' });
+      bots.fill(7);
+      let t = 0;
+      let v = 0;
+      let m = 0;
+      while (race.phase !== Phase.RACE) { t += 0.2; bots.tick(0.2, [0]); race.tick(t, new Map()); }
+      while (race.phase === Phase.RACE && t < 2000) {
+        t += 0.2;
+        bots.tick(0.2, [m]);
+        v = stepSpeed(v, 250, circuitGrade(m), draftFactor(bots.list.map((b) => b.m - m)), 0.2);
+        m += v * 0.2;
+        race.tick(t, new Map([[1, m], ...bots.list.map((b) => [b.id, b.m] as [number, number])]));
+        bots.useItems([m]);
+      }
+      return race.result.indexOf(1) + 1;
+    };
+    const [easy, normal, hard] = ['EASY', 'NORMAL', 'HARD'].map(place);
+    expect(easy).toBeLessThanOrEqual(normal!);
+    expect(normal).toBeLessThan(hard!);
+    expect(hard).toBeLessThan(8); // still ahead of the hobby rider
+  });
+
+  it('stay in the wheel instead of riding past, and crack when W\' is spent', () => {
+    const race = new CritRace({ seed: 2 });
+    const bots = new CritBots(race);
+    race.join(1);
+    bots.fill(7);
+    race.start();
+    const b = bots.list.find((x) => x.type === 'diesel')!;
+    const others = bots.list.filter((x) => x !== b);
+    others.forEach((o, i) => { o.m = -500 - i; });
+    b.m = 100;
+    const free = bots.racePower(b, 0, [200], 1);
+    const wheel = bots.racePower(b, 0, [101], 1);
+    const chase = bots.racePower(b, 0, [115], 1);
+    expect(wheel).toBeLessThan(free);
+    expect(chase).toBeGreaterThan(free);
+    b.cracked = true;
+    expect(bots.racePower(b, 0, [115], 1)).toBeLessThanOrEqual(b.ftpW * 0.85);
+  });
+});
+
+describe('PULL: slipstream given is banked as BOOST', () => {
+  const ride = (gap: number, s: number) => {
+    const race = new CritRace({ seed: 1 });
+    race.join(1);
+    race.join(2);
+    race.start();
+    let t = race.t;
+    for (let i = 1; i <= s * 5; i++) {
+      t += 0.2;
+      const m = i * 0.2 * 11; // 40 km/h
+      race.tick(t, new Map([[1, m + gap], [2, m]]));
+    }
+    return race;
+  };
+
+  it('pays the rider in front for the watts saved behind him, and only him', () => {
+    const race = ride(1, 20);
+    expect(race.pullOf(1).towing).toBe(1);
+    expect(race.pullOf(1).pct).toBeGreaterThan(30); // ~40 J/s for 20 s of 1500
+    expect(race.pullOf(1).pct).toBeLessThan(80);
+    expect(race.pullOf(2)).toEqual({ pct: 0, towing: 0 });
+    expect(ride(10, 20).pullOf(1).pct).toBe(0); // too far back for a slipstream
+    expect(ride(1, 120).pullOf(1).pct).toBe(100); // capped
+  });
+
+  it('turns the bank into BOOST on USE without an item', () => {
+    const race = ride(1, 30);
+    const bank = race.pullOf(1).pct;
+    race.riders.get(1)!.item = Item.NONE; // USE fires a held item first
+    race.riders.get(2)!.item = Item.NONE;
+    const ev = race.use(1);
+    expect(ev[0]).toMatchObject({ kind: 'boost', id: 1 });
+    expect(race.fxOf(1) & Fx.BOOST).toBeTruthy();
+    expect(race.pullOf(1).pct).toBe(0);
+    expect((ev[0] as unknown as { s: number }).s).toBeCloseTo((bank / 100) * CRIT.pull.capJ / CRIT.pull.rateW, 0);
+    expect(race.use(2)).toEqual([]); // nothing banked
+    expect(fxPower(Fx.BOOST)).toBe(1.25);
   });
 });

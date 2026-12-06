@@ -71,6 +71,7 @@ ui.use{
   {"bots","COMPANIONS",10,0,1,1,1,{"OFF","ON"},"user"},
   {"ifx","ITEM FX",0,0,1,1,1,{"OFF","ON"},"bolt"},
   {"fair","CRIT FAIR",12,0,1,1,0,{"ARCADE","REAL"},"bolt"},
+  {"blv","BOT LEVEL",17,0,2,1,1,{"EASY","NORMAL","HARD"},"user"},
   {"jer","JERSEY",9,0,6,1,0,{"ORANGE","BLUE","RED","GREEN","YELLOW","PINK","WHITE"},"user"},
   {"unit","UNIT",5,0,1,1,0,{"KM","MI"},"ruler"},
   {"mode","TRAINER",11,0,1,1,0,{"ERG","SIM"},"gear"},

@@ -4,12 +4,34 @@
 //
 // Fairness ARCADE: in a race everybody rides the reference body (REF) and
 // power relative to their own FTP (power × REF.ftpW / your FTP), so equal
-// effort means equal speed. The bots ride shares of REF.ftpW.
+// effort means equal speed: 3.3 W/kg at FTP.
+//
+// The bots are rider types of club racing, each with a body of its own
+// (weight, height, so mass and drag), an amateur FTP (2.6-3.7 W/kg) and a
+// way of riding: the sprinter is heavy, strong on the flat and in the
+// final metres but suffers uphill; the climber is light and goes uphill;
+// the rouleur holds a high, steady pace; the puncheur kicks on short
+// ramps; the diesel never stops but cannot climb. Physics does most of it
+// (light riders climb, heavy and aero ones roll), the profile the rest.
+//
+// How they race (ideas from kart-racer AI such as SuperTuxKart's: skill
+// levels, items used for a reason, slipstream seeking, start reaction,
+// dodging hazards, catch-up only where nothing is at stake; own code):
+// - W' (anaerobic capacity, J): riding above FTP drains it, below refills
+//   it; a bot with an empty tank cracks to 85 % FTP until it recovers.
+// - Bunch riding: a gap of up to 25 m ahead is closed with extra power
+//   (while W' lasts); in the wheel a bot sits in instead of riding past.
+// - Attacks by type: climbers and puncheurs on the climbs, the rouleur
+//   from afar on the last lap; the sprinter waits for the final.
+// - Skill (EASY, NORMAL, HARD): strength, reaction at GO, how cleverly
+//   items are used, the chance to spot and dodge tacks. Catch-up
+//   (`rubber`) only against bots alone (CRIT VS BOTS), never with people
+//   or in events.
 //
 // Physics: the same road-load model as src/physics/power.ts and
 // RidePhysics (tests/crit-bots.test.ts keeps them in step).
 
-import { CRIT, Fx, Item, Phase } from './crit.mjs';
+import { CRIT, Fx, Item, Phase, rng } from './crit.mjs';
 
 export const REF = { ftpW: 250, riderKg: 75, heightCm: 178, bikeKg: 8 };
 /** the room route that is a race: CRIT CIRCUIT (cart/zwoft/common.lua) */
@@ -28,21 +50,25 @@ export function circuitGrade(m) {
   return (prof(p + 0.01) - prof(p)) * 300 * CIRCUIT.a;
 }
 
-// --- physics of the reference rider (mirrors integrateSpeedMps) ---
+// --- physics (mirrors integrateSpeedMps) ---
 const G = 9.80665;
 const RHO = 101325 / (287.05 * 288.15);
 const bsa = (kg, cm) => 0.007184 * kg ** 0.425 * cm ** 0.725;
-export const REF_CDA = 0.32 * bsa(REF.riderKg, REF.heightCm) / bsa(75, 180);
-const MASS = REF.riderKg + REF.bikeKg;
+/** CdA of a body (src/physics: 0.32 m² at 75 kg / 180 cm, scaled by body surface) */
+export const cdaOf = (kg, cm, aero = 1) => 0.32 * bsa(kg, cm) / bsa(75, 180) * aero;
+export const REF_CDA = cdaOf(REF.riderKg, REF.heightCm);
+/** a body for the physics: total mass and drag */
+export const bodyOf = (kg, cm, bikeKg = 8, aero = 1) => ({ mass: kg + bikeKg, cda: cdaOf(kg, cm, aero) });
+const REF_BODY = bodyOf(REF.riderKg, REF.heightCm, REF.bikeKg);
 
-/** Speed after `dtS` s at `powerW` on `gradePct` with `draft` (0..1). */
-export function stepSpeed(v, powerW, gradePct, draft, dtS) {
+/** Speed after `dtS` s at `powerW` on `gradePct` with `draft` (0..1); `body` defaults to REF. */
+export function stepSpeed(v, powerW, gradePct, draft, dtS, body = REF_BODY) {
   const angle = Math.atan(gradePct / 100);
-  const grade = MASS * G * Math.sin(angle);
-  const rolling = MASS * G * 0.004 * Math.cos(angle);
-  const aero = 0.5 * RHO * REF_CDA * (1 - Math.min(Math.max(draft, 0), 0.9)) * v * Math.abs(v);
+  const grade = body.mass * G * Math.sin(angle);
+  const rolling = body.mass * G * 0.004 * Math.cos(angle);
+  const aero = 0.5 * RHO * body.cda * (1 - Math.min(Math.max(draft, 0), 0.9)) * v * Math.abs(v);
   const drive = Math.max(0, powerW) * 0.975 / Math.max(v, 1.5);
-  return Math.max(0, v + (drive - grade - rolling - aero) / (MASS + 1.5) * dtS);
+  return Math.max(0, v + (drive - grade - rolling - aero) / (body.mass + 1.5) * dtS);
 }
 
 // --- slipstream (mirrors src/physics/draft.ts) ---
@@ -54,7 +80,7 @@ export function draftFactor(gaps) {
 }
 
 /** What an effect does to game speed (power factor) and the trainer (% grade). */
-export const FX_POWER = { [Fx.TURBO]: 1.3, [Fx.FLAT]: 0.6, [Fx.WIND]: 0.85 };
+export const FX_POWER = { [Fx.TURBO]: 1.3, [Fx.FLAT]: 0.6, [Fx.WIND]: 0.85, [Fx.BOOST]: 1.25 };
 export const FX_GRADE = { [Fx.TURBO]: -2, [Fx.FLAT]: 2, [Fx.WIND]: 1.5 };
 export const ITEM_GRADE_CAP = 3;
 export function fxPower(fx) {
@@ -68,23 +94,78 @@ export function fxGrade(fx) {
   return Math.max(-ITEM_GRADE_CAP, Math.min(ITEM_GRADE_CAP, g));
 }
 
+/**
+ * Rider types: body, FTP, and how they ride. `climb`: extra power per 6 %
+ * of grade (uphill +, downhill they ease off by as much); `flat`: extra on
+ * flat road (|grade| < 2 %); `punch`: extra on ramps of 3-8 %; `sprint`:
+ * power factor for the last `sprintM` metres; `aero`: drag factor.
+ */
+export const BOT_TYPES = {
+  sprinter: { label: 'SPRINTER', climb: -0.05, flat: 0.05, punch: 0, sprint: 1.6, sprintM: 350, aero: 1, cadence: 96, wPrimeJ: 22000, attack: 'none' },
+  climber: { label: 'CLIMBER', climb: 0.16, flat: -0.04, punch: 0.02, sprint: 1.1, sprintM: 250, aero: 1.02, cadence: 88, wPrimeJ: 14000, attack: 'climb' },
+  rouleur: { label: 'ROULEUR', climb: -0.03, flat: 0.05, punch: -0.02, sprint: 1.2, sprintM: 600, aero: 0.94, cadence: 92, wPrimeJ: 16000, attack: 'long' },
+  puncheur: { label: 'PUNCHEUR', climb: 0.03, flat: 0, punch: 0.1, sprint: 1.35, sprintM: 350, aero: 1, cadence: 94, wPrimeJ: 18000, attack: 'climb' },
+  allrounder: { label: 'ALLROUNDER', climb: 0.03, flat: 0.02, punch: 0.03, sprint: 1.25, sprintM: 400, aero: 1, cadence: 90, wPrimeJ: 15000, attack: 'any' },
+  diesel: { label: 'DIESEL', climb: -0.05, flat: 0.05, punch: -0.04, sprint: 1.1, sprintM: 500, aero: 1, cadence: 84, wPrimeJ: 10000, attack: 'none' },
+  hobby: { label: 'HOBBY', climb: 0, flat: 0, punch: 0, sprint: 1.2, sprintM: 300, aero: 1.04, cadence: 82, wPrimeJ: 9000, attack: 'none' },
+};
+
+/** Skill levels: strength, reaction at GO (s), item cleverness (0 random .. 1 tactical), dodging tacks, catch-up. */
+export const SKILL = {
+  EASY: { strength: 0.92, react: [0.6, 1.4], tactic: 0.3, dodge: 0, rubber: 0.6 },
+  NORMAL: { strength: 0.96, react: [0.3, 0.8], tactic: 0.75, dodge: 0.25, rubber: 0.3 },
+  HARD: { strength: 1.1, react: [0.15, 0.4], tactic: 1, dodge: 0.5, rubber: 0 },
+};
+export const SKILLS = ['EASY', 'NORMAL', 'HARD'];
+/** W' below this share: cracked (85 % FTP) until it is back above RECOVER */
+const CRACK = 0.12;
+const RECOVER = 0.4;
+/** a bunch: gaps up to this are chased, the wheel is this close */
+const CHASE_M = 25;
+const WHEEL_M = 1.6;
+
+/** The bunch: amateur bodies and FTPs (2.6-3.7 W/kg). */
 export const BOT_PROFILES = [
-  { name: 'MOSS', jersey: 3, share: 0.84, cadence: 84 },
-  { name: 'PIXIE', jersey: 1, share: 0.88, cadence: 90 },
-  { name: 'FERN', jersey: 4, share: 0.92, cadence: 86 },
-  { name: 'COG', jersey: 6, share: 0.96, cadence: 92 },
-  { name: 'DASH', jersey: 5, share: 1.0, cadence: 96 },
-  { name: 'BOLT', jersey: 2, share: 1.04, cadence: 94 },
-  { name: 'TURBO', jersey: 1, share: 1.08, cadence: 98 },
+  { name: 'MOSS', jersey: 3, type: 'hobby', kg: 70, cm: 172, ftpW: 182 },
+  { name: 'PIXIE', jersey: 5, type: 'climber', kg: 59, cm: 168, ftpW: 222 },
+  { name: 'COG', jersey: 6, type: 'diesel', kg: 86, cm: 181, ftpW: 232 },
+  { name: 'FERN', jersey: 4, type: 'allrounder', kg: 72, cm: 178, ftpW: 238 },
+  { name: 'DASH', jersey: 1, type: 'puncheur', kg: 68, cm: 175, ftpW: 240 },
+  { name: 'BOLT', jersey: 2, type: 'sprinter', kg: 82, cm: 183, ftpW: 282 },
+  { name: 'TURBO', jersey: 0, type: 'rouleur', kg: 78, cm: 186, ftpW: 268 },
 ];
-/** sprint in the last metres of the race */
-const SPRINT_M = 400;
+/** a race is ridden around this share of FTP (crits are hard) */
+export const RACE_EFFORT = 0.92;
+/** bot strength by start pen (events with pens split the field by W/kg) */
+export const PEN_STRENGTH = { A: 1.25, B: 1.0, C: 0.85, D: 0.7 };
+
+/** A bot's power on this grade, `left` metres before the line (race only). */
+export function botPower(b, gradePct, left, phase, finished) {
+  const t = BOT_TYPES[b.type];
+  const g = Math.max(-1, Math.min(1, gradePct / 6));
+  let k = RACE_EFFORT * (1 + t.climb * g);
+  if (Math.abs(gradePct) < 2) k *= 1 + t.flat;
+  if (gradePct >= 3 && gradePct <= 8) k *= 1 + t.punch;
+  if (phase === Phase.RACE && left > 0 && left < t.sprintM) k *= t.sprint;
+  if (finished) k = 0.55;
+  return b.ftpW * k;
+}
 
 export class CritBots {
-  /** `race`: the CritRace the bots ride in; ids from `id0` up. */
-  constructor(race, { id0 = 200 } = {}) {
+  /**
+   * `race`: the CritRace the bots ride in; ids from `id0` up; `strength`
+   * scales their FTP (pens); `skill`: EASY, NORMAL or HARD; `rubber`:
+   * catch-up towards the people (only for races against bots alone).
+   */
+  constructor(race, { id0 = 200, strength = 1, skill = 'NORMAL', rubber = false, seed = 7 } = {}) {
     this.race = race;
     this.id0 = id0;
+    this.skill = SKILL[skill] ?? SKILL.NORMAL;
+    this.strength = strength * this.skill.strength;
+    this.rubber = rubber ? this.skill.rubber : 0;
+    this.random = rng(seed);
+    // skilled bots may spot tacks and ride around them
+    race.dodge = (id) => this.list.some((b) => b.id === id) && this.random() < this.skill.dodge;
     this.list = [];
     this.t = 0;
   }
@@ -102,7 +183,12 @@ export class CritBots {
     while (this.list.length < n) {
       const i = this.list.length;
       const p = BOT_PROFILES[i];
-      const b = { id: this.id0 + i, ...p, m: 4 + i * 5, v: 0, powerW: 0, useAt: null };
+      const t = BOT_TYPES[p.type];
+      const b = {
+        id: this.id0 + i, ...p, ftpW: Math.round(p.ftpW * this.strength), label: t.label, cadence: t.cadence,
+        body: bodyOf(p.kg, p.cm, 8, t.aero), m: 4 + i * 5, v: 0, powerW: 0, useAt: null,
+        wPrimeJ: t.wPrimeJ, w: t.wPrimeJ, cracked: false, attackUntil: 0, goAt: 0, attack: t.attack,
+      };
       this.list.push(b);
       this.race.join(b.id, { name: p.name, bot: true });
       added.push(b);
@@ -115,48 +201,134 @@ export class CritBots {
     const race = this.race;
     this.t += dtS;
     const lead = humans.length ? humans.reduce((a, b) => a + b, 0) / humans.length : 0;
+    const [r0, r1] = this.skill.react;
     for (const [i, b] of this.list.entries()) {
       if (race.phase === Phase.COUNTDOWN) {
-        // on the grid behind the line, standing
-        Object.assign(b, { m: -2 - (i % 4) * 2 - Math.floor(i / 4) * 3, v: 0, powerW: 0 });
+        // on the grid behind the line, standing; each reacts to GO in its own time
+        Object.assign(b, { m: -2 - (i % 4) * 2 - Math.floor(i / 4) * 3, v: 0, powerW: 0, w: b.wPrimeJ, cracked: false, attackUntil: 0 });
+        b.goAt = this.t + race.left + r0 + this.random() * (r1 - r0);
         continue;
-      }
-      let share = b.share;
-      if (race.phase === Phase.RACE) {
-        const left = race.laps * race.lapM - b.m;
-        if (left > 0 && left < SPRINT_M) share *= 1.3;
-        if (race.riders.get(b.id)?.finished !== null) share = 0.55;
-      } else {
-        // warm-up and result: easy, around the people
-        share = 0.65 * (1 + Math.max(-0.3, Math.min(0.3, (lead - b.m) / 100)));
       }
       const grade = circuitGrade(b.m);
       const wave = 1 + 0.05 * Math.sin(this.t / 7 + b.id);
-      b.powerW = REF.ftpW * share * wave * (1 + 0.08 * Math.max(-1, Math.min(1, grade / 6)));
+      if (race.phase === Phase.RACE) {
+        b.powerW = this.t < b.goAt ? 0 : this.racePower(b, grade, humans, wave);
+      } else {
+        // warm-up and result: easy, around the people
+        b.powerW = b.ftpW * 0.65 * (1 + Math.max(-0.3, Math.min(0.3, (lead - b.m) / 100))) * wave;
+      }
       const fx = race.fxOf(b.id);
       const gaps = [...this.list.filter((o) => o !== b).map((o) => o.m - b.m), ...humans.map((m) => m - b.m)];
       const draft = fx & Fx.DRAFT ? DRAFT_CAP : draftFactor(gaps);
-      b.v = stepSpeed(b.v, b.powerW * fxPower(fx), grade, draft, dtS);
+      b.v = stepSpeed(b.v, b.powerW * fxPower(fx), grade, draft, dtS, b.body);
       b.m += b.v * dtS;
+      // W': drains above FTP, refills below (faster the emptier it is)
+      const over = b.powerW - b.ftpW;
+      b.w = Math.min(b.wPrimeJ, b.w - (over > 0 ? over : over * 0.6 * (1 - b.w / b.wPrimeJ / 2)) * dtS);
+      if (b.w < b.wPrimeJ * CRACK) b.cracked = true;
+      else if (b.w > b.wPrimeJ * RECOVER) b.cracked = false;
     }
   }
 
-  /** Bots fire items after a human-like pause; tacks only with someone close behind. Returns the referee's events. */
+  /** Race power: type and terrain, then racing: attack, chase, sit in, crack, catch-up. */
+  racePower(b, grade, humans, wave) {
+    const race = this.race;
+    const left = race.laps * race.lapM - b.m;
+    const finished = race.riders.get(b.id)?.finished !== null;
+    let p = botPower(b, grade, left, race.phase, finished) * wave;
+    if (finished) return p;
+    const sprinting = left > 0 && left < BOT_TYPES[b.type].sprintM;
+    const fresh = b.w / b.wPrimeJ;
+    // attacks by type, while there is W' to spend
+    if (this.t >= b.attackUntil && fresh > 0.7 && !sprinting && this.random() < 0.004) {
+      const lastLap = left < race.lapM;
+      const go = (b.attack === 'climb' && grade > 3) || (b.attack === 'long' && lastLap && left > 700 && Math.abs(grade) < 2) || (b.attack === 'any' && grade > 2 && lastLap);
+      if (go) b.attackUntil = this.t + 10 + this.random() * 10;
+    }
+    const attacking = this.t < b.attackUntil;
+    if (attacking) p *= 1.22;
+    // the bunch: the nearest rider ahead
+    const ahead = [...this.list.filter((o) => o !== b).map((o) => o.m), ...humans].map((m) => m - b.m).filter((g) => g > 0).sort((x, y) => x - y)[0];
+    if (!attacking && !sprinting && ahead !== undefined) {
+      if (ahead > WHEEL_M && ahead < CHASE_M && fresh > 0.25) p *= 1 + Math.min(0.2, ahead / 80); // close the gap
+      else if (ahead <= WHEEL_M) p *= b.attack === 'long' || b.type === 'diesel' ? 0.97 : 0.88; // sit in (rouleur and diesel like to pull)
+    }
+    // catch-up against bots alone: ease off far ahead of the people, dig in far behind
+    if (this.rubber && humans.length && !sprinting) {
+      const d = b.m - Math.max(...humans);
+      if (d > 60) p *= 1 - this.rubber * 0.3 * Math.min(1, (d - 60) / 200);
+      else if (d < -100) p *= 1 + this.rubber * 0.15 * Math.min(1, (-d - 100) / 200);
+    }
+    if (b.cracked) p = Math.min(p, b.ftpW * 0.85);
+    return p;
+  }
+
+  /**
+   * Items: after a reaction pause, used for a reason (TURBO in the
+   * sprinter's final or on the climber's climb or to bridge a gap, DRAFT
+   * behind a rider, SHIELD when hit or leading, TACKS with someone close
+   * behind, WIND from behind); on low skill partly at random, and nobody
+   * holds an item for ever. Returns the referee's events.
+   */
   useItems(humans) {
     const race = this.race;
     const events = [];
     if (race.phase !== Phase.RACE) return events;
+    const all = () => [...humans, ...this.list.map((o) => o.m)];
     for (const b of this.list) {
       const item = race.riders.get(b.id)?.item ?? Item.NONE;
-      if (item === Item.NONE) { b.useAt = null; continue; }
-      if (b.useAt === null) b.useAt = this.t + 1 + ((b.id * 7 + Math.floor(this.t)) % 5);
+      if (item === Item.NONE) {
+        b.useAt = null;
+        this.useBoost(b, all());
+        continue;
+      }
+      if (b.useAt === null) {
+        b.useAt = this.t + 0.5 + this.random() * (3 - 2 * this.skill.tactic);
+        b.gotAt = this.t;
+        b.clever = this.random() < this.skill.tactic;
+      }
       if (this.t < b.useAt) continue;
       const fx = race.fxOf(b.id);
-      if (item === Item.SHIELD && !(fx & (Fx.FLAT | Fx.WIND))) continue;
-      if (item === Item.TACKS && ![...humans, ...this.list.map((o) => o.m)].some((m) => b.m - m > 3 && b.m - m < 25)) continue;
-      events.push(...race.use(b.id));
+      const left = race.laps * race.lapM - b.m;
+      const ahead = all().map((m) => m - b.m).filter((g) => g > 0).sort((x, y) => x - y)[0] ?? Infinity;
+      const behind = all().some((m) => b.m - m > 3 && b.m - m < 25);
+      const leading = race.placeOf(b.id) === 1;
+      const grade = circuitGrade(b.m);
+      const t = BOT_TYPES[b.type];
+      const held = this.t - b.gotAt;
+      let use = true;
+      if (b.clever) {
+        if (item === Item.TURBO) {
+          use = b.type === 'sprinter' ? left < t.sprintM + 150
+            : b.attack === 'climb' ? grade > 3 || left < 400
+              : (ahead > 5 && ahead < 40) || left < 500;
+        } else if (item === Item.DRAFT) use = ahead > 3 && ahead < 30;
+        else if (item === Item.SHIELD) use = (fx & (Fx.FLAT | Fx.WIND)) !== 0 || leading;
+        else if (item === Item.TACKS) use = behind;
+        else if (item === Item.WIND) use = !leading;
+        // nobody keeps an item for ever
+        if (held > 90) use = true;
+      } else {
+        // at random, but tacks and wind still need someone to hit
+        use = (item !== Item.TACKS || behind) && (item !== Item.WIND || !leading);
+      }
+      if (use) events.push(...race.use(b.id));
     }
     return events;
+  }
+
+  /** BOOST from the banked pull: in the final, to bridge a gap, or when the bank is full. */
+  useBoost(b, all) {
+    const race = this.race;
+    const { pct } = race.pullOf(b.id);
+    if (pct * CRIT.pull.capJ / 100 < CRIT.pull.minJ) return;
+    const left = race.laps * race.lapM - b.m;
+    const ahead = all.map((m) => m - b.m).filter((g) => g > 0).sort((x, y) => x - y)[0] ?? Infinity;
+    const clever = this.random() < this.skill.tactic;
+    const go = clever
+      ? left < BOT_TYPES[b.type].sprintM + 100 || (pct >= 95 && ahead > 5 && ahead < 40)
+      : pct >= 95 && this.random() < 0.02;
+    if (go) race.use(b.id);
   }
 }
 

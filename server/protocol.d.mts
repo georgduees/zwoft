@@ -1,5 +1,5 @@
 export const NET_VERSION: number;
-export const MsgType: { JOIN: 1; STATE: 2; LEAVE: 3; USE: 4; WELCOME: 0x81; PEER: 0x82; GONE: 0x83; PEER_STATE: 0x84; ERROR: 0x85; RACE: 0x86; RESULT: 0x87; RULES: 0x88; TACKS: 0x89; ORDER: 0x8a };
+export const MsgType: { JOIN: 1; STATE: 2; LEAVE: 3; USE: 4; WELCOME: 0x81; PEER: 0x82; GONE: 0x83; PEER_STATE: 0x84; ERROR: 0x85; RACE: 0x86; RESULT: 0x87; RULES: 0x88; TACKS: 0x89; ORDER: 0x8a; PULL: 0x8b };
 export const ErrorCode: { VERSION: 1; FULL: 2; BAD: 3; NOT_FOUND: 4 };
 export const StateFlag: { PAUSED: 1 };
 export const CODE_LEN: number;
@@ -24,6 +24,7 @@ export type NetMessage =
   | { type: 0x88; real: boolean }
   | { type: 0x89; at: number[] }
   | { type: 0x8a; ids: number[] }
+  | { type: 0x8b; pct: number; towing: number }
   | { type: 0x81; version?: number; id: number; route: number; code: string }
   | { type: 0x82; id: number; jersey: number; name: string }
   | { type: 0x83; id: number }

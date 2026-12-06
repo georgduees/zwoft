@@ -1,0 +1,9 @@
+{
+  "timezone": "Europe/Berlin",
+  "events": [
+    { "id": "hourly-crit", "name": "HOURLY CRIT", "route": 4, "every": "hour", "minute": 30, "fair": "arcade" },
+    { "id": "tue-crit", "name": "TUESDAY CRIT", "route": 4, "days": [2], "time": "19:00", "fair": "real", "pens": true },
+    { "id": "thu-social", "name": "THURSDAY SOCIAL", "route": 1, "days": [4], "time": "19:30", "minutes": 60 },
+    { "id": "sun-summit", "name": "SUNDAY SUMMIT", "route": 3, "days": [0], "time": "10:00", "minutes": 75 }
+  ]
+}

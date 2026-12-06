@@ -39,6 +39,10 @@ while somebody is in it.
   finishing order) after a race, RULES (fairness of the room, from the
   rider who opened it) after WELCOME and TACKS (positions) on change.
   USE fires your item. Rules: [crit.md](crit.md).
+- **Events** ([events.md](events.md)): a room code of a scheduled start
+  makes an event room (route, fairness and start from the schedule; a
+  crit races once). Results go to RESULTS_FILE, served at /events/results
+  and shared via /e/:key.
 - **Spectators** (JOIN with the WATCH flag; `watch.html#CODE`): only into a
   room somebody rides in (else ERROR not found), invisible to the riders,
   up to 100 per room, not keeping a room alive. They get WELCOME (id 0),
