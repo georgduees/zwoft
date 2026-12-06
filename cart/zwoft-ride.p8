@@ -11,6 +11,7 @@ __lua__
 #include ui/templates.lua
 #include zwoft/common.lua
 #include zwoft/ride.lua
+#include zwoft/engine.lua
 #include ui/pages.lua
 
 cartdata("zwoft_v1")

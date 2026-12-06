@@ -137,7 +137,7 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
   Stufen grün/gelb/rot nach Feldstärke, Entscheidungen zu Items, Spur und
   Taktik.
 
-### 3.3.1 Rennhandwerk (Platten in 0.10.0, Rest Entwurf für 0.11.0)
+### 3.3.1 Rennhandwerk (Platten in 0.10.0, Rest Entwurf für 0.14.0)
 Ziel: realistisch im Ablauf, spielerisch in der Bedienung (Kart-Racer-Gefühl).
 
 - **PULL/BOOST** (in 0.9.0): Wer Windschatten gibt, bekommt die Hälfte der
@@ -169,9 +169,51 @@ Ziel: realistisch im Ablauf, spielerisch in der Bedienung (Kart-Racer-Gefühl).
 - **Wertungen:** Zwischensprint und Bergwertung in bestimmten Runden,
   Punkte/Trikot im Ergebnis und auf der Zuschauerseite; Sprinter und
   Kletterer-Bots jagen „ihre“ Wertung.
-- Grenze: das Ride-Cart hat noch ~400 Tokens frei; Inventar, Pumpspiel
-  und ENERGY brauchen voraussichtlich mehr, also Anzeige-Logik in den
-  Host verschieben oder Cart teilen.
+- Grenze: Rennen laufen seit 0.11.0 im eigenen Race-Cart (545 Tokens
+  frei); Inventar und ENERGY brauchen Anzeige-Logik im Host.
+
+### 3.3.2 Spuren (Entwurf für 0.12.0)
+Drei Spuren wie in pZwift (`pzwift.p8`: Spur −1/0/+1, die Szene gleitet
+mit). Ziel: nicht alle werden von allem getroffen; Ausweichen und
+Windschatten werden Geschicklichkeit und Taktik.
+
+- **Spurwechsel:** ←/→ im Race-Cart, langer Druck am Click. Die Spur
+  geht über GPIO (Cart → Host) und im Netz über zwei Bits der Flags.
+- **Reißnägel** liegen auf der Spur dessen, der sie wirft (eine Spur,
+  nie alle). Getroffen wird nur, wer auf dieser Spur darüberfährt.
+- **Ausweichspiel:** ~40 m vorher blinkt die belegte Spur rot, „TACKS!
+  ← →“; rund 1,5 s, um auf eine freie Spur zu wechseln. Geschafft =
+  kein Platten, „DODGE!“ und etwas PULL-Guthaben. So ist vorher klar, ob
+  es dich trifft. Bots weichen je nach Stufe aus (ersetzt das heutige
+  zufällige Ausweichen). SHIELD schützt weiter vor allem.
+- **Windschatten nach Spur:** voll auf derselben Spur, halb auf der
+  Nachbarspur, nichts zwei Spuren daneben. Hinterrad suchen oder zum
+  Überholen herausziehen.
+- **Anschieben** (Idee des Nutzers): Neben einem Fahrer auf der
+  Nachbarspur (≤ 1,5 m) USE halten. Der Geschobene spart Watt (ein Teil
+  deiner Leistung zieht ihn mit), du verlierst diesen Teil deiner
+  eigenen Leistung, und beide können solange die Spur nicht wechseln
+  (also auch keinen Reißnägeln ausweichen). Teamplay mit Preis, z. B.
+  einen Fahrer nach dem Platten zurück ins Feld bringen. Bots schieben
+  selten (Teamkollegen-Logik später).
+- Ca. 150-250 Tokens im Race-Cart; der Schiedsrichter (rules/*.mjs)
+  wertet Spuren, also gilt es für Bot-Rennen und Räume gleich.
+
+### 3.3.3 Straße, Themen und Cups (Entwurf für 0.13.0)
+- **Straße aus pZwift** (`cart/proto/road.p8`, Code unter MIT
+  übernommen, Herkunft im Kommentar): Strecken aus Stücken (Länge,
+  Kurve, Steigung) als Byte-Liste im Map-Speicher, Landschaften
+  (Dorf, See, Wald), Hügel, Kulisse aus 8×8-Kacheln. Der Straßenkern
+  wird Engine des Race-Carts; Strecken sind Daten (`server/tracks.mjs`,
+  später Daten-Carts per `reload()`).
+- **Lichtstimmungen** als Themen nur über die Palette: Mittag,
+  Abendgold, Dämmerung, bedeckt, Nacht (Laternen, Lichtkegel).
+- **Cups** wie bei Super Mario Kart: mehrere Strecken hintereinander,
+  Punkte pro Rennen, im Solo Leben, BOT LEVEL als Klasse; die Sitzung
+  (`Cup` über `CritCore`) liegt im JS, das Cart wechselt die Strecke
+  ohne Neustart (TRACK-Nachricht).
+- Verworfen: ein Cart pro Strecke (Daten-Carts leisten dasselbe ohne
+  Token-Kosten), Kettenabwurf als zweiter Defekt.
 
 ### 3.4 Räume und Lobby
 - Jeder Raum hat einen Code (5–6 Zeichen ohne verwechselbare Zeichen),
@@ -230,11 +272,16 @@ Ziel: realistisch im Ablauf, spielerisch in der Bedienung (Kart-Racer-Gefühl).
 | 0.7.0 | **M3 CRIT**: Rennphasen, Items, Bots, ARCADE/REAL, Trainereffekte, Laps pro Rennen | Arcade-Rennen |
 | 0.8.0 | **M3.5 Zuschauen**: Live-Seite `watch.html` für Räume und Rennen (Strecke mit allen Fahrern, Rangliste, Phase, Ergebnis), Zuschauer unsichtbar im Raum | Rennen online verfolgen |
 | 0.9.0 | **M4 Events**: Fahrplan (JSON), Startblöcke, Ergebnisse teilen | Abendrennen |
+| 0.10.0 | Platten: Reparatur, Pumpspiel, Schlauch zuwerfen | Rennhandwerk |
+| 0.11.0 | Struktur: Regeln als Module, gemeinsamer Renn-Kern für Host und Server, Strecken als Daten, eigenes Race-Cart | bereit für Cups |
+| 0.12.0 | Spuren: Ausweichspiel, Windschatten nach Spur, Anschieben (3.3.2) | Geschicklichkeit |
+| 0.13.0 | Straße aus pZwift, Lichtstimmungen, Cups (3.3.3) | Grand Prix |
+| 0.14.0 | Ausrüstung, ENERGY, Verpflegung, Wertungen (3.3.1) | Rennhandwerk komplett |
 | 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
 
 **Stand 06.12.2026:** M0 als **0.1.0**, M1a als **0.2.0**, M1b als
 **0.3.0**, M1.5 als **0.4.0**, M2 als **0.5.0**, M2.5 als **0.6.0** und M3 als **0.7.0** veröffentlicht
-(REAL-Fairness, FIT-Laps pro Rennen und sichtbare Reißnägel kamen mit **0.7.1** dazu; M3 damit komplett; CRIT-Räume mit zwei Browsern live gegen zwoft-api 0.3.2 geprüft, Rennende-Fix in **0.7.2**); Zuschauen (M3.5) als **0.8.0** und Events (M4, mit Bot-Typen und PULL/BOOST) als **0.9.0** veröffentlicht (Event live gegen zwoft-api 0.4.0 geprüft); Platten-Reparatur mit Pumpspiel und Schlauchwurf als **0.10.0**; Ausrüstung, ENERGY, Verpflegung und Wertungen folgen als 0.11.0 (M1 wurde dafür in M1a/M1b
+(REAL-Fairness, FIT-Laps pro Rennen und sichtbare Reißnägel kamen mit **0.7.1** dazu; M3 damit komplett; CRIT-Räume mit zwei Browsern live gegen zwoft-api 0.3.2 geprüft, Rennende-Fix in **0.7.2**); Zuschauen (M3.5) als **0.8.0** und Events (M4, mit Bot-Typen und PULL/BOOST) als **0.9.0** veröffentlicht (Event live gegen zwoft-api 0.4.0 geprüft); Platten-Reparatur mit Pumpspiel und Schlauchwurf als **0.10.0** (live gegen zwoft-api 0.6.1 geprüft); der Umbau mit eigenem Race-Cart als **0.11.0**; Spuren, Straße/Cups und Rennhandwerk folgen (M1 wurde dafür in M1a/M1b
 geteilt; 0.3.0 enthält zusätzlich die Hardware-Debug-Seite). Strava-Upload
 mit echtem Konto verifiziert. Die Join-Links mit OG-Vorschau sind zu 0.5.0
 gewandert, weil sie Räume brauchen. Offen: Test mit echtem Trainer,

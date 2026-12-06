@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { cartHash } from './cart-hash.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,7 +21,7 @@ if (!fs.readFileSync(path.join(cartDir, 'zwoft.p8'), 'utf8').includes('\n__label
   throw new Error('cart/zwoft.p8 has no label: run node scripts/make-label.mjs first');
 }
 
-execFileSync('pico8', ['-x', 'zwoft.p8', '-export', `${path.join(tmp, 'zwoft.html')} zwoft-ride.p8 zwoft-sum.p8`], {
+execFileSync('pico8', ['-x', 'zwoft.p8', '-export', `${path.join(tmp, 'zwoft.html')} zwoft-ride.p8 zwoft-race.p8 zwoft-sum.p8`], {
   cwd: cartDir, stdio: 'inherit', timeout: 120_000,
 });
 for (const file of ['zwoft.html', 'zwoft.js']) {
@@ -29,6 +30,8 @@ for (const file of ['zwoft.html', 'zwoft.js']) {
 
 fs.mkdirSync(path.join(root, 'public/cart'), { recursive: true });
 fs.copyFileSync(path.join(tmp, 'zwoft.js'), path.join(root, 'public/cart/zwoft.js'));
+// which sources this export was made from (checked by tests/cart-export.test.ts)
+fs.writeFileSync(path.join(root, 'public/cart/source.sha'), `${cartHash(cartDir)}\n`);
 
 let html = fs.readFileSync(path.join(tmp, 'zwoft.html'), 'utf8');
 const replace = (from, to) => {

@@ -31,11 +31,17 @@ export function count(lua) {
   return n;
 }
 
-const carts = fs.readdirSync(dir).filter((f) => f.endsWith('.p8'));
-let over = false;
-for (const cart of carts) {
-  const n = count(source(cart));
-  over ||= n > LIMIT;
-  console.log(`${cart.padEnd(16)} ${String(n).padStart(5)} / ${LIMIT}  (${LIMIT - n} free)`);
+/** Tokens per cart file: { 'zwoft-ride.p8': 7967, ... } */
+export function cartTokens() {
+  return Object.fromEntries(fs.readdirSync(dir).filter((f) => f.endsWith('.p8')).map((cart) => [cart, count(source(cart))]));
 }
-process.exitCode = over ? 1 : 0;
+export { LIMIT };
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+  let over = false;
+  for (const [cart, n] of Object.entries(cartTokens())) {
+    over ||= n > LIMIT;
+    console.log(`${cart.padEnd(16)} ${String(n).padStart(5)} / ${LIMIT}  (${LIMIT - n} free)`);
+  }
+  process.exitCode = over ? 1 : 0;
+}

@@ -158,6 +158,7 @@ describe('CRIT on the host', () => {
     frames(30);
     expect(host.crit.active).toBe(true);
     host.crit.race!.random = rng(42); // a fixed seed: the same items every run
+    host.crit.bots!.random = rng(43); // and the same bot decisions
     expect(host.companions.active).toBe(false);
     expect(got.filter((g) => g.type === H2C.RIDER)).toHaveLength(7);
     frames((CRIT.warmupS - 2) * 10);
@@ -181,6 +182,10 @@ describe('CRIT on the host', () => {
     expect(result.slice(1)).toContain(ME);
     expect(result.slice(1).filter((id) => id >= CRIT_BOT_ID0)).toHaveLength(7);
     const place = result.slice(1).indexOf(ME) + 1;
+    // the cart shows the result as a host panel, you highlighted
+    const panel = String.fromCharCode(...got.find((g) => g.type === H2C.PANEL)!.payload.slice(1)).split('\n');
+    expect(panel).toHaveLength(8);
+    expect(panel[place - 1]).toBe(`*${place}. you`);
     expect(place).toBeLessThan(6); // at FTP and firing every item: ahead of the diesel and the hobby rider at least
   });
 

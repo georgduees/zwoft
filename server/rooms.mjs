@@ -12,9 +12,11 @@
 // fills the field with bots (crit-bots.mjs); tick() moves them on and
 // sends everybody their race state.
 
-import { CRIT, CritRace, Phase, leftWire } from './crit.mjs';
+import { CRIT, Phase } from './crit.mjs';
+import { CritCore } from './crit-session.mjs';
 import { findEvent, resultKey } from './events.mjs';
-import { CRIT_ROUTE, CritBots, FIELD, PEN_STRENGTH } from './crit-bots.mjs';
+import { PEN_STRENGTH } from './crit-bots.mjs';
+import { CRIT_TRACKS } from './tracks.mjs';
 import { ErrorCode, MsgType, NET_VERSION, decode, encode } from './protocol.mjs';
 
 export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -51,10 +53,7 @@ export class Rooms {
     else if (msg.type === MsgType.STATE && rider.room) this.relay(rider, msg.state);
     else if (msg.type === MsgType.LEAVE) this.leave(rider);
     else if (msg.type === MsgType.USE && rider.room?.crit) {
-      const race = rider.room.crit.race;
-      if (msg.action === 1) race.pump(rider.id, msg.q ?? 0);
-      else if (msg.action === 2) race.throwTube(rider.id, msg.q ?? 0);
-      else race.use(rider.id);
+      rider.room.crit.act(rider.id, msg.action ?? 0, msg.q ?? 0);
     }
   }
 
@@ -83,11 +82,14 @@ export class Rooms {
         room.public = true;
         room.event = { id: ev.event.id, name: ev.event.name, start: ev.start, pen: ev.pen, fair: ev.event.fair === 'real' ? 'real' : 'arcade' };
       }
-      if (room.route === CRIT_ROUTE) {
-        const race = new CritRace({ seed: this.now() & 0xffff, once: !!ev });
+      if (CRIT_TRACKS.includes(room.route)) {
+        const core = new CritCore({ seed: this.now() & 0xffff, track: room.route, once: !!ev, botId0: 200, strength: ev?.pen ? PEN_STRENGTH[ev.pen] ?? 1 : 1 });
+        const race = core.race;
         // fairness ARCADE or REAL: from the schedule, else from the rider who opens the room
         const real = ev ? room.event.fair === 'real' : !!msg.real;
-        room.crit = { race, bots: new CritBots(race, { id0: 200, strength: ev?.pen ? PEN_STRENGTH[ev.pen] ?? 1 : 1 }), t: 0, last: this.now(), sent: new Map(), real, tacks: '' };
+        // a flat is fixed by pedalling on the spot: cadence (or power) from the riders' states
+        core.pedaling = (id) => { const h = room.riders.get(id); return !h || (h.state?.cadenceRpm ?? 0) >= 20 || (h.state?.powerW ?? 0) > 20; };
+        room.crit = Object.assign(core, { last: this.now(), real });
         // an event starts on time: warm up until then (or the usual 20 s when late)
         if (ev) {
           const untilS = (ev.start - this.now()) / 1000 - CRIT.countdownS;
@@ -116,7 +118,7 @@ export class Rooms {
     if (room.crit) {
       rider.conn.send(encode({ type: MsgType.RULES, real: room.crit.real }));
       if (room.crit.race.tacks.length) rider.conn.send(encode({ type: MsgType.TACKS, at: room.crit.race.tacks }));
-      room.crit.race.join(id, { name: rider.name });
+      room.crit.join(id, rider.name);
       for (const b of room.crit.bots.list) {
         rider.conn.send(encode({ type: MsgType.PEER, id: b.id, jersey: b.jersey, name: b.name }));
         rider.conn.send(encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b) }));
@@ -146,7 +148,7 @@ export class Rooms {
     if (c) {
       rider.conn.send(encode({ type: MsgType.RULES, real: c.real }));
       if (c.race.tacks.length) rider.conn.send(encode({ type: MsgType.TACKS, at: c.race.tacks }));
-      rider.conn.send(encode({ type: MsgType.RACE, race: watchState(c.race) }));
+      rider.conn.send(encode({ type: MsgType.RACE, race: c.watchState() }));
       rider.conn.send(encode({ type: MsgType.ORDER, ids: c.race.order() }));
       if (c.race.phase === Phase.RESULT) rider.conn.send(encode({ type: MsgType.RESULT, ids: c.race.result }));
     }
@@ -160,35 +162,21 @@ export class Rooms {
       if (!c) continue;
       const dt = Math.min(Math.max((now - c.last) / 1000, 0), 0.5);
       c.last = now;
-      c.t += dt;
       const { race, bots } = c;
       const humans = [...room.riders.values()];
-      const at = humans.map((r) => r.state?.distanceM ?? 0);
       // the field is refilled between races
-      if (race.phase !== Phase.RACE) {
-        const { added, removed } = bots.fill(FIELD - humans.length);
-        for (const b of added) this.broadcast(room, encode({ type: MsgType.PEER, id: b.id, jersey: b.jersey, name: b.name }));
-        for (const id of removed) this.broadcast(room, encode({ type: MsgType.GONE, id }));
-      }
-      // a flat is fixed by pedalling on the spot: cadence from the riders' states (bots always pedal)
-      race.pedaling = (id) => { const h = room.riders.get(id); return !h || (h.state?.cadenceRpm ?? 0) >= 20 || (h.state?.powerW ?? 0) > 20; };
-      bots.tick(dt, at);
-      const before = race.phase;
-      race.tick(c.t, new Map([...humans.map((r, i) => [r.id, at[i]]), ...bots.list.map((b) => [b.id, b.m])]));
-      bots.useItems(at);
-      if (before !== race.phase && race.phase === Phase.RESULT) {
-        this.broadcast(room, encode({ type: MsgType.RESULT, ids: race.result }));
+      const { added, removed } = c.refill(humans.length);
+      for (const b of added) this.broadcast(room, encode({ type: MsgType.PEER, id: b.id, jersey: b.jersey, name: b.name }));
+      for (const id of removed) this.broadcast(room, encode({ type: MsgType.GONE, id }));
+      const { result, tacks } = c.step(dt, new Map(humans.map((r) => [r.id, r.state?.distanceM ?? 0])));
+      if (result) {
+        this.broadcast(room, encode({ type: MsgType.RESULT, ids: result }));
         if (room.event) this.onResult(eventResult(room, race));
       }
-      const tacks = race.tacks;
-      if (tacks.join() !== c.tacks) {
-        c.tacks = tacks.join();
-        this.broadcast(room, encode({ type: MsgType.TACKS, at: tacks }));
-      }
+      if (tacks) this.broadcast(room, encode({ type: MsgType.TACKS, at: tacks }));
       for (const b of bots.list) this.broadcast(room, encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b) }));
-      const field = [...race.riders.values()].filter((r) => r.racing).length;
       if (room.watchers.size) {
-        const view = watchState(race);
+        const view = c.watchState();
         if (view.join() !== c.view) {
           c.view = view.join();
           for (const w of room.watchers) w.conn.send(encode({ type: MsgType.RACE, race: view }));
@@ -202,24 +190,11 @@ export class Rooms {
         }
       }
       for (const r of humans) {
-        const me = race.riders.get(r.id);
-        const racing = (race.phase === Phase.RACE || race.phase === Phase.RESULT) && me?.racing;
-        const state = [race.phase, leftWire(race.left), race.lapOf(r.id), race.laps, racing ? race.placeOf(r.id) : 0, field, me?.item ?? 0, race.fxOf(r.id)];
-        const key = state.join();
-        const repair = race.repairOf(r.id);
-        if (c.repaired?.get(r.id) !== repair.join() && race.phase === Phase.RACE) {
-          (c.repaired ??= new Map()).set(r.id, repair.join());
-          r.conn.send(encode({ type: MsgType.REPAIR, repair }));
+        for (const [kind, value] of c.updates(r.id)) {
+          if (kind === 'race') r.conn.send(encode({ type: MsgType.RACE, race: value }));
+          else if (kind === 'pull') r.conn.send(encode({ type: MsgType.PULL, pct: value[0], towing: value[1] }));
+          else r.conn.send(encode({ type: MsgType.REPAIR, repair: value }));
         }
-        const pull = race.pullOf(r.id);
-        const pkey = `${pull.pct},${pull.towing}`;
-        if (c.pulled?.get(r.id) !== pkey && race.phase === Phase.RACE) {
-          (c.pulled ??= new Map()).set(r.id, pkey);
-          r.conn.send(encode({ type: MsgType.PULL, ...pull }));
-        }
-        if (c.sent.get(r.id) === key) continue;
-        c.sent.set(r.id, key);
-        r.conn.send(encode({ type: MsgType.RACE, race: state }));
       }
     }
   }
@@ -256,8 +231,7 @@ export class Rooms {
       return;
     }
     room.riders.delete(rider.id);
-    room.crit?.race.leave(rider.id);
-    room.crit?.sent.delete(rider.id);
+    room.crit?.leave(rider.id);
     const gone = encode({ type: MsgType.GONE, id: rider.id });
     for (const other of room.riders.values()) {
       other.conn.send(gone);
@@ -305,12 +279,6 @@ function eventResult(room, race) {
   };
 }
 
-/** The race as a spectator sees it: no place, item or effects; the leader's lap. */
-function watchState(race) {
-  const leader = race.order()[0];
-  const field = [...race.riders.values()].filter((r) => r.racing).length;
-  return [race.phase, leftWire(race.left), leader === undefined ? 0 : race.lapOf(leader), race.laps, 0, field, 0, 0];
-}
 
 /** A bot as a rider state for the clients (distance >= 0 on the wire). */
 function botState(b) {
