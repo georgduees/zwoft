@@ -10,8 +10,20 @@
 local slots={{"HR","UP"},{"AVG","NP"},{"W'BAL","KCAL"}}
 -- jersey colours (setting JERSEY)
 local jc={ACC,BLU,RED,GRN,YEL,ONACC,TXT}
--- pedal stroke: left down, mid, right down, mid
-local pf={36,32,38,32}
+-- legs seen from behind, turned by the crank
+-- (q 0..1 = one turn, at the real cadence):
+-- feet go up and down, knees out when up;
+-- dark shorts, bare shins, white shoes
+local function legs(x,y,k,q)
+ for i=0,1 do
+  local f=1.5+1.5*cos(q+i/2)
+  local lx,b=x+(4+i*6)*k,y+(14-f)*k
+  local o=(i*2-1)*f/3*k
+  rectfill(lx+o,y+10*k,lx+o+2*k-1,y+11.5*k,1)
+  rectfill(lx,y+11.5*k,lx+2*k-1,b,15)
+  rectfill(lx,b,lx+2*k-1,b+k-1,7)
+ end
+end
 -- roadside per route (sprites from pzwift):
 -- 0 tree 1 house 2 rock 6 bush 7 flowers 8 fence
 local sc={split"0,0,6,7,0,1,6",split"1,8,1,6,8,7,1",split"2,0,2,6,0,2,7",split"0,6,7,8,0,6,8"}
@@ -213,10 +225,12 @@ local function road(s)
    -- on its lane in races, else spread by id
    local x=64+sin(d*3+(1-p)*.1)*20*(1-p)+(o.l>0 and (o.l-2)*.55 or (o.id*3%5-2)*.3)*(3+p*55)
    -- each rider pedals at its own cadence
+   -- (turns per second / 30 redraws)
    local q=(s.op[o.id] or 0)+o.c/1800
    s.op[o.id]=q%1
    pal(9,jc[o.j%7+1])
-   sspr(pf[flr(q*4)%4+1]%16*8,16,16,16,x-z/2,y-z,z,z)
+   sspr(0,16,16,16,x-z/2,y-z,z,z)
+   legs(x-z/2,y-z,z/16,q)
    pal(9,9)
    -- names for riders just ahead
    if r>2 and r<15 then
@@ -226,7 +240,8 @@ local function road(s)
   end
  end
  pal(9,jc[ui.get"jer"+1])
- spr(pf[flr(s.ph*4)+1],56+s.lx,96,2,2)
+ spr(32,56+s.lx,92,2,2)
+ legs(56+s.lx,92,1,s.ph)
  pal(9,9)
 end
 
