@@ -40,7 +40,7 @@ import { CARD_GRID, cardSummary, decodeRideCard, drawRideCard } from './ride-car
 import { paintPng } from './png.mjs';
 import { acceptWebSocket } from './websocket.mjs';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 /** ping interval; connections silent for 3 intervals are dropped */
 export const PING_MS = 20_000;
 const MAX_UPLOAD = 25 * 1024 * 1024;

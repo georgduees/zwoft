@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them on the road, not their watts; EASY waits for you, HARD chases you
   down; off in the last 500 m.
 
+### Fixed
+- A short connection drop no longer throws you out of a race: the server
+  keeps you racing at your last speed for up to 60 s, and the page's
+  automatic reconnect gets your seat back (zwoft-api 0.11.0, JOIN flag
+  RESUME). Before, you came back as a new rider waiting for the next race.
+
 ## [0.14.0] - 2026-12-07
 
 Milestones 0.13 (road, light moods, cups) and 0.14 (race craft) in one
