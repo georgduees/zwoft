@@ -20,15 +20,18 @@ export function resultLines(ids: number[], me: number, nameOf: (id: number) => s
   return ids.slice(0, 16).map((id, i) => `${id === me ? '*' : ''}${i + 1}. ${id === me ? 'you' : nameOf(id)}`);
 }
 
-/** Sprint and climb winners under a result: 'sprint: bolt 8'. */
-export function primeLines(leaders: { sprint: [number, number] | null; climb: [number, number] | null }, me: number, nameOf: (id: number) => string): string[] {
+/** Sprint and climb winners under a result ('sprint: bolt 8'), or a cup's jerseys with their names (JERSEYS: 'green: bolt 13'). */
+export function primeLines(leaders: { sprint: [number, number] | null; climb: [number, number] | null }, me: number, nameOf: (id: number) => string, names: Record<'sprint' | 'climb', string> = { sprint: 'sprint', climb: 'climb' }): string[] {
   const out: string[] = [];
   for (const type of ['sprint', 'climb'] as const) {
     const l = leaders[type];
-    if (l) out.push(`${l[0] === me ? '*' : ''}${type}: ${l[0] === me ? 'you' : nameOf(l[0])} ${l[1]}`);
+    if (l) out.push(`${l[0] === me ? '*' : ''}${names[type]}: ${l[0] === me ? 'you' : nameOf(l[0])} ${l[1]}`);
   }
   return out;
 }
+
+/** The cup's jerseys: green for the sprints, dots for the climbs (short: the panel is 17 characters wide). */
+export const JERSEYS = { sprint: 'green', climb: 'dots' };
 
 /** A prime as a toast: yours with the points, otherwise only who won it. */
 export function primeToast(type: string, id: number, place: number, points: number, me: number, nameOf: (id: number) => string): string | null {

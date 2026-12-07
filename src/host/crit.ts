@@ -23,7 +23,8 @@ import { laneWeight } from '../../server/rules/lanes.mjs';
 import { encodeText, type Sender } from '../bridge/mailbox';
 import type { RiderProfile } from '../physics/ride';
 import { readDistanceM, tacksPayload } from './group';
-import { cupHead, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
+import { PrimeTally } from './primes';
+import { JERSEYS, cupHead, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
 
 export const CRIT_BOT_ID0 = 210;
 /** you in the referee */
@@ -54,6 +55,8 @@ export class CritSession {
   private panel = false;
   /** the cup, when racing one */
   cup: Cup | null = null;
+  /** the cup's sprint and climb points (the jerseys) */
+  private cupPrimes = new PrimeTally();
   private skill = 'NORMAL';
   /** seconds since the cup race ended (null: racing) */
   private cupT: number | null = null;
@@ -76,6 +79,7 @@ export class CritSession {
     this.itemFx = itemFx;
     this.skill = skill;
     this.cup = cup ? new Cup({ me: ME }) : null;
+    this.cupPrimes = new PrimeTally();
     this.newRace();
   }
 
@@ -160,6 +164,11 @@ export class CritSession {
     const round = cup.round + 1;
     const score = cup.score(order);
     this.cupT = 0;
+    // the jerseys: this race's sprint and climb points, unless it is ridden again
+    if (!score.lifeLost) for (const r of this.race?.riders.values() ?? []) {
+      if (r.sprint) this.cupPrimes.add('sprint', r.id, r.sprint);
+      if (r.climb) this.cupPrimes.add('climb', r.id, r.climb);
+    }
     const place = order.indexOf(ME) + 1;
     const head = score.lifeLost
       ? [`*p${place}: life lost`, score.over ? 'no lives: cup over' : `${cup.lives} left: again!`]
@@ -174,7 +183,8 @@ export class CritSession {
     if (!this.standingsShown && this.cupT! >= CUP.resultS) {
       this.standingsShown = true;
       const head = cupHead(cup.round, cup.races, cup.over, cup.placeOf(ME), cup.lost, cup.lives < CUP.lives ? ` lives ${cup.lives}` : '');
-      this.mailbox.send(H2C.PANEL, panelPayload(cupStandingsLines(head, cup.standings(), ME, (id) => this.nameOf(id)), 34));
+      const jerseys = primeLines(this.cupPrimes.leaders(), ME, (id) => this.nameOf(id), JERSEYS);
+      this.mailbox.send(H2C.PANEL, panelPayload([...cupStandingsLines(head, cup.standings(), ME, (id) => this.nameOf(id)), ...jerseys], 30));
     }
     if (this.cupT! < CUP.resultS + CUP.standingsS) return false;
     this.mailbox.send(H2C.PANEL, []);

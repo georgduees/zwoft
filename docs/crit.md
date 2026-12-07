@@ -189,6 +189,10 @@ leaders live. Sprinters and puncheurs go for the sprint from 300 m out,
 climbers for the top from 400 m (`server/rules/primes.mjs`; rooms send
 PRIME).
 
+In a cup the points add up over its races (a race ridden again after a
+lost life does not count): the standings name the jersey holders,
+**green** for the sprints and **dots** for the climbs (`green: bolt 13`).
+
 ## PULL and BOOST
 
 Slipstream is physics: the rider on a wheel (up to 4 m) needs fewer watts

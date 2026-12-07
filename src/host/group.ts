@@ -15,7 +15,8 @@ import { H2C, NetStatus, PIN, RIDER_BYTES, RIDER_SLOTS, RiderFlag, RoomAction, S
 import { encodeText, type Sender } from '../bridge/mailbox';
 import { draftFactor } from '../physics/draft';
 import { RoomClient, type CupStanding, type Peer } from '../net/room-client';
-import { cupHead, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
+import { PrimeTally } from './primes';
+import { JERSEYS, cupHead, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
 import type { TransportFactory } from '../net/transport';
 
 export const SEND_EVERY_MS = 200;
@@ -102,8 +103,9 @@ export class GroupRide {
   private cupOver = false;
   /** the room's last REPAIR state (flat %, tubes, can throw) */
   private lastRepair: number[] | null = null;
-  /** sprint and climb points of this race, by rider id */
-  private primes = { sprint: new Map<number, number>(), climb: new Map<number, number>() };
+  /** sprint and climb points of this race, and of the cup (the jerseys) */
+  private primes = new PrimeTally();
+  private cupPrimes = new PrimeTally();
   private readonly now: () => number;
 
   constructor(private readonly gpio: Gpio, private readonly mailbox: Sender, private readonly options: GroupOptions) {
@@ -115,7 +117,7 @@ export class GroupRide {
       // CRIT rooms: the server referees; the cart gets the same messages as against bots
       onRace: (race) => {
         // a new race: no prime points yet
-        if (race[0] === Phase.COUNTDOWN) this.primes = { sprint: new Map(), climb: new Map() };
+        if (race[0] === Phase.COUNTDOWN) this.primes = new PrimeTally();
         this.mailbox.send(H2C.RACE, race);
         // the result panel goes when the next warm-up starts
         if (this.resultUp && race[0] !== Phase.RESULT) {
@@ -142,8 +144,8 @@ export class GroupRide {
       },
       onCup: (cup) => { this.cupScore = cup; },
       onPrime: (type, id, place, points) => {
-        const m = this.primes[type];
-        m.set(id, (m.get(id) ?? 0) + points);
+        this.primes.add(type, id, points);
+        if (this.client.cup) this.cupPrimes.add(type, id, points);
         const t = primeToast(type, id, place, points, this.client.id, this.nameOf);
         if (t) this.options.toast?.(t);
       },
@@ -161,14 +163,9 @@ export class GroupRide {
     }, this.now);
   }
 
-  /** The race's sprint and climb winners (most points; ties: who scored first). */
+  /** The race's sprint and climb winners. */
   private primeLines(): string[] {
-    const best = (m: Map<number, number>): [number, number] | null => {
-      let out: [number, number] | null = null;
-      for (const [id, p] of m) if (!out || p > out[1]) out = [id, p];
-      return out;
-    };
-    return primeLines({ sprint: best(this.primes.sprint), climb: best(this.primes.climb) }, this.client.id, this.nameOf);
+    return primeLines(this.primes.leaders(), this.client.id, this.nameOf);
   }
 
   private readonly nameOf = (id: number): string => this.client.peers.get(id)?.name.toLowerCase() ?? '?';
@@ -187,6 +184,7 @@ export class GroupRide {
       if (code === this.invite) this.invite = null;
       this.cupOver = false;
       this.cupScore = null;
+      this.cupPrimes = new PrimeTally();
       this.client.join({ code, route, public: (pub & 1) === 1, real: (pub & 2) === 2, cup: (pub & 8) === 8, jersey, name: this.options.name() });
     } else if (action === RoomAction.LEAVE) {
       this.client.leave();
@@ -210,7 +208,8 @@ export class GroupRide {
       this.standingsAt = null;
       const cup = this.cupScore;
       const place = cup.standings.findIndex(([id]) => id === c.id) + 1;
-      this.mailbox.send(H2C.PANEL, panelPayload(cupStandingsLines(cupHead(cup.round, cup.races, cup.over, place), cup.standings, c.id, this.nameOf), 34));
+      const jerseys = primeLines(this.cupPrimes.leaders(), c.id, this.nameOf, JERSEYS);
+      this.mailbox.send(H2C.PANEL, panelPayload([...cupStandingsLines(cupHead(cup.round, cup.races, cup.over, place), cup.standings, c.id, this.nameOf), ...jerseys], 30));
     }
     g[PIN.NET] = c.status;
     g[PIN.PEERS] = Math.min(c.peers.size, 255);

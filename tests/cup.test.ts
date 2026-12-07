@@ -120,5 +120,7 @@ describe('cup on the host', () => {
     expect(tracks().at(-1)).toBe(0);
     expect(host.crit.active).toBe(false);
     expect(got.filter((g) => g.type === H2C.PANEL).some((g) => /you win the cup|cup: p\d/.test(String.fromCharCode(...g.payload.slice(1))))).toBe(true);
+    // the standings name the jersey holders: the cup's sprint points (every track has a sprint)
+    expect(got.filter((g) => g.type === H2C.PANEL).some((g) => /\n\*?green: \w+ \d+/.test(String.fromCharCode(...g.payload.slice(1))))).toBe(true);
   });
 });

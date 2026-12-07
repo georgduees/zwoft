@@ -6,6 +6,8 @@ import { MsgType, decode, encode, type NetMessage } from '../server/protocol.mjs
 import { Rooms } from '../server/rooms.mjs';
 import { PRIMES, primesOf } from '../server/rules/primes.mjs';
 import { trackOf } from '../server/tracks.mjs';
+import { JERSEYS, primeLines } from '../src/host/panel';
+import { PrimeTally } from '../src/host/primes';
 
 const at = (pairs: [number, number][]) => new Map(pairs);
 
@@ -62,6 +64,19 @@ describe('primes', () => {
     // 2 of 7 bots are fast finishers, 1 of 7 a climber
     expect(share(wins.sprint, 'sprinter', 'puncheur')).toBeGreaterThan(0.5);
     expect(share(wins.climb, 'climber', 'puncheur')).toBeGreaterThan(0.4);
+  });
+});
+
+describe('prime tally', () => {
+  it('adds up points; ties go to who scored first; jerseys are labelled', () => {
+    const t = new PrimeTally();
+    expect(t.leaders()).toEqual({ sprint: null, climb: null });
+    t.add('sprint', 3, 5);
+    t.add('sprint', 0, 3);
+    t.add('sprint', 0, 2);
+    t.add('climb', 0, 1);
+    expect(t.leaders()).toEqual({ sprint: [3, 5], climb: [0, 1] });
+    expect(primeLines(t.leaders(), 0, (id) => `r${id}`, JERSEYS)).toEqual(['green: r3 5', '*dots: you 1']);
   });
 });
 
