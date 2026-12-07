@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-07
+
+### Fixed
+- Height, bike weight and difficulty no longer turn into the last route,
+  tab and workout: the menu kept those in the settings' save slots. A
+  setting left broken by this goes back to its default once.
+
 ## [0.12.1] - 2026-12-06
 
 ### Fixed
