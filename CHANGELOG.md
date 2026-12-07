@@ -32,6 +32,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   less in every cart); item
   boxes lie at 1/8, 3/8, 5/8 and 7/8 of a lap on every crit track.
 
+## [0.12.2] - 2026-12-07
+
+### Fixed
+- Height, bike weight and difficulty no longer turn into the last route,
+  tab and workout: the menu kept those in the settings' save slots. A
+  setting left broken by this goes back to its default once.
+
 ## [0.12.1] - 2026-12-06
 
 ### Fixed
