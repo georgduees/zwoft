@@ -33,6 +33,8 @@ const validCode = (code) => code.length >= 5 && code.length <= 6 && [...code].ev
 
 /** a rider whose connection dropped (group ride or race) rides on this long (s) and can resume */
 export const AWAY_S = 60;
+/** a rider (5 states a second) silent this long (ms) has lost the connection: it is closed */
+export const SILENT_MS = 8000;
 /** where an away rider's messages go */
 const OFFLINE = { send() {}, close() {} };
 
@@ -56,6 +58,7 @@ export class Rooms {
   }
 
   receive(rider, bytes) {
+    rider.seen = this.now();
     const msg = decode(bytes);
     if (!msg) return;
     if (msg.type === MsgType.JOIN) this.join(rider, msg);
@@ -83,7 +86,7 @@ export class Rooms {
       this.watch(rider, msg.code);
       return;
     }
-    let room = this.rooms.get(msg.code);
+    let room = msg.quick ? this.quick(msg) : this.rooms.get(msg.code);
     if (!room) {
       const schedule = this.schedule();
       const ev = schedule ? findEvent(schedule, msg.code, this.now()) : null;
@@ -306,8 +309,13 @@ export class Rooms {
   /** A page reconnecting (JOIN RESUME): its seat back if it is still away in that room. */
   resume(rider, msg) {
     const room = this.rooms.get(msg.code);
-    const old = room && [...room.riders.values()].find((o) => o.away && o.name === msg.name && o.jersey === msg.jersey);
+    // away, or silent: the server may not have noticed the drop yet (the page notices first)
+    const now = this.now();
+    const old = room && [...room.riders.values()].find((o) => (o.away || now - (o.seen ?? 0) > 1000) && o.name === msg.name && o.jersey === msg.jersey);
     if (!old) return false;
+    // the old connection is done: its late close must not touch the seat
+    old.room = null;
+    old.conn.close();
     Object.assign(rider, { room, id: old.id, jersey: old.jersey, name: old.name, state: old.state, lastFar: old.lastFar, away: null });
     room.riders.set(rider.id, rider);
     rider.conn.send(encode({ type: MsgType.WELCOME, id: rider.id, route: room.route, code: room.code }));
@@ -328,9 +336,27 @@ export class Rooms {
     return true;
   }
 
+  /** QUICK: the public crit race to join now, or null (then the rider opens one). Same fairness,
+   * not a cup or an event, room to spare; a race about to start first (warm-up, result,
+   * countdown), then one under way (warm up until its next start); fuller rooms first. */
+  quick(msg) {
+    const wait = { [Phase.WARMUP]: 0, [Phase.COUNTDOWN]: 0, [Phase.RESULT]: 1, [Phase.RACE]: 2 };
+    let best = null;
+    let bestScore = Infinity;
+    for (const r of this.rooms.values()) {
+      const c = r.crit;
+      if (!r.public || !c || r.cup || r.event || c.real !== !!msg.real || r.riders.size >= this.maxRiders) continue;
+      const score = (wait[c.race.phase] ?? 3) * 1000 - r.riders.size;
+      if (score < bestScore) { best = r; bestScore = score; }
+    }
+    return best;
+  }
+
   /** Away riders ride on at their last speed; after AWAY_S (or once their race is over) they leave. */
   stepAway(room, dt, now) {
     for (const r of [...room.riders.values()]) {
+      // a silent connection is dead (no close from the network): close it, the rider is dropped
+      if (!r.away && r.state && now - (r.seen ?? now) > SILENT_MS) r.conn.close();
       if (!r.away) continue;
       const racer = room.crit?.race.riders.get(r.id);
       const raceOver = room.crit && (!racer || racer.finished !== null || room.crit.race.phase !== Phase.RACE);

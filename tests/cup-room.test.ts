@@ -51,7 +51,8 @@ describe('cup race rooms on the server', () => {
       }
       expect(phase()).toBe(Phase.RESULT);
     };
-    const wait = (s: number) => { for (let i = 0; i < s * 5; i++) { now += 200; rooms.tick(); } };
+    // the page keeps sending (5 a second) on the result screen too
+    const wait = (s: number) => { for (let i = 0; i < s * 5; i++) { now += 200; anna.say({ type: MsgType.STATE, state: state(0) }); rooms.tick(); } };
 
     for (let r = 0; r < CRIT_TRACKS.length; r++) {
       race();

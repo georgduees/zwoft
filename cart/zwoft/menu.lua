@@ -68,6 +68,9 @@ end
 local function glist(s)
  local l={}
  if br.inv then add(l,{"JOIN #"..br.inv,"LINK",0,br.inv,0}) end
+ -- quick race (flags 1 public + 32 quick):
+ -- the server picks an open race or opens one
+ add(l,{"QUICK RACE","PLAY NOW",33,nil,4})
  add(l,{"NEW PUBLIC RIDE","",1})
  add(l,{"NEW PRIVATE RIDE","LINK",0})
  -- crit against bots on the circuit

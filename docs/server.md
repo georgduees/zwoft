@@ -59,6 +59,19 @@ while somebody is in it.
   gets its seat back (same id, matched by name and jersey), still in the
   race. Without a return, or outside a race, they leave as before (GONE).
   A reloaded page joins anew.
+  A connection that dies without a close is noticed by silence
+  (since 0.12.0): the server closes a rider it has not heard from for
+  8 s (`SILENT_MS`; pages send 5 states a second), and the page gives up
+  a race room it has not heard from for 5 s and reconnects at once. A
+  RESUME also takes over a seat the server still holds when it has been
+  silent for a second.
+- **Quick race** (since zwoft-api 0.12.0): JOIN with the QUICK flag
+  (bit 5) on a crit track puts you into an open public crit race of the
+  same fairness (no cup, no event, not full): one about to start first
+  (warm-up, countdown, result), else one under way (you warm up until its
+  next start), the fuller the better. With none open, your code opens a
+  new one (bots fill the field). WELCOME tells the code; reconnects go
+  there.
 - **Events** ([events.md](events.md)): a room code of a scheduled start
   makes an event room (route, fairness and start from the schedule; a
   crit races once). Results go to RESULTS_FILE, served at /events/results
