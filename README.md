@@ -5,11 +5,14 @@ trainer and heart-rate sensor via Web Bluetooth, then ride solo, on group
 rides, or in arcade crit races with power-ups — together with friends and
 bots.
 
-Status: early development (0.12.3): solo rides with companions, group
-rides (AUSFAHRT), crit races against bots and people (rider-type bots,
-PULL/BOOST, flats with a pump game and thrown tubes), scheduled events with results (events.html), watching rooms
-and races live (watch.html), FIT/TCX export and Strava upload work; race
-craft (kit, energy, feed zone, sprint and KOM) is next. Tested with the built-in mock only, not yet with real hardware. See [PLAN.md](PLAN.md) for
+Status: early development (0.14.0): solo rides with companions, group
+rides (AUSFAHRT), crit races against bots and people on a pseudo-3D road
+with light moods (rider-type bots, PULL/BOOST, lanes, flats with a pump
+game and thrown tubes, ENERGY with bottles and bars, feed zone, sprint and
+climb points), cups of four tracks against bots and in rooms, scheduled
+events with results (events.html), watching rooms
+and races live (watch.html), FIT/TCX export and Strava upload work; 1.0
+(stability, real hardware) is next. Tested with the built-in mock only, not yet with real hardware. See [PLAN.md](PLAN.md) for
 architecture and milestones and [CHANGELOG.md](CHANGELOG.md) for released
 versions.
 
