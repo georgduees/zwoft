@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-07
+
+Milestones 0.13 (road, light moods, cups) and 0.14 (race craft) in one
+release; there is no 0.13.0. zwoft-api 0.10.0: cup rooms and PRIME.
+
 ### Added
 - Pseudo-3D road: curves, real hills and crests that hide the road and
   riders behind them; sky, clouds and hills turn with the road.
