@@ -553,9 +553,10 @@ export class Host {
   /** A timing press at the feed zone: the musette (a bottle and a bar more) or nothing. */
   private grab(q: number): void {
     const hit = this.feed.grab(q, readDistanceM(this.gpio), this.raceRoute);
-    if (hit) this.energy.refill();
     this.mailbox.send(H2C.REPAIR, this.lastRepair ?? [255, 1, 0]);
-    this.toast(hit ? 'musette! +bottle +bar' : 'musette dropped');
+    if (!hit) { this.toast('musette dropped'); return; }
+    const got = this.energy.refill();
+    this.toast(got.bottle || got.bar ? `musette!${got.bottle ? ' +bottle' : ''}${got.bar ? ' +bar' : ''}` : 'musette: kit full');
   }
 
   /** A bottle (tap) or a bar (hold) from the cart, in the race only. */
