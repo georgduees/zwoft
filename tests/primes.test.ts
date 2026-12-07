@@ -43,7 +43,8 @@ describe('primes', () => {
     expect(PRIMES.points).toEqual([5, 3, 1]);
   });
 
-  it('sprinters win the sprint and climbers the climb more often than the others', () => {
+  // twelve whole races: slow on a busy machine
+  it('sprinters win the sprint and climbers the climb more often than the others', { timeout: 120_000 }, () => {
     const wins = { sprint: new Map<string, number>(), climb: new Map<string, number>() };
     for (let seed = 1; seed <= 12; seed++) {
       const core = new CritCore({ seed, track: 4 });

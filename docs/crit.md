@@ -259,13 +259,21 @@ catch-up), turned into bike racing; own code.
   line, items mostly at random, no dodging), NORMAL (×0.96, mostly
   tactical, dodges tacks 25 %), HARD (×1.1, quick off the line, always
   tactical, dodges 50 %). Race rooms and events ride NORMAL.
-- **Catch-up** only in CRIT VS BOTS on EASY and NORMAL: bots more than
-  60 m ahead of you ease off a little, bots far behind dig in, never in
-  the final sprint. Never with people or in events, so results stay
-  honest.
+- **Rubber band** only against bots alone (CRIT and CUP VS BOTS), so you
+  ride with the bunch rather than alone: each bot keeps a spot somewhere
+  from 60 m ahead of you to 60 m behind (a new one every 30-60 s) and is
+  pushed towards it (free within 10 m of its spot, the full push 120 m
+  off). It moves the bot on the road; its watts and W′ stay its own.
+  BOT LEVEL sets how: EASY waits for you (up to −60 %) but lets you ride
+  away (+20 %), NORMAL both (−55 % / +60 %), HARD does not wait (−15 %)
+  but chases you down (+50 %). Attacks still get away for a while. Off
+  in the last 500 m: the finish is decided by the watts. Never with
+  people or in events, so results stay honest (`RUBBER` in
+  `server/crit-bots.mjs`).
 
-At FTP you finish about 2nd-4th on EASY, 3rd-5th on NORMAL and 6th on
-HARD; the sprinter or the puncheur usually wins.
+At about 240 W (ARCADE) you finish about 3rd-4th on EASY, 5th on NORMAL
+and 6th-7th on HARD, rarely alone; at 340 W you win on EASY and NORMAL
+but on HARD the bunch is still there for the sprint; the sprinter or the puncheur usually wins.
 
 ## Items
 

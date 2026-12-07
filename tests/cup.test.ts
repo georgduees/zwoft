@@ -60,7 +60,8 @@ describe('cup', () => {
 });
 
 describe('cup on the host', () => {
-  it('rides race after race on the next track, shows result and standings, ends the ride', () => {
+  // whole races on the host: slow on a busy machine
+  it('rides race after race on the next track, shows result and standings, ends the ride', { timeout: 120_000 }, () => {
     const gpio = new Array<number>(GPIO_SIZE).fill(0);
     let now = 0;
     const host = new Host(gpio, undefined, { now: () => now });

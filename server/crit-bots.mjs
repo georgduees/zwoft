@@ -24,9 +24,13 @@
 // - Attacks by type: climbers and puncheurs on the climbs, the rouleur
 //   from afar on the last lap; the sprinter waits for the final.
 // - Skill (EASY, NORMAL, HARD): strength, reaction at GO, how cleverly
-//   items are used, the chance to spot tacks and switch lanes. Catch-up
-//   (`rubber`) only against bots alone (CRIT VS BOTS), never with people
-//   or in events.
+//   items are used, the chance to spot tacks and switch lanes.
+// - Rubber band (`rubber`, only against bots alone: CRIT and CUP VS BOTS,
+//   never with people or in events): each bot keeps a spot around you
+//   (RUBBER.spreadM ahead to behind, a new one now and then) and leans
+//   towards it: waits for you (EASY most) or chases you (HARD most). It moves
+//   the bot, not its watts or W' (which stay its own); off in the last
+//   RUBBER.finalM of the race, where the watts decide.
 // - Lanes: a bot follows the wheel ahead onto its lane now and then and,
 //   if it spots tacks on its lane (skill), moves to a free one.
 //
@@ -110,12 +114,18 @@ export const BOT_TYPES = {
   hobby: { label: 'HOBBY', climb: 0, flat: 0, punch: 0, sprint: 1.2, sprintM: 300, aero: 1.04, cadence: 82, wPrimeJ: 9000, attack: 'none' },
 };
 
-/** Skill levels: strength, reaction at GO (s), item cleverness (0 random .. 1 tactical), dodging tacks, catch-up. */
+/** Skill levels: strength, reaction at GO (s), item cleverness (0 random .. 1 tactical), dodging tacks, the
+ * rubber band: how much a bot ahead of its spot waits for you (EASY: a lot) and one behind it chases you
+ * down (HARD: a lot). */
 export const SKILL = {
-  EASY: { strength: 0.92, react: [0.6, 1.4], tactic: 0.3, dodge: 0.15, rubber: 0.6 },
-  NORMAL: { strength: 0.96, react: [0.3, 0.8], tactic: 0.75, dodge: 0.4, rubber: 0.3 },
-  HARD: { strength: 1.1, react: [0.15, 0.4], tactic: 1, dodge: 0.75, rubber: 0 },
+  EASY: { strength: 0.92, react: [0.6, 1.4], tactic: 0.3, dodge: 0.15, rubber: { wait: 0.6, chase: 0.2 } },
+  NORMAL: { strength: 0.96, react: [0.3, 0.8], tactic: 0.75, dodge: 0.4, rubber: { wait: 0.55, chase: 0.6 } },
+  HARD: { strength: 1.1, react: [0.15, 0.4], tactic: 1, dodge: 0.75, rubber: { wait: 0.15, chase: 0.5 } },
 };
+/** The rubber band: spots from `spreadM` ahead to behind you, kept `holdS`
+ * seconds; within `deadM` of its spot a bot rides free, the full pull at
+ * `fullM` off; none in the last `finalM`. */
+export const RUBBER = { spreadM: 60, holdS: [30, 60], deadM: 10, fullM: 120, finalM: 500 };
 export const SKILLS = ['EASY', 'NORMAL', 'HARD'];
 /** W' below this share: cracked (85 % FTP) until it is back above RECOVER */
 const CRACK = 0.12;
@@ -162,7 +172,7 @@ export class CritBots {
     this.id0 = id0;
     this.skill = SKILL[skill] ?? SKILL.NORMAL;
     this.strength = strength * this.skill.strength;
-    this.rubber = rubber ? this.skill.rubber : 0;
+    this.rubber = rubber ? this.skill.rubber : null;
     this.random = rng(seed);
     this.list = [];
     this.t = 0;
@@ -229,7 +239,7 @@ export class CritBots {
         if (this.random() < dtS * 2) race.pump(b.id, this.random() < this.skill.tactic ? 2 : this.random() < 0.6 ? 1 : 0);
         continue;
       }
-      b.v = stepSpeed(b.v, b.powerW * fxPower(fx), grade, draft, dtS, b.body);
+      b.v = stepSpeed(b.v, b.powerW * fxPower(fx) * (race.phase === Phase.RACE ? b.band ?? 1 : 1), grade, draft, dtS, b.body);
       b.m += b.v * dtS;
       // W': drains above FTP, refills below (faster the emptier it is)
       const over = b.powerW - b.ftpW;
@@ -268,7 +278,20 @@ export class CritBots {
     if (wheel?.lane !== undefined && wheel.lane !== me.lane && !tacksOn(wheel.lane)) race.setLane(b.id, me.lane + Math.sign(wheel.lane - me.lane));
   }
 
-  /** Race power: type and terrain, then racing: attack, chase, sit in, crack, catch-up. */
+  /** The rubber band's push for `b` towards its spot around `you` (m): -wait .. +chase. */
+  pull(b, you) {
+    if (this.t >= (b.spotUntil ?? 0)) {
+      const [h0, h1] = RUBBER.holdS;
+      b.spot = (this.random() * 2 - 1) * RUBBER.spreadM;
+      b.spotUntil = this.t + h0 + this.random() * (h1 - h0);
+    }
+    const off = you + b.spot - b.m; // > 0: behind its spot
+    if (Math.abs(off) <= RUBBER.deadM) return 0;
+    const k = Math.min(1, (Math.abs(off) - RUBBER.deadM) / (RUBBER.fullM - RUBBER.deadM));
+    return off > 0 ? k * this.rubber.chase : -k * this.rubber.wait;
+  }
+
+  /** Race power: type and terrain, then racing: attack, chase, sit in, crack, rubber band. */
   racePower(b, grade, humans, wave) {
     const race = this.race;
     const left = race.laps * race.lapM - b.m;
@@ -295,12 +318,9 @@ export class CritBots {
       if (ahead > WHEEL_M && ahead < CHASE_M && fresh > 0.25) p *= 1 + Math.min(0.2, ahead / 80); // close the gap
       else if (ahead <= WHEEL_M) p *= b.attack === 'long' || b.type === 'diesel' ? 0.97 : 0.88; // sit in (rouleur and diesel like to pull)
     }
-    // catch-up against bots alone: ease off far ahead of the people, dig in far behind
-    if (this.rubber && humans.length && !sprinting) {
-      const d = b.m - Math.max(...humans);
-      if (d > 60) p *= 1 - this.rubber * 0.3 * Math.min(1, (d - 60) / 200);
-      else if (d < -100) p *= 1 + this.rubber * 0.15 * Math.min(1, (-d - 100) / 200);
-    }
+    // the rubber band against bots alone: towards its spot around you; it
+    // moves the bot (tick), not its watts or W', which stay its own
+    b.band = this.rubber && humans.length && !attacking && left > RUBBER.finalM ? 1 + this.pull(b, Math.max(...humans)) : 1;
     if (b.cracked) p = Math.min(p, b.ftpW * 0.85);
     return p;
   }
