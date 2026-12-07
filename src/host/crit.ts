@@ -171,7 +171,7 @@ export class CritSession {
     }
     const place = order.indexOf(ME) + 1;
     const head = score.lifeLost
-      ? [`*p${place}: life lost`, score.over ? 'no lives: cup over' : `${cup.lives} left: again!`]
+      ? [`*p${place}: life lost`, score.over ? 'no lives left' : `${cup.lives} left: again!`]
       : [`race ${round}/${cup.races}`];
     return cupResultLines(head, order, ME, (id) => this.nameOf(id), (id) => score.points.get(id) ?? 0);
   }

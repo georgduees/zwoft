@@ -68,12 +68,10 @@ X={
   -- the rider alongside (on/off); click z
   -- likewise (host sends 6 tap, 7 hold)
   local h=hold(s,3)
-  if h==1 then act(s) elseif h then br.send(8,{7}) end
+  if h==1 or br.key(6) then act(s) elseif h or br.key(7) then br.send(8,{7}) end
   -- x: tap = a bottle, hold .5 s = a bar
   h=hold(s,5)
   if h then br.send(8,{9,h-1}) end
-  if br.key(6) then act(s) end
-  if br.key(7) then br.send(8,{7}) end
  end,
  power=function(s,tw) return tw end,
  mode=function() return 1 end,
