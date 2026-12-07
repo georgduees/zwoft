@@ -243,13 +243,17 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
     b.v = 0;
     Object.assign(c.race!.riders.get(b.id)!, { m: b.m, lane: 1 });
   });
-  for (let i = 0; i < 5 && (await pushing()) === null; i++) {
+  // hold until the push starts (the cart counts 30 frames; a busy runner
+  // draws fewer in a given time) and note it then: unpinned, or between
+  // two slow pins, the bot drops past 3 m and the push ends
+  let pushed: string | null = null;
+  for (let i = 0; i < 5 && pushed === null; i++) {
     await page.keyboard.down('ArrowDown');
-    for (let k = 0; k < 16; k++) { await beside(); await page.waitForTimeout(50); }
+    for (let k = 0; k < 60 && pushed === null; k++) { await beside(); await page.waitForTimeout(50); pushed = await pushing(); }
     await page.keyboard.up('ArrowDown');
     await page.waitForTimeout(200);
   }
-  expect(await pushing()).toBe('pushing');
+  expect(pushed).toBe('pushing');
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'test-results/crit-push.png' });
   await page.evaluate(() => { const r = window.__zwoft!.host.crit.race!; r.pedaling = () => false; r.puncture(r.riders.get(0)!); });
