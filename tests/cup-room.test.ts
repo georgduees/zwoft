@@ -1,0 +1,126 @@
+import { EventEmitter } from 'node:events';
+import { describe, expect, it } from 'vitest';
+import { Phase } from '../server/crit.mjs';
+import { CUP } from '../server/cup.mjs';
+import { MsgType, decode, encode, type NetMessage, type RiderState } from '../server/protocol.mjs';
+import { Rooms } from '../server/rooms.mjs';
+import { CRIT_TRACKS, trackOf } from '../server/tracks.mjs';
+import { C2H, GPIO_SIZE, H2C, PIN, RoomAction, Scene } from '../src/bridge/layout';
+import { writeU16 } from '../src/bridge/live';
+import { Mailbox, type Message } from '../src/bridge/mailbox';
+import { createMockBluetooth } from '../src/ble/mock';
+import { Host } from '../src/host/host';
+import { loopbackTransport } from '../src/net/transport';
+
+class FakeConn extends EventEmitter {
+  got: NetMessage[] = [];
+  send(b: Uint8Array) { this.got.push(decode(b)!); }
+  close() { this.emit('close'); }
+  say(m: NetMessage) { this.emit('message', encode(m)); }
+  of<T extends NetMessage['type']>(type: T) { return this.got.filter((m) => m.type === type) as Extract<NetMessage, { type: T }>[]; }
+}
+const state = (distanceM: number): RiderState => ({ distanceM, speedKmh: 36, powerW: 250, heartRate: 150, cadenceRpm: 90, wattsPerKg: 3.3, flags: 0 });
+
+describe('cup protocol', () => {
+  it('carries the cup flag, CUP standings and TRACK', () => {
+    const join = decode(encode({ type: MsgType.JOIN, code: 'CUPAA', route: 4, jersey: 1, public: true, cup: true, name: 'ANNA' }));
+    expect(join).toMatchObject({ public: true, real: false, cup: true });
+    expect(decode(encode({ type: MsgType.RULES, real: true, cup: true }))).toEqual({ type: MsgType.RULES, real: true, cup: true });
+    const cup = { type: MsgType.CUP, round: 2, races: 4, over: false, standings: [[1, 18], [200, 16]] as [number, number][] } as const;
+    expect(decode(encode(cup))).toEqual(cup);
+    expect(decode(encode({ type: MsgType.TRACK, route: 6 }))).toEqual({ type: MsgType.TRACK, route: 6 });
+  });
+});
+
+describe('cup race rooms on the server', () => {
+  it('race the tracks in a row: CUP before RESULT, then TRACK and a new race; at the end TRACK 0 and a new cup', () => {
+    let now = 0;
+    const rooms = new Rooms({ now: () => now });
+    const anna = new FakeConn();
+    rooms.attach(anna);
+    anna.say({ type: MsgType.JOIN, code: 'CUPAA', route: 4, jersey: 0, public: true, cup: true, name: 'ANNA' });
+    expect(anna.of(MsgType.RULES)[0]).toMatchObject({ cup: true });
+    expect(rooms.list()[0]!.route).toBe(CRIT_TRACKS[0]);
+    const phase = () => anna.of(MsgType.RACE).at(-1)?.race[0];
+    // Anna finishes each race at once (the race ends when every person finished)
+    const race = () => {
+      for (let i = 0; i < 5 * 60 && phase() !== Phase.RESULT; i++) {
+        now += 200;
+        anna.say({ type: MsgType.STATE, state: state(phase() === Phase.RACE ? 1e5 : 0) });
+        rooms.tick();
+      }
+      expect(phase()).toBe(Phase.RESULT);
+    };
+    const wait = (s: number) => { for (let i = 0; i < s * 5; i++) { now += 200; rooms.tick(); } };
+
+    for (let r = 0; r < CRIT_TRACKS.length; r++) {
+      race();
+      const types = anna.got.map((m) => m.type);
+      expect(types.lastIndexOf(MsgType.CUP)).toBe(types.lastIndexOf(MsgType.RESULT) - 1);
+      const cup = anna.of(MsgType.CUP).at(-1)!;
+      expect(cup).toMatchObject({ round: r + 1, races: 4, over: r === 3 });
+      expect(cup.standings[0]).toEqual([1, CUP.points[0]! * (r + 1)]);
+      // the result stays (no new warm-up) until the next track
+      wait(CUP.resultS + CUP.standingsS - 1);
+      expect(phase()).toBe(Phase.RESULT);
+      wait(2);
+      const tracks = anna.of(MsgType.TRACK).map((m) => m.route);
+      if (r < 3) {
+        expect(tracks.at(-1)).toBe(CRIT_TRACKS[r + 1]);
+        expect(rooms.list()[0]!.route).toBe(CRIT_TRACKS[r + 1]);
+        expect(phase()).toBe(Phase.WARMUP);
+        // the new race has its own track: laps and lap length from it
+        expect(anna.of(MsgType.RACE).at(-1)!.race[3]).toBe(trackOf(CRIT_TRACKS[r + 1]!)!.crit!.laps);
+      } else {
+        expect(tracks.slice(-2)).toEqual([0, CRIT_TRACKS[0]]);
+      }
+    }
+  });
+});
+
+describe('cup race rooms on the host', () => {
+  it('shows the result with points, then the standings, and hands the next track to the cart', async () => {
+    const rooms = new Rooms();
+    const clock = { now: 0 };
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    const host = new Host(gpio, createMockBluetooth(), {
+      mock: true, now: () => clock.now,
+      group: { transport: loopbackTransport(rooms), name: () => 'Anna', lobby: async () => rooms.list(), invite: null },
+    });
+    const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+    host.start();
+    const got: Message[] = [];
+    let phase = 0;
+    let m = 0;
+    const frames = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        clock.now += 100;
+        for (const msg of cart.poll()) { got.push(msg); if (msg.type === H2C.RACE) phase = msg.payload[0]!; }
+        host.tick(clock.now);
+        rooms.tick(clock.now);
+        // the cart: on the line in the countdown, past the finish once racing
+        m = phase === Phase.RACE ? 1e5 : 0;
+        const raw = Math.round((m / 1000) * 65536);
+        for (let k = 0; k < 4; k++) gpio[PIN.DISTANCE + k] = (raw >>> (8 * k)) & 0xff;
+        for (let k = 0; k < 4; k++) await Promise.resolve();
+      }
+    };
+    const panel = () => String.fromCharCode(...got.filter((g) => g.type === H2C.PANEL).at(-1)!.payload.slice(1)).split('\n');
+    gpio[PIN.SCENE] = Scene.RIDING;
+    writeU16(gpio, PIN.RIDER_POWER, 250);
+    // NEW CUP RACE: public (1) + cup (8)
+    cart.send(C2H.ROOM, [RoomAction.JOIN, 4, 9, 0, ...[...'CUPBB'].map((c) => c.charCodeAt(0))]);
+    for (let i = 0; i < 60 * 10 && phase !== Phase.RESULT; i++) await frames(1);
+    expect(phase).toBe(Phase.RESULT);
+    await frames(20);
+    const result = panel();
+    expect(result[0]).toBe('race 1/4');
+    expect(result[1]).toBe(`*1. you +${CUP.points[0]}`);
+    await frames(CUP.resultS * 10);
+    expect(panel()[0]).toBe('cup 1/4');
+    expect(panel()[1]).toBe(`*1. you ${CUP.points[0]}`);
+    await frames(CUP.standingsS * 10 + 20);
+    expect(got.filter((g) => g.type === H2C.TRACK).map((g) => g.payload[0])).toEqual([CRIT_TRACKS[1]]);
+    expect(phase).toBe(Phase.WARMUP);
+  });
+});

@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Pseudo-3D road: curves, real hills and crests that hide the road and
+  riders behind them; sky, clouds and hills turn with the road.
+- Light moods (setting LIGHT): NOON, GOLDEN, DUSK, CLOUDY, NIGHT, or AUTO
+  by the clock (golden from 17:00, dusk from 19:00, night from 21:00 to
+  6:00). Only the scene is recoloured; the HUD stays as it is. At night
+  street lamps light the road every 20 m.
+- CUP VS BOTS (GROUP tab): the four crit tracks in a row against the same
+  seven bots, points per race (10-8-6-5-4-3-2-1), 3 lives (5th or worse
+  costs one and the race again), BOT LEVEL as the class; result and
+  standings between races, the cart changes the road (TRACK message).
+- Three crit tracks: LAKESIDE LOOP (flat), FOREST RING (rolling) and
+  QUARRY HILL (steep), each with its own roadside; ride them alone from
+  the route list (now scrolling, crit tracks marked) or as race rooms.
+- NEW CUP RACE (GROUP tab): a public cup room with people; the server
+  races the tracks in a row, scores them and changes the track for
+  everybody (no lives). zwoft-api 0.10.0: cup rooms (JOIN flag CUP,
+  messages CUP and TRACK, RULES bit 1), races on the new tracks.
+
+### Changed
+- Exported carts drop the functions they never call (300-530 tokens each).
+- The cart's routes and settings are data strings (about 170 tokens
+  less in every cart); item
+  boxes lie at 1/8, 3/8, 5/8 and 7/8 of a lap on every crit track.
+
 ## [0.12.1] - 2026-12-06
 
 ### Fixed

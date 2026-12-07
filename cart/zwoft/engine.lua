@@ -24,9 +24,6 @@ local function legs(x,y,k,q)
   rectfill(lx,b,lx+2*k-1,b+k-1,7)
  end
 end
--- roadside per route (sprites from pzwift):
--- 0 tree 1 house 2 rock 6 bush 7 flowers 8 fence
-local sc={split"0,0,6,7,0,1,6",split"1,8,1,6,8,7,1",split"2,0,2,6,0,2,7",split"0,6,7,8,0,6,8"}
 
 -- group rides loop the route
 local function grade(s)
@@ -93,12 +90,16 @@ local function hud_top(s,gr)
  A.text((gr>=0 and "+" or "")..flr(gr+.5).."%",44,6,gc(gr))
  local c=s.ge<13 and 34 or 50
  A.text(c.."X"..flr(c/(50/11)^((s.ge-1)/23)+.5),84,6,s.gf>0 and ACC or TXT,2)
- local h,lo,hi={},9,-9
- for i=0,40 do
-  local v=prof(r,(d+i*.025)/r.k%1)
-  h[i]=v lo=min(lo,v) hi=max(hi,v)
+ -- the next km: computed once a second
+ if s.hq!=s.dq or not s.hk then
+  s.hq=s.dq s.hk={} s.lo=9 local hi=-9
+  for i=0,40 do
+   local v=prof(r,(d+i*.025)/r.k%1)
+   s.hk[i]=v s.lo=min(s.lo,v) hi=max(hi,v)
+  end
+  s.hi=max(hi-s.lo,.05)
  end
- hi=max(hi-lo,.05)
+ local h,lo,hi=s.hk,s.lo,s.hi
  for i=0,39 do
   line(44+i,24,44+i,24-(h[i]-lo)/hi*9,gc((h[i+1]-h[i])*120*r.k*r.a))
  end
@@ -163,13 +164,34 @@ local function cu(r,m)
  local v=sin(m/150+r.f)
  return abs(v)>.4 and (v-sgn(v)*.4)*.25 or 0
 end
--- the road z metres ahead (clips what follows)
+-- the road z metres ahead (clips what follows):
+-- lerped between segments, no closure per call
 function at(d,z)
  local u=mid(0,z/4+sg.f,39.9)
  local a,b,t=sg[u\1],sg[u\1+1],u%1
  clip(0,0,128,b[5])
- local function l(j) return a[j]+(b[j]-a[j])*t end
- return l(1),l(2),l(3),l(4)
+ return a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,a[3]+(b[3]-a[3])*t,a[4]+(b[4]-a[4])*t
+end
+-- light moods (setting LIGHT, AUTO by the
+-- clock): the scene rows between the hud
+-- tiles get a second screen palette (the
+-- dark theme with dark, grass, hill, sub2,
+-- blu, onacc recoloured: road, sky, haze,
+-- clouds, curbs); text there keeps its own.
+-- noon, golden, dusk, cloudy, night
+local lm={"129,1,5,3,141,140,6,7,8,137,135,139,12,13,7,15","129,1,5,3,141,140,134,7,8,137,135,139,143,13,15,15","129,1,133,131,130,140,5,7,8,137,135,139,2,13,141,15","129,1,5,3,134,140,6,7,8,137,135,139,6,13,7,15","129,1,133,131,129,140,5,7,8,137,135,139,0,13,1,15"}
+-- scanlines with it (bits): rows 26-107
+-- (full hud), 26-127 (min), all (clean)
+local hm={"0,0,0,252,255,255,255,255,255,255,255,255,255,15,0,0","0,0,0,252,255,255,255,255,255,255,255,255,255,255,255,255","255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255"}
+local function mood(s)
+ -- auto: night to 6, noon to 17, golden to
+ -- 19, dusk to 21
+ local m=ui.get"light"
+ m=m>0 and m or split"5,5,5,5,5,5,1,1,1,1,1,1,1,1,1,1,1,2,2,3,3,5,5,5"[stat(93)+1]
+ s.mo=m
+ poke(0x5f5f,16)
+ poke(0x5f60,unpack(split(lm[m])))
+ poke(0x5f70,unpack(split(hm[s.hud+1])))
 end
 local hz={0x5050,0x5a5a}
 -- sky, clouds, hills: redrawn every 3rd frame
@@ -180,12 +202,12 @@ local function sky(s)
  -- haze: sky fades to cream towards the horizon
  for i=0,1 do
   fillp(hz[i+1]+.1)
-  rectfill(0,47+i*4,127,50+i*4,BLU|TXT<<4)
+  rectfill(0,47+i*4,127,50+i*4,BLU|ONACC<<4)
  end
  fillp()
  for i=0,4 do
   local x,y=(i*37-s.d*60-s.hd*.3-t()*.5)%170-20,30+i*7%13
-  circfill(x,y,3,TXT) circfill(x+5,y-2,4,TXT) circfill(x+10,y,3,TXT)
+  circfill(x,y,3,ONACC) circfill(x+5,y-2,4,ONACC) circfill(x+10,y,3,ONACC)
  end
  if not s.r.hh then
   s.r.hh={}
@@ -215,9 +237,11 @@ local function road(s)
    for v=max(y\1,0),top-1 do
     local t=mid(0,(v-y)/(q[1]-y),1)
     local c,h=cx+(q[3]-cx)*t,w+(q[4]-w)*t
-    line(0,v,127,v,GRASS)
-    line(c-h,v,c+h,v,m%2<1 and DARK or SUB2)
-    line(c-h,v,c-h+2,v,TXT) line(c+h-2,v,c+h,v,TXT)
+    -- rectfill beats line for spans; curbs
+    -- under the road: 3 calls a row
+    rectfill(0,v,127,v,GRASS)
+    rectfill(c-h,v,c+h,v,ONACC)
+    rectfill(c-h+2,v,c+h-2,v,m%2<1 and DARK or SUB2)
    end
    top=y
   end
@@ -227,13 +251,26 @@ local function road(s)
  for k=12,1,-1 do
   local y,p,cx,w=at(d,k*10-d%.01*1000)
   local i=flr(d*100)+k
-  local id=sc[Z.rs][i*3%7+1]
+  local id=ord(s.r.s,i*3%7+1)-97
   local sm=id>6
   local h=p*(sm and 30 or 36)
   local sw=h*18/(sm and 14 or 18)
   pal(2,0)
   sspr(sm and (id-7)*18 or id*18,sm and 50 or 32,18,sm and 14 or 18,cx+(i%2*2-1)*(w*1.2+sw/2+2)-sw/2,y-h,sw,h,i%2==0)
   pal(2,2)
+ end
+ -- night: a street lamp every 20 m on the
+ -- right, its light dithered on the road
+ if s.mo==5 then
+  for k=6,1,-1 do
+   local y,p,cx,w=at(d,k*20-d%.02*1000)
+   local x,h=cx+w+4*p,p*34
+   fillp(0x5a5a.8)
+   ovalfill(cx-w*.6,y-p*14,cx+w*.6,y+p*4,YEL)
+   fillp()
+   line(x,y,x,y-h,SUB2)
+   circfill(x-2*p,y-h,max(p*2,1),YEL)
+  end
  end
  -- the mode's things on the road
  if X.road then X.road(s,d) end
@@ -305,10 +342,10 @@ ui.use{p={
    -- no lane unless the race cart sets one
    poke(0x5f97,0)
    s.bl=100 s.av=0 s.wn=0 s.kj=0 s.el=0 s.mx=0
-   X.init(s)
+   X.init(s) mood(s)
   end,
   update=function(s)
-   if btnp(4) then s.hud=(s.hud+1)%3 end
+   if btnp(4) then s.hud=(s.hud+1)%3 mood(s) end
    if btnp(5) then s.pg=s.pg%3+1 end
    -- shift: click +/- or left/right (races:
    -- o + left/right, arrows switch lanes)
@@ -356,7 +393,7 @@ ui.use{p={
    end
    -- readouts refresh once per second
    if flr(s.et)!=s.dq then
-    s.dq=flr(s.et)
+    s.dq=flr(s.et) mood(s)
     s.dw=flr(s.sw) s.dv=flr(dk(s.v)) s.dh=flr(s.hr) s.de=flr(s.el)
     s.lb=board(s)
     s.da={s.dh,flr(s.av),flr(s.bl)}
@@ -405,7 +442,7 @@ ui.use{p={
   end},
  pause={
   modal=true,dark=true,
-  init=function(s,a) s.m=ui.menu(4) s.ride=a end,
+  init=function(s,a) s.m=ui.menu(4) s.ride=a poke(0x5f5f,0) end,
   update=function(s)
    ui.nav(s.m)
    br.ride(0,1,0,2)

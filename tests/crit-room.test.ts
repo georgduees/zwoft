@@ -124,7 +124,7 @@ describe('CRIT race rooms on the server', () => {
 
 describe('CRIT rules and tacks over the wire', () => {
   it('encodes RULES, TACKS and the JOIN flags', () => {
-    expect(decode(encode({ type: MsgType.RULES, real: true }))).toEqual({ type: MsgType.RULES, real: true });
+    expect(decode(encode({ type: MsgType.RULES, real: true }))).toEqual({ type: MsgType.RULES, real: true, cup: false });
     expect(decode(encode({ type: MsgType.TACKS, at: [0, 812, 4790] }))).toEqual({ type: MsgType.TACKS, at: [0, 812, 4790] });
     expect(decode(encode({ type: MsgType.TACKS, at: [] }))).toEqual({ type: MsgType.TACKS, at: [] });
     const j = decode(encode({ type: MsgType.JOIN, code: 'RACE2', route: 4, jersey: 1, public: false, real: true, name: 'A' }));
@@ -143,8 +143,8 @@ describe('CRIT rules and tacks over the wire', () => {
     };
     const a = join('ANNA', true);
     const b = join('BEN', false);
-    expect(a.of(MsgType.RULES)).toEqual([{ type: MsgType.RULES, real: true }]);
-    expect(b.of(MsgType.RULES)).toEqual([{ type: MsgType.RULES, real: true }]);
+    expect(a.of(MsgType.RULES)).toEqual([{ type: MsgType.RULES, real: true, cup: false }]);
+    expect(b.of(MsgType.RULES)).toEqual([{ type: MsgType.RULES, real: true, cup: false }]);
     const run = (s: number) => { for (let i = 0; i < s * 5; i++) { now += 200; rooms.tick(); } };
     run(CRIT.warmupS + CRIT.countdownS + 1);
     const race = rooms.rooms.get('RACE4')!.crit!.race;

@@ -17,7 +17,7 @@ import { site } from '../site.config.ts';
 import { Host, type DeviceInfo } from './host/host';
 import { parseRoomCode } from './host/room-code';
 import { Rooms } from '../server/rooms.mjs';
-import { CRIT_ROUTE } from '../server/crit-bots.mjs';
+import { CRIT_TRACKS } from '../server/tracks.mjs';
 import { cleanName } from '../server/protocol.mjs';
 import { loopbackTransport, webSocketTransport } from './net/transport';
 import { SimRiders } from './net/sim-riders';
@@ -278,7 +278,7 @@ const group = {
   invite: room,
   schedule: () => loadSchedule().catch(() => null),
   pen: () => penFor(host.profile.ftpW, host.profile.riderKg),
-  onJoin: (code: string, route: number) => { if (route !== CRIT_ROUTE) simRiders?.join(code, route); },
+  onJoin: (code: string, route: number) => { if (!CRIT_TRACKS.includes(route)) simRiders?.join(code, route); },
 };
 
 const host = new Host(gpio, bluetooth, {

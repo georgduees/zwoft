@@ -1,17 +1,21 @@
 // Group ride on the host side: turns the cart's ROOM messages into room
 // actions, sends our state ~5 times a second, writes the nearest riders
 // into the GPIO rider slots and works out the slipstream for the physics.
+// Cup rooms: the result with points, the standings CUP.resultS later, the
+// next track to the cart (H2C.TRACK); after the last race TRACK 0 ends the
+// ride and we leave the room (the server starts a new cup).
 
 import { occurrences, startRooms, type Schedule } from '../../server/events.mjs';
 import { Phase } from '../../server/crit.mjs';
+import { CUP } from '../../server/cup.mjs';
 import { StateFlag, laneFlags, laneOfFlags } from '../../server/protocol.mjs';
 import { laneWeight } from '../../server/rules/lanes.mjs';
 import { writeS16 } from '../bridge/live';
 import { H2C, NetStatus, PIN, RIDER_BYTES, RIDER_SLOTS, RiderFlag, RoomAction, Scene, cartLane, slotJersey, type Gpio } from '../bridge/layout';
-import { encodeText, type Mailbox } from '../bridge/mailbox';
+import { encodeText, type Sender } from '../bridge/mailbox';
 import { draftFactor } from '../physics/draft';
-import { RoomClient, type Peer } from '../net/room-client';
-import { panelPayload, resultLines } from './panel';
+import { RoomClient, type CupStanding, type Peer } from '../net/room-client';
+import { cupHead, cupResultLines, cupStandingsLines, panelPayload, resultLines } from './panel';
 import type { TransportFactory } from '../net/transport';
 
 export const SEND_EVERY_MS = 200;
@@ -91,9 +95,14 @@ export class GroupRide {
   private lastSent = -Infinity;
   /** the result panel is up */
   private resultUp = false;
+  /** cup rooms: the last scored race, and when to show its standings (ms) */
+  private cupScore: CupStanding | null = null;
+  private standingsAt: number | null = null;
+  /** the cup ended: no more tracks for the cart */
+  private cupOver = false;
   private readonly now: () => number;
 
-  constructor(private readonly gpio: Gpio, private readonly mailbox: Mailbox, private readonly options: GroupOptions) {
+  constructor(private readonly gpio: Gpio, private readonly mailbox: Sender, private readonly options: GroupOptions) {
     this.now = options.now ?? (() => performance.now());
     this.invite = options.invite ?? null;
     this.client = new RoomClient(options.transport, {
@@ -113,11 +122,29 @@ export class GroupRide {
       onRepair: (repair) => this.mailbox.send(H2C.REPAIR, repair),
       onResult: (ids) => {
         this.mailbox.send(H2C.RESULT, [Math.min(ids.length, 26), ...ids.slice(0, 26).map((id) => (id === this.client.id ? 0 : id))]);
-        this.mailbox.send(H2C.PANEL, panelPayload(resultLines(ids, this.client.id, (id) => this.client.peers.get(id)?.name ?? '?')));
+        const cup = this.client.cup ? this.cupScore : null;
+        if (cup) {
+          this.mailbox.send(H2C.PANEL, panelPayload(cupResultLines([`race ${cup.round}/${cup.races}`], ids, this.client.id, this.nameOf, (_, i) => CUP.points[i] ?? 0), 34));
+          this.standingsAt = this.now() + CUP.resultS * 1000;
+        } else this.mailbox.send(H2C.PANEL, panelPayload(resultLines(ids, this.client.id, this.nameOf)));
         this.resultUp = true;
+      },
+      onCup: (cup) => { this.cupScore = cup; },
+      onTrack: (route) => {
+        if (this.cupOver) return;
+        this.mailbox.send(H2C.PANEL, []);
+        this.resultUp = false;
+        this.standingsAt = null;
+        this.mailbox.send(H2C.TRACK, [route]);
+        if (route === 0) {
+          this.cupOver = true;
+          this.client.leave();
+        }
       },
     }, this.now);
   }
+
+  private readonly nameOf = (id: number): string => this.client.peers.get(id)?.name.toLowerCase() ?? '?';
 
   /** CRIT room: phase and your effects (0 elsewhere). */
   get racePhase(): number { return this.client.status === NetStatus.JOINED ? this.client.race?.[0] ?? 0 : 0; }
@@ -131,7 +158,9 @@ export class GroupRide {
     if (action === RoomAction.JOIN) {
       const code = String.fromCharCode(...payload.slice(4)).toUpperCase().trim();
       if (code === this.invite) this.invite = null;
-      this.client.join({ code, route, public: (pub & 1) === 1, real: (pub & 2) === 2, jersey, name: this.options.name() });
+      this.cupOver = false;
+      this.cupScore = null;
+      this.client.join({ code, route, public: (pub & 1) === 1, real: (pub & 2) === 2, cup: (pub & 8) === 8, jersey, name: this.options.name() });
     } else if (action === RoomAction.LEAVE) {
       this.client.leave();
     } else if (action === RoomAction.LOBBY) {
@@ -149,6 +178,13 @@ export class GroupRide {
   tick(now: number, me: MyState): void {
     const g = this.gpio;
     const c = this.client;
+    // cup rooms: from the race result to the standings
+    if (this.standingsAt !== null && now >= this.standingsAt && this.cupScore) {
+      this.standingsAt = null;
+      const cup = this.cupScore;
+      const place = cup.standings.findIndex(([id]) => id === c.id) + 1;
+      this.mailbox.send(H2C.PANEL, panelPayload(cupStandingsLines(cupHead(cup.round, cup.races, cup.over, place), cup.standings, c.id, this.nameOf), 34));
+    }
     g[PIN.NET] = c.status;
     g[PIN.PEERS] = Math.min(c.peers.size, 255);
     const myM = readDistanceM(g);

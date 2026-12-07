@@ -73,6 +73,11 @@ local function glist(s)
  -- crit against bots on the circuit
  add(l,{"CRIT VS BOTS","8 RIDERS",0,nil,4,1})
  add(l,{"NEW CRIT RACE","PUBLIC",1,nil,4})
+ -- the cup: the crit tracks in a row, from
+ -- the circuit on (crit 2)
+ add(l,{"CUP VS BOTS","4 RACES",0,nil,4,2})
+ -- a cup race room (flags: 1 public + 8 cup)
+ add(l,{"NEW CUP RACE","PUBLIC",9,nil,4})
  -- scheduled events: join from 30 min before
  for e in all(br.ev or {}) do
   local m=e[2]
@@ -111,9 +116,19 @@ ui.use{p={
  home={
   init=function(s)
    s.ts=ui.menu(#wks) s.gs=ui.menu(2) s.gl={} s.lq=0
-   -- restore last selection (slots 3 route, 4 tab, 8 workout)
-   Z.rs=mid(dget(3),1,#routes) Z.tab=mid(dget(4),1,4)
-   s.ts.s=mid(dget(8),1,#wks)
+   -- restore last selection (slots 59 route,
+   -- 60 tab, 61 workout: 40+ are the "set"
+   -- flags of settings 0-18, so these are free)
+   Z.rs=mid(dget(59),1,#routes) Z.tab=mid(dget(60),1,4)
+   s.ts.s=mid(dget(61),1,#wks)
+   -- up to 0.12 these sat in the slots of
+   -- height, bike and difficulty: a setting
+   -- off its range or step goes back to its
+   -- default
+   for d in all(ui.cfg) do
+    local v=dget(d[3])
+    if v<d[4] or v>d[5] or (v-d[4])%d[6]>0 then dset(40+d[3],0) end
+   end
   end,
   update=function(s)
    -- first boot of a visit with nothing paired: devices first
@@ -137,7 +152,7 @@ ui.use{p={
    if btnp(5) and ge and (ge[7] or 0)>30 then
     br.toast="opens 30 min before" br.tt=60
    elseif btnp(5) then
-    dset(4,Z.tab) dset(8,s.ts.s)
+    dset(60,Z.tab) dset(61,s.ts.s)
     Z.wk=Z.tab==2 and s.ts.s or 0
     Z.gc=nil Z.gj=nil Z.cr=nil
     if Z.tab==3 then
@@ -204,17 +219,21 @@ ui.use{p={
    end
    if btnp(4) then ui.back() end
    if btnp(5) then
-    dset(3,Z.rs)
+    dset(59,Z.rs)
     -- hand route, workout, room code and
     -- public flag to the ride cart
     ui.load((Z.cr==1 or routes[Z.rs].c) and "zwoft-race.p8" or "zwoft-ride.p8",Z.rs..","..Z.wk..","..(Z.gc or "")..","..(Z.gp or 0)..","..(Z.cr or 0))
    end
   end,
   draw=function(s)
-   T.screen(Z.gc and "ROOM #"..Z.gc or Z.cr and "CRIT VS BOTS" or "CHOOSE ROUTE",1,"O BACK")
-   O.list(routes,{s=Z.rs},3,15,122,10,1,function(r,x,y,w,h,f)
-    M.row(x,y,w,h,f,"pin",r.n,dd(r.k))
-   end)
+   T.screen(Z.gc and "ROOM #"..Z.gc or Z.cr==2 and "CUP VS BOTS" or Z.cr and "CRIT VS BOTS" or "CHOOSE ROUTE",1,"O BACK")
+   -- 4 rows fit: scroll with the selection;
+   -- crit tracks (races) with a bolt
+   local o=mid(0,Z.rs-4,#routes-4)
+   for i=1,4 do
+    local r=routes[i+o]
+    M.row(3,4+i*11,122,10,i+o==Z.rs,r.c and "bolt" or "pin",r.n,dd(r.k))
+   end
    M.card(3,59,122,41)
    chart(routes[Z.rs],8,64,112,32)
    M.button("START",3,103,122,14,true)

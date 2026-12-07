@@ -19,3 +19,23 @@ export function panelPayload(lines: string[], y = 42): number[] {
 export function resultLines(ids: number[], me: number, nameOf: (id: number) => string): string[] {
   return ids.slice(0, 16).map((id, i) => `${id === me ? '*' : ''}${i + 1}. ${id === me ? 'you' : nameOf(id)}`);
 }
+
+/** A cup race's finishing order with the points each place got (none: a life was lost). */
+export function cupResultLines(head: string[], ids: number[], me: number, nameOf: (id: number) => string, points: (id: number, i: number) => number): string[] {
+  return [...head, ...ids.slice(0, 8).map((id, i) => {
+    const p = points(id, i);
+    return `${id === me ? '*' : ''}${i + 1}. ${id === me ? 'you' : nameOf(id)}${p ? ` +${p}` : ''}`;
+  })];
+}
+
+/** Cup standings, best first: [id, points]. */
+export function cupStandingsLines(head: string, standings: [number, number][], me: number, nameOf: (id: number) => string): string[] {
+  return [head, ...standings.slice(0, 8).map(([id, p], i) => `${id === me ? '*' : ''}${i + 1}. ${id === me ? 'you' : nameOf(id)} ${p}`)];
+}
+
+/** The standings' first line: the round, or after the last race how you did. */
+export function cupHead(round: number, races: number, over: boolean, place: number, lost = false, lives = ''): string {
+  if (!over) return `cup ${round}/${races}${lives}`;
+  if (lost) return 'cup lost';
+  return place === 1 ? '*you win the cup!' : place ? `*cup: p${place}` : 'cup over';
+}

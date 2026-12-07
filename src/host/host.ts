@@ -359,10 +359,10 @@ export class Host {
         else if (kindIndex >= CONTROLLER_KIND) this.disconnectController(kindIndex - CONTROLLER_KIND);
         break;
       case C2H.CRIT:
-        if (payload[0] === CritAction.START) {
+        if (payload[0] === CritAction.START || payload[0] === CritAction.CUP) {
           this.companions.stop();
           this.itemFx = payload[1] !== 0;
-          this.crit.start(this.itemFx, payload[2] === 1, SKILLS[payload[3] ?? 1] ?? 'NORMAL');
+          this.crit.start(this.itemFx, payload[2] === 1, SKILLS[payload[3] ?? 1] ?? 'NORMAL', payload[0] === CritAction.CUP);
         } else if (payload[0] === CritAction.USE) {
           if (this.crit.active) this.crit.use();
           else this.group?.client.use();
