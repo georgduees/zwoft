@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Rubber band against bots (CRIT and CUP VS BOTS): the bots keep spots
+  around you, so you ride with the bunch instead of alone (at 160-340 W
+  alone 1-48 % of the race instead of 70-95 % at the edges). It moves
+  them on the road, not their watts; EASY waits for you, HARD chases you
+  down; off in the last 500 m.
+
 ### Added
 - Pseudo-3D road: curves, real hills and crests that hide the road and
   riders behind them; sky, clouds and hills turn with the road.

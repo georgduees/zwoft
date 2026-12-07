@@ -229,7 +229,9 @@ describe('CRIT on the host', () => {
     expect(panel[8]).toMatch(/^\*?sprint: \w+ \d+$/);
     expect(panel[9]).toMatch(/^\*?climb: \w+ \d+$/);
     expect(panel[place - 1]).toBe(`*${place}. you`);
-    expect(place).toBeLessThan(6); // at FTP and firing every item: ahead of the diesel and the hobby rider at least
+    // at FTP and firing every item, but no sprint: the rubber band keeps the bunch
+    // together, so even the hobby rider may come past in the last 500 m; not last
+    expect(place).toBeLessThan(8);
   });
 
   it('items reach your trainer only with ITEM FX on, capped', () => {

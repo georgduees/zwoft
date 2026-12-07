@@ -23,13 +23,16 @@ export const BOT_TYPES: Record<BotType, BotTypeInfo>;
 export interface BotProfile { name: string; jersey: number; type: BotType; kg: number; cm: number; ftpW: number }
 export const BOT_PROFILES: BotProfile[];
 export const RACE_EFFORT: number;
-export interface Skill { strength: number; react: [number, number]; tactic: number; dodge: number; rubber: number }
+export interface Skill { strength: number; react: [number, number]; tactic: number; dodge: number; rubber: { wait: number; chase: number } }
 export const SKILL: Record<'EASY' | 'NORMAL' | 'HARD', Skill>;
 export const SKILLS: string[];
+export const RUBBER: { spreadM: number; holdS: [number, number]; deadM: number; fullM: number; finalM: number };
 export const PEN_STRENGTH: Record<string, number>;
 export interface Bot extends BotProfile {
   id: number; label: string; cadence: number; body: Body; m: number; v: number; powerW: number; useAt: number | null;
   wPrimeJ: number; w: number; cracked: boolean; attackUntil: number; goAt: number; attack: string; gotAt?: number; clever?: boolean; throwFor?: number;
+  /** rubber band: push towards its spot around you (1 = none), the spot (m from you) and until when */
+  band?: number; spot?: number; spotUntil?: number;
 }
 export function botPower(b: Bot, gradePct: number, left: number, phase: number, finished: boolean): number;
 
@@ -37,7 +40,7 @@ export class CritBots {
   constructor(race: CritRace, options?: { id0?: number; strength?: number; skill?: string; rubber?: boolean; seed?: number });
   strength: number;
   skill: Skill;
-  rubber: number;
+  rubber: { wait: number; chase: number } | null;
   random: () => number;
   racePower(b: Bot, grade: number, humans: number[], wave: number): number;
   race: CritRace;
