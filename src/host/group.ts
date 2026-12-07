@@ -16,7 +16,7 @@ import { encodeText, type Sender } from '../bridge/mailbox';
 import { draftFactor } from '../physics/draft';
 import { RoomClient, type CupStanding, type Peer } from '../net/room-client';
 import { PrimeTally } from './primes';
-import { JERSEYS, cupHead, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
+import { JERSEYS, PANEL_LINES, cupHead, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
 import type { TransportFactory } from '../net/transport';
 
 export const SEND_EVERY_MS = 200;
@@ -139,7 +139,11 @@ export class GroupRide {
         if (cup) {
           this.mailbox.send(H2C.PANEL, panelPayload([...cupResultLines([`race ${cup.round}/${cup.races}`], ids, this.client.id, this.nameOf, (_, i) => CUP.points[i] ?? 0), ...this.primeLines()], 30));
           this.standingsAt = this.now() + CUP.resultS * 1000;
-        } else this.mailbox.send(H2C.PANEL, panelPayload([...resultLines(ids, this.client.id, this.nameOf), ...this.primeLines()]));
+        } else {
+          // the order shortened so the sprint and climb lines still fit
+          const primes = this.primeLines();
+          this.mailbox.send(H2C.PANEL, panelPayload([...resultLines(ids, this.client.id, this.nameOf, PANEL_LINES - primes.length), ...primes]));
+        }
         this.resultUp = true;
       },
       onCup: (cup) => { this.cupScore = cup; },

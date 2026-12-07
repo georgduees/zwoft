@@ -49,6 +49,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   less in every cart); item
   boxes lie at 1/8, 3/8, 5/8 and 7/8 of a lap on every crit track.
 
+### Fixed
+- Distances round instead of cutting off: CRIT CIRCUIT shows 1.6 km, not
+  1.5 km (fixed-point 1.6 is 1.59998).
+- Result and cup panels fit the cart's tile: long names are cut
+  (`ALEXAND.`), a long room result is shortened so the sprint and climb
+  lines stay and you are always in it, and a panel too tall for the
+  screen moves up instead of running off it.
+
 ## [0.12.3] - 2026-12-07
 
 ### Fixed

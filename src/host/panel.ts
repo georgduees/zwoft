@@ -4,9 +4,17 @@
 
 import { encodeText } from '../bridge/mailbox';
 
-/** PANEL payload: top y, then the lines separated by '\n' (empty payload: hide). */
+/** Panels stay between the top HUD row and the screen's bottom. */
+const PANEL_TOP = 26;
+const PANEL_BOTTOM = 127;
+
+/** PANEL payload: top y, then the lines separated by '\n' (empty payload: hide). The cart's
+ * tile is 4 + 6 per line high: a panel too tall for y moves up (not over the top HUD row at
+ * 26) and what still does not fit is cut. */
 export function panelPayload(lines: string[], y = 42): number[] {
   if (!lines.length) return [];
+  lines = lines.slice(0, PANEL_LINES);
+  y = Math.max(PANEL_TOP, Math.min(y, PANEL_BOTTOM - 4 - lines.length * 6));
   const out = [y];
   lines.forEach((line, i) => {
     if (i) out.push(10);
@@ -15,9 +23,24 @@ export function panelPayload(lines: string[], y = 42): number[] {
   return out;
 }
 
-/** The finishing order as panel lines, you highlighted. */
-export function resultLines(ids: number[], me: number, nameOf: (id: number) => string): string[] {
-  return ids.slice(0, 16).map((id, i) => `${id === me ? '*' : ''}${i + 1}. ${id === me ? 'you' : nameOf(id)}`);
+/** Characters a panel line holds (the cart's tile: 64 px of 4 px letters, the 16th touches the border). */
+export const PANEL_W = 15;
+/** Lines a panel holds (from the top HUD row down). */
+export const PANEL_LINES = Math.floor((PANEL_BOTTOM - PANEL_TOP - 4) / 6);
+
+/** A panel line around a name, the name cut ('ann.') so the line fits; '*' (highlight) is not drawn. */
+export function fit(star: boolean, pre: string, name: string, post = ''): string {
+  const room = Math.max(2, PANEL_W - pre.length - post.length);
+  return `${star ? '*' : ''}${pre}${name.length > room ? `${name.slice(0, room - 1)}.` : name}${post}`;
+}
+
+/** The finishing order as panel lines, you highlighted; at most `max`, and you always in them (last, if you placed further back). */
+export function resultLines(ids: number[], me: number, nameOf: (id: number) => string, max = PANEL_LINES): string[] {
+  const line = (id: number, i: number) => fit(id === me, `${i + 1}. `, id === me ? 'you' : nameOf(id));
+  const out = ids.slice(0, max).map(line);
+  const mine = ids.indexOf(me);
+  if (mine >= max && max > 0) out[max - 1] = line(me, mine);
+  return out;
 }
 
 /** Sprint and climb winners under a result ('sprint: bolt 8'), or a cup's jerseys with their names (JERSEYS: 'green: bolt 13'). */
@@ -25,12 +48,12 @@ export function primeLines(leaders: { sprint: [number, number] | null; climb: [n
   const out: string[] = [];
   for (const type of ['sprint', 'climb'] as const) {
     const l = leaders[type];
-    if (l) out.push(`${l[0] === me ? '*' : ''}${names[type]}: ${l[0] === me ? 'you' : nameOf(l[0])} ${l[1]}`);
+    if (l) out.push(fit(l[0] === me, `${names[type]}: `, l[0] === me ? 'you' : nameOf(l[0]), ` ${l[1]}`));
   }
   return out;
 }
 
-/** The cup's jerseys: green for the sprints, dots for the climbs (short: the panel is 17 characters wide). */
+/** The cup's jerseys: green for the sprints, dots for the climbs (short: a panel line holds PANEL_W characters). */
 export const JERSEYS = { sprint: 'green', climb: 'dots' };
 
 /** A prime as a toast: yours with the points, otherwise only who won it. */
@@ -44,13 +67,13 @@ export function primeToast(type: string, id: number, place: number, points: numb
 export function cupResultLines(head: string[], ids: number[], me: number, nameOf: (id: number) => string, points: (id: number, i: number) => number): string[] {
   return [...head, ...ids.slice(0, 8).map((id, i) => {
     const p = points(id, i);
-    return `${id === me ? '*' : ''}${i + 1}. ${id === me ? 'you' : nameOf(id)}${p ? ` +${p}` : ''}`;
+    return fit(id === me, `${i + 1}. `, id === me ? 'you' : nameOf(id), p ? ` +${p}` : '');
   })];
 }
 
 /** Cup standings, best first: [id, points]. */
 export function cupStandingsLines(head: string, standings: [number, number][], me: number, nameOf: (id: number) => string): string[] {
-  return [head, ...standings.slice(0, 8).map(([id, p], i) => `${id === me ? '*' : ''}${i + 1}. ${id === me ? 'you' : nameOf(id)} ${p}`)];
+  return [head, ...standings.slice(0, 8).map(([id, p], i) => fit(id === me, `${i + 1}. `, id === me ? 'you' : nameOf(id), ` ${p}`))];
 }
 
 /** The standings' first line: the round, or after the last race how you did. */

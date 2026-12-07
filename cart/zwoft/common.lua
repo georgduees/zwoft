@@ -25,7 +25,7 @@ local function xpf() return (dget(16)%ZK.xpl)/ZK.xpl end
 -- distance units (setting UNIT: 0 km, 1 mi)
 local function dk(km) return ui.get"unit"==1 and km*ZK.mi or km end
 local function du() return ui.get"unit"==1 and "MI" or "KM" end
-local function dd(km) return flr(dk(km)*10)/10 ..du() end
+local function dd(km) return flr(dk(km)*10+.5)/10 ..du() end
 local function zr(r)
  return r<.55 and 1 or r<.76 and 2 or r<.91 and 3 or r<1.06 and 4 or r<1.21 and 5 or 6
 end
