@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-07
+
+### Fixed
+- The browser test for pushing holds the key until the push starts and
+  checks it then (it failed on busy runners: fewer than 30 cart frames
+  in 800 ms, and the bot drifted out of reach before the check).
+
 ## [0.12.2] - 2026-12-07
 
 ### Fixed
