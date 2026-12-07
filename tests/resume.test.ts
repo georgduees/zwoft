@@ -100,6 +100,37 @@ describe('a dropped connection in a race', () => {
   });
 });
 
+describe('a dropped connection on a group ride', () => {
+  it('keeps the rider riding on and gives the seat back on RESUME; lets them go after AWAY_S', () => {
+    let now = 0;
+    const rooms = new Rooms({ now: () => now });
+    const join = (name: string, resume = false) => {
+      const c = new FakeConn();
+      rooms.attach(c);
+      c.say({ type: MsgType.JOIN, code: 'K7F2Q', route: 1, jersey: 3, public: false, name, resume });
+      return c;
+    };
+    const run = (s: number) => { for (let i = 0; i < s * 5; i++) { now += 200; rooms.tick(); } };
+    const anna = join('ANNA');
+    let ben = join('BEN');
+    const benId = ben.of(MsgType.WELCOME)[0]!.id;
+    anna.say({ type: MsgType.STATE, state: state(100) });
+    ben.say({ type: MsgType.STATE, state: state(100) });
+    ben.close();
+    run(10);
+    expect(anna.of(MsgType.GONE)).toEqual([]);
+    const seen = anna.of(MsgType.PEER_STATE).filter((p) => p.id === benId).at(-1)!;
+    expect(seen.state.distanceM).toBeGreaterThan(190); // rode on at 36 km/h
+    ben = join('BEN', true);
+    expect(ben.of(MsgType.WELCOME)[0]!.id).toBe(benId);
+    expect(anna.of(MsgType.PEER).filter((p) => p.name === 'BEN')).toHaveLength(1);
+    // gone for good: GONE after AWAY_S
+    ben.close();
+    run(AWAY_S + 1);
+    expect(anna.of(MsgType.GONE).map((g) => g.id)).toEqual([benId]);
+  });
+});
+
 describe('the room client', () => {
   it('asks for its seat back when it reconnects, not on its first join', async () => {
     const joins: NetMessage[] = [];

@@ -31,7 +31,7 @@ export const MAX_WATCHERS = 100;
 
 const validCode = (code) => code.length >= 5 && code.length <= 6 && [...code].every((c) => ROOM_ALPHABET.includes(c));
 
-/** a rider whose connection dropped in a race rides on this long (s) and can resume */
+/** a rider whose connection dropped (group ride or race) rides on this long (s) and can resume */
 export const AWAY_S = 60;
 /** where an away rider's messages go */
 const OFFLINE = { send() {}, close() {} };
@@ -172,7 +172,13 @@ export class Rooms {
   tick(now = this.now()) {
     for (const room of this.rooms.values()) {
       const c = room.crit;
-      if (!c) continue;
+      if (!c) {
+        // group rides: riders whose connection dropped ride on, or leave
+        const dt = Math.min(Math.max((now - (room.last ?? now)) / 1000, 0), 0.5);
+        room.last = now;
+        this.stepAway(room, dt, now);
+        continue;
+      }
       const dt = Math.min(Math.max((now - c.last) / 1000, 0), 0.5);
       c.last = now;
       const { race, bots } = c;
@@ -282,12 +288,14 @@ export class Rooms {
     for (const w of rider.room.watchers) w.conn.send(bytes);
   }
 
-  /** A connection closed. In a race the rider stays AWAY_S as if still riding (a bot at the
-   * last speed, nobody sees them go) and can resume; otherwise they leave. */
+  /** A connection closed. On a group ride, or in a race they are still racing in, the rider
+   * stays AWAY_S as if still riding (at the last speed, nobody sees them go) and can resume;
+   * otherwise (warm-up, result, spectators) they leave. */
   drop(rider) {
     const room = rider.room;
     const r = room?.crit?.race.riders.get(rider.id);
-    if (!room || rider.watch || !r || room.crit.race.phase !== Phase.RACE || !r.racing || r.finished !== null) {
+    const racing = !!r && room.crit.race.phase === Phase.RACE && r.racing && r.finished === null;
+    if (!room || rider.watch || (room.crit && !racing)) {
       this.leave(rider);
       return;
     }
@@ -325,7 +333,8 @@ export class Rooms {
     for (const r of [...room.riders.values()]) {
       if (!r.away) continue;
       const racer = room.crit?.race.riders.get(r.id);
-      if (now - r.away.since > AWAY_S * 1000 || !racer || racer.finished !== null || room.crit.race.phase !== Phase.RACE) {
+      const raceOver = room.crit && (!racer || racer.finished !== null || room.crit.race.phase !== Phase.RACE);
+      if (now - r.away.since > AWAY_S * 1000 || raceOver) {
         this.leave(r);
         continue;
       }

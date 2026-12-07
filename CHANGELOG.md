@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keeps you racing at your last speed for up to 60 s, and the page's
   automatic reconnect gets your seat back (zwoft-api 0.11.0, JOIN flag
   RESUME). Before, you came back as a new rider waiting for the next race.
+  On group rides the others no longer see you leave and join again
+  (zwoft-api 0.11.1).
 
 ## [0.14.0] - 2026-12-07
 

@@ -51,9 +51,10 @@ while somebody is in it.
   cup room. No lives with people.
 - **Primes**: PRIME (sprint/climb, rider id, place, points) to everybody,
   spectators too, when someone crosses a sprint or climb in the points.
-- **Dropped connections** (since zwoft-api 0.11.0): if a rider's
-  connection closes during a race they are still racing in, they stay
-  60 s (`AWAY_S`), riding on at their last speed; nobody sees them go.
+- **Dropped connections** (since zwoft-api 0.11.0; group rides since
+  0.11.1): if a rider's connection closes without LEAVE on a group ride,
+  or during a race they are still racing in, they stay 60 s (`AWAY_S`),
+  riding on at their last speed; nobody sees them go.
   The same page reconnecting sends JOIN with the RESUME flag (bit 4) and
   gets its seat back (same id, matched by name and jersey), still in the
   race. Without a return, or outside a race, they leave as before (GONE).

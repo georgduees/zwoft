@@ -58,9 +58,9 @@ describe('spectators', () => {
     w.say({ type: MsgType.STATE, state: state(9999) });
     expect(a.of(MsgType.PEER_STATE).every((p) => p.state.distanceM !== 9999)).toBe(true);
     expect(rooms.info('WATCH2')).toMatchObject({ riders: 2, watching: 1 });
-    b.close();
+    b.say({ type: MsgType.LEAVE });
     expect(w.of(MsgType.GONE).map((g) => g.id)).toEqual([2]);
-    a.close();
+    a.say({ type: MsgType.LEAVE });
     expect(w.of(MsgType.ERROR).at(-1)?.code).toBe(ErrorCode.NOT_FOUND); // the room ended
     expect(rooms.rooms.size).toBe(0);
   });
