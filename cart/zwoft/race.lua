@@ -12,9 +12,10 @@ local fxn=split"TURBO!,9,FLAT!,8,SHIELD,12,DRAFT!,11,HEADWIND,6,BOOST!,11,PUSHIN
 -- {phase,left,lap,
 -- laps,place,field,item,fx}, 10 tacks,
 -- 12 pull {bank %,towing}, 13 repair {flat %
--- (255 none),tubes,can throw}, 14 panel {top
+-- (255 none),tubes,can throw; 2 feed zone}, 14 panel {top
 -- y,lines; '*' first = highlight}, 15 track
--- {route; 0 = the cup is over}
+-- {route; 0 = the cup is over}, 16 energy
+-- {%,bottles,bars,flags: 1 cracked}
 function br.h(t,b)
  br[t]=b
  if t==14 then br.pn=#b>0 and {b[1],split(txt(b,2),"\n",false)} end
@@ -68,6 +69,9 @@ X={
   -- likewise (host sends 6 tap, 7 hold)
   local h=hold(s,3)
   if h==1 then act(s) elseif h then br.send(8,{7}) end
+  -- x: tap = a bottle, hold .5 s = a bar
+  h=hold(s,5)
+  if h then br.send(8,{9,h-1}) end
   if br.key(6) then act(s) end
   if br.key(7) then br.send(8,{7}) end
  end,
@@ -138,6 +142,13 @@ X={
     bar(94,pl[1],GRN)
     if pl[2]>0 then A.text("TOW "..pl[2],2,87,GRN) end
    end
+   -- energy (red: cracked), bottles B and
+   -- bars (food) F
+   local e=br[16]
+   if ph==3 and e then
+    bar(97,e[1],e[4]&1>0 and RED or YEL)
+    A.text(e[2].."B"..e[3].."F",40,95,SUB)
+   end
    -- flat: pump timing; passing one: tube throw
    local rp=br[13]
    s.tq=0
@@ -146,7 +157,7 @@ X={
     tile(32,44,64,20)
     rectfill(36,55,92,59,SUB2) rectfill(57,55,71,59,GRN) rectfill(62,55,66,59,ACC)
     line(x,53,x,61,TXT)
-    A.text(f and "PUMP V "..rp[1].."%" or "TUBE! V",36,47,f and RED or GRN)
+    A.text(f and "PUMP V "..rp[1].."%" or rp[3]>1 and "FOOD! V" or "TUBE! V",36,47,f and RED or GRN)
     s.tq=abs(x-64)<3 and 2 or abs(x-64)<7 and 1 or 0
    end
    if s.tw and t()%.4<.25 then A.text("TACKS! \139\145",64,56,RED,1) end

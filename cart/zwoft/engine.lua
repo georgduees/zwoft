@@ -346,7 +346,8 @@ ui.use{p={
   end,
   update=function(s)
    if btnp(4) then s.hud=(s.hud+1)%3 mood(s) end
-   if btnp(5) then s.pg=s.pg%3+1 end
+   -- x: data slot pages (races: eat/drink)
+   if btnp(5) and not X.ln then s.pg=s.pg%3+1 end
    -- shift: click +/- or left/right (races:
    -- o + left/right, arrows switch lanes)
    local k=not X.ln or btn(4)

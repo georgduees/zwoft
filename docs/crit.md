@@ -147,6 +147,31 @@ two bits of their u16 (metres + lane × 16384); GPIO pin 23 is your lane
 + 1 (cart → host), the rider slots carry lane + 1 in bits 6-7 of the
 jersey byte.
 
+## ENERGY and food
+
+People ride with the same W′ as the bots (`src/host/energy.ts`), relative
+to their own FTP, so it is the same in ARCADE and REAL: 18 kJ at the
+reference FTP (about a puncheur's), draining above FTP, refilling below
+(faster the emptier it is). Under 12 % you are **cracked**: the game
+counts at most 85 % of your FTP until 40 % is back. Only the game speed:
+the trainer never gets harder. Outside the race it only refills.
+
+Every race starts full, with **2 bottles** and **2 bars**: ❎ (the
+Click's A) tapped drinks a bottle (+2.5 kJ in 3 s: quick, little), held
+half a second eats a bar (+7 kJ over 20 s: slow, a lot). In races ❎ no
+longer pages the data slot. The HUD shows the bar under the PULL bar
+(yellow, red when cracked) and the kit as `2B2F` (bottles, food).
+Bots do not eat; they have their W′ and ride by it. Your host runs this
+for you alone, against bots and in rooms alike (H2C ENERGY, C2H CRIT 9).
+
+**Feed zone:** once a lap from the second, on the flattest 60 m of the
+track (`feedZoneM` in `server/tracks.mjs`), a musette is held out. From
+25 m before to 5 m after, the timing bar shows `FOOD! V`: ⬇️ or the
+Click's Z in the green zone grabs it (a bottle and a bar more, at most
+2 of each), outside it the musette drops; ride past and it is gone. The
+host shows it with the REPAIR message (flag 2) and takes that press as
+the grab, so the cart needs no new message.
+
 ## PULL and BOOST
 
 Slipstream is physics: the rider on a wheel (up to 4 m) needs fewer watts
