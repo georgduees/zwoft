@@ -104,4 +104,13 @@ describe('ENERGY on the host', () => {
     // (slipstream and the start of the fresh 20 s make it less than the watts say)
     expect(fresh).toBeGreaterThan(cracked * 1.08);
   });
+
+  it('the musette adds a bottle and a bar up to the starting kit and says what it added', () => {
+    const e = new Energy();
+    e.reset();
+    expect(e.refill()).toEqual({ bottle: false, bar: false });
+    expect(e.take(Food.BOTTLE)).toBe(true);
+    expect(e.refill()).toEqual({ bottle: true, bar: false });
+    expect([e.bottles, e.bars]).toEqual([ENERGY.bottles, ENERGY.bars]);
+  });
 });

@@ -63,9 +63,13 @@ export class Energy {
   }
 
   /** The musette: a bottle and a bar more, at most the starting kit. */
-  refill(): void {
-    this.bottles = Math.min(ENERGY.bottles, this.bottles + 1);
-    this.bars = Math.min(ENERGY.bars, this.bars + 1);
+  /** The musette: a bottle and a bar, up to the starting kit. Returns what was added. */
+  refill(): { bottle: boolean; bar: boolean } {
+    const bottle = this.bottles < ENERGY.bottles;
+    const bar = this.bars < ENERGY.bars;
+    if (bottle) this.bottles++;
+    if (bar) this.bars++;
+    return { bottle, bar };
   }
 
   /** Takes a bottle or a bar if you have one; false if not. */
