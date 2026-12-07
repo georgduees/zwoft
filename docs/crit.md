@@ -40,6 +40,35 @@ CRIT CIRCUIT, 1.6 km with two short climbs, 3 laps, field of 8.
 - Joining during a race (stage 2): warm-up without items and outside the
   result until the next start.
 
+## Cup
+
+**CUP VS BOTS** (GROUP tab): the four crit tracks in a row, each raced
+once against the same seven bots: CRIT CIRCUIT (1.6 km, 3 laps), LAKESIDE
+LOOP (1.2 km, flat, 4 laps), FOREST RING (2 km, rolling, 3 laps) and
+QUARRY HILL (1.4 km, steep, 3 laps). Item boxes lie at 1/8, 3/8, 5/8 and
+7/8 of every lap. The idea is the grand prix of kart racers; own rules and
+code (`server/cup.mjs`, run by `src/host/crit.ts`).
+
+- **Points** per race: 10, 8, 6, 5, 4, 3, 2, 1. Ties in the standings go
+  to the better place in the last race.
+- **Lives**: 3. Finishing 5th or worse costs one and the race is ridden
+  again, without points; with none left the cup is lost.
+- **Class**: the setting BOT LEVEL (EASY, NORMAL, HARD).
+- Between races the result with the points shows for 8 s, then the
+  standings for 8 s; then the next track (H2C TRACK, the cart changes the
+  road) with a new warm-up. After the last race the standings say how you
+  did (`you win the cup!`, `cup: p3`, `cup lost`) and the ride goes on to
+  its summary (TRACK 0).
+
+**NEW CUP RACE** (GROUP tab): the same cup with people in a public room;
+the server referees, scores and changes the track for everybody
+([server.md](server.md)). Points and standings as against bots, but no
+lives: everybody races every track. Whoever joins later races from the
+current track on. After the last race the ride ends for everybody in it.
+
+The new tracks can also be ridden alone from the route list (the bolt
+marks a crit track) and opened as race rooms.
+
 ## Fairness ARCADE or REAL
 
 Setting CRIT FAIR (OPTIONS):
@@ -85,6 +114,10 @@ light. Everybody starts with one spare tube.
   and he gets a tube (a patch job becomes a tube job, +10 %), you get
   500 J of PULL bank and ride on; miss and the tube is lost.
 - SHIELD still fixes a flat at once (roadside service).
+- **Service motorbike:** whoever rode 45 s without a spare tube (used or
+  thrown) gets a new one from the neutral motorbike (`moto: a spare
+  tube`); bots too. No item box needed, and no new message: the tube
+  count in REPAIR goes up.
 
 Bots stop, pump on their level's skill and sometimes throw a tube (more
 often on EASY: good sports).
@@ -117,6 +150,48 @@ Wire: state flags bits 1-2 = lane + 1; tacks carry the lane in the top
 two bits of their u16 (metres + lane × 16384); GPIO pin 23 is your lane
 + 1 (cart → host), the rider slots carry lane + 1 in bits 6-7 of the
 jersey byte.
+
+## ENERGY and food
+
+People ride with the same W′ as the bots (`src/host/energy.ts`), relative
+to their own FTP, so it is the same in ARCADE and REAL: 18 kJ at the
+reference FTP (about a puncheur's), draining above FTP, refilling below
+(faster the emptier it is). Under 12 % you are **cracked**: the game
+counts at most 85 % of your FTP until 40 % is back. Only the game speed:
+the trainer never gets harder. Outside the race it only refills.
+
+Every race starts full, with **2 bottles** and **2 bars**: ❎ (the
+Click's A) tapped drinks a bottle (+2.5 kJ in 3 s: quick, little), held
+half a second eats a bar (+7 kJ over 20 s: slow, a lot). In races ❎ no
+longer pages the data slot. The HUD shows the bar under the PULL bar
+(yellow, red when cracked) and the kit as `2B2F` (bottles, food).
+Bots do not eat; they have their W′ and ride by it. Your host runs this
+for you alone, against bots and in rooms alike (H2C ENERGY, C2H CRIT 9).
+
+**Feed zone:** once a lap from the second, on the flattest 60 m of the
+track (`feedZoneM` in `server/tracks.mjs`), a musette is held out. From
+25 m before to 5 m after, the timing bar shows `FOOD! V`: ⬇️ or the
+Click's Z in the green zone grabs it (a bottle and a bar more, at most
+2 of each), outside it the musette drops; ride past and it is gone. The
+host shows it with the REPAIR message (flag 2) and takes that press as
+the grab, so the cart needs no new message.
+
+## Sprint and climb
+
+Every race has an intermediate **sprint** across the line at the end of
+lap ⌊laps/2⌋ (the circuit: after lap 1) and, on a track that gets 3 %
+steep or more, a **climb** at the top of the lap in the second-to-last
+lap (not on LAKESIDE LOOP). The first three across score 5, 3 and 1;
+your points are a toast (`sprint: 1st +5`), the winners of others too
+(`bolt takes the sprint`). The result names the best of each
+(`sprint: bolt 8`, `climb: pixie 5`), the spectator page shows the
+leaders live. Sprinters and puncheurs go for the sprint from 300 m out,
+climbers for the top from 400 m (`server/rules/primes.mjs`; rooms send
+PRIME).
+
+In a cup the points add up over its races (a race ridden again after a
+lost life does not count): the standings name the jersey holders,
+**green** for the sprints and **dots** for the climbs (`green: bolt 13`).
 
 ## PULL and BOOST
 

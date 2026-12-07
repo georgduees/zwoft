@@ -4,11 +4,13 @@ Z={rs=1,tab=1,wk=0}
 -- tunables: xp per level, weekly goal km, hr rest/max,
 -- secs per workout minute, km->mi
 ZK={xpl=500,goal=120,hr0=95,hrm=190,wm=60,mi=.621}
-local routes={
- {n="PIXEL PARK LOOP",k=12.3,a=1,f=.9},
- {n="HARBOR FLATS",k=20,a=.25,f=.5},
- {n="SUMMIT STEPS",k=6.5,a=2.2,f=.35},
- {n="CRIT CIRCUIT",k=1.6,a=.6,f=2,c=1}}
+-- routes (server/tracks.mjs): name, km,
+-- hilliness, waviness, crit (raced in the
+-- race cart), roadside every 10 m as letters
+-- (a tree, b house, c rock, g bush, h flowers,
+-- i fence: sprites from pzwift)
+local routes,rd={},split"PIXEL PARK LOOP,12.3,1,.9,0,aaghabg,HARBOR FLATS,20,.25,.5,0,bibgihb,SUMMIT STEPS,6.5,2.2,.35,0,cacgach,CRIT CIRCUIT,1.6,.6,2,1,aghiagi,LAKESIDE LOOP,1.2,.2,1,1,bihbgib,FOREST RING,2,.7,1.5,1,agaahag,QUARRY HILL,1.4,1.2,1,1,ccgcacg"
+for i=1,#rd,6 do add(routes,{n=rd[i],k=rd[i+1],a=rd[i+2],f=rd[i+3],c=rd[i+4]>0,s=rd[i+5]}) end
 -- workouts: name,"minutes,%ftp,..."
 local wks={
  {"4X10 SWEETSPOT","10,55,10,90,5,50,10,90,5,50,10,90,5,50,10,90,5,50"},
@@ -23,7 +25,7 @@ local function xpf() return (dget(16)%ZK.xpl)/ZK.xpl end
 -- distance units (setting UNIT: 0 km, 1 mi)
 local function dk(km) return ui.get"unit"==1 and km*ZK.mi or km end
 local function du() return ui.get"unit"==1 and "MI" or "KM" end
-local function dd(km) return flr(dk(km)*10)/10 ..du() end
+local function dd(km) return flr(dk(km)*10+.5)/10 ..du() end
 local function zr(r)
  return r<.55 and 1 or r<.76 and 2 or r<.91 and 3 or r<1.06 and 4 or r<1.21 and 5 or 6
 end
@@ -59,21 +61,13 @@ local function chart(r,x,y,w,h,pos)
  end
 end
 
-ui.use{
- cfg={
-  {"ftp","FTP",2,50,600,5,250,nil,"bolt"},
-  {"kg","WEIGHT",1,40,150,1,75,nil,"user"},
-  {"cm","HEIGHT CM",3,140,210,1,178,nil,"user"},
-  {"bike","BIKE KG",4,5,20,1,8,nil,"gear"},
-  {"diff","DIFFICULTY %",8,0,100,10,50,nil,"gear"},
-  {"hud","HUD",6,0,2,1,0,{"FULL","MIN","CLEAN"},"screen"},
-  {"snap","SNAPSHOT",15,0,3,1,2,{"OFF","10S","30S","60S"},"screen"},
-  {"bots","COMPANIONS",10,0,1,1,1,{"OFF","ON"},"user"},
-  {"ifx","ITEM FX",0,0,1,1,1,{"OFF","ON"},"bolt"},
-  {"fair","CRIT FAIR",12,0,1,1,0,{"ARCADE","REAL"},"bolt"},
-  {"blv","BOT LEVEL",17,0,2,1,1,{"EASY","NORMAL","HARD"},"user"},
-  {"jer","JERSEY",9,0,6,1,0,{"ORANGE","BLUE","RED","GREEN","YELLOW","PINK","WHITE"},"user"},
-  {"unit","UNIT",5,0,1,1,0,{"KM","MI"},"ruler"},
-  {"mode","TRAINER",11,0,1,1,0,{"ERG","SIM"},"gear"},
-  {"autop","AUTOPAUSE",13,0,1,1,1,{"OFF","ON"},"pause"},
-  {"music","SOUND",14,0,1,1,1,{"OFF","ON"},"note"}}}
+-- settings: key,name,save slot,lo,hi,step,
+-- default,labels (| between, none: empty),
+-- icon; one string, one def per ';'
+local cf={}
+for l in all(split("ftp,FTP,2,50,600,5,250,,bolt;kg,WEIGHT,1,40,150,1,75,,user;cm,HEIGHT CM,3,140,210,1,178,,user;bike,BIKE KG,4,5,20,1,8,,gear;diff,DIFFICULTY %,8,0,100,10,50,,gear;hud,HUD,6,0,2,1,0,FULL|MIN|CLEAN,screen;snap,SNAPSHOT,15,0,3,1,2,OFF|10S|30S|60S,screen;bots,COMPANIONS,10,0,1,1,1,OFF|ON,user;ifx,ITEM FX,0,0,1,1,1,OFF|ON,bolt;fair,CRIT FAIR,12,0,1,1,0,ARCADE|REAL,bolt;blv,BOT LEVEL,17,0,2,1,1,EASY|NORMAL|HARD,user;jer,JERSEY,9,0,6,1,0,ORANGE|BLUE|RED|GREEN|YELLOW|PINK|WHITE,user;unit,UNIT,5,0,1,1,0,KM|MI,ruler;mode,TRAINER,11,0,1,1,0,ERG|SIM,gear;autop,AUTOPAUSE,13,0,1,1,1,OFF|ON,pause;music,SOUND,14,0,1,1,1,OFF|ON,note;light,LIGHT,18,0,5,1,0,AUTO|NOON|GOLDEN|DUSK|CLOUDY|NIGHT,sun",";")) do
+ local d=split(l)
+ d[8]=d[8]!="" and split(d[8],"|") or nil
+ add(cf,d)
+end
+ui.use{cfg=cf}

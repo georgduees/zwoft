@@ -4,26 +4,38 @@
 -- race, the panels and the timing games.
 -- crit: items, effects {bit,text,colour}
 local inm=split"TURBO,TACKS,SHIELD,DRAFT,WIND"
-local fxn={{1,"TURBO!",ACC},{2,"FLAT!",RED},{4,"SHIELD",BLU},{8,"DRAFT!",GRN},{16,"HEADWIND",SUB2},{32,"BOOST!",GRN},{64,"PUSHING",SUB2},{128,"PUSHED!",GRN}}
+-- (effect bit 2^n: text, colour role acc 9,
+-- red 8, blu 12, grn 11, sub2 6)
+local fxn=split"TURBO!,9,FLAT!,8,SHIELD,12,DRAFT!,11,HEADWIND,6,BOOST!,11,PUSHING,6,PUSHED!,11"
 
--- race messages: 8 race {phase,left,lap,
+-- race messages, kept as br[type]: 8 race
+-- {phase,left,lap,
 -- laps,place,field,item,fx}, 10 tacks,
 -- 12 pull {bank %,towing}, 13 repair {flat %
--- (255 none),tubes,can throw}, 14 panel {top
--- y,lines; '*' first = highlight}
+-- (255 none),tubes,can throw; 2 feed zone}, 14 panel {top
+-- y,lines; '*' first = highlight}, 15 track
+-- {route; 0 = the cup is over}, 16 energy
+-- {%,bottles,bars,flags: 1 cracked}
 function br.h(t,b)
- if t==8 then br.race=b
- elseif t==10 then br.tk=b
- elseif t==12 then br.pl=b
- elseif t==13 then br.rp=b
- elseif t==14 then br.pn=#b>0 and {b[1],split(txt(b,2),"\n",false)} or nil
- end
+ br[t]=b
+ if t==14 then br.pn=#b>0 and {b[1],split(txt(b,2),"\n",false)} end
 end
 
+-- a button tapped (1, on release) or held
+-- .5 s (2, once); counts in s[button]
+local function hold(s,b)
+ local n,d=s[b] or 0,btn(b)
+ s[b]=d and n+1 or 0
+ return d and n==29 and 2 or not d and n>0 and n<30 and 1
+end
+-- a bar under the race tile (0-100)
+local function bar(y,v,c)
+ rectfill(2,y,38,y+1,SUB2) rectfill(2,y,2+v*.36,y+1,c)
+end
 -- down/click z: at a flat pump, passing
 -- one throw your tube, else item/boost
 local function act(s)
- local rp=br.rp
+ local rp=br[13]
  br.send(8,rp and rp[1]<101 and {5,s.tq} or rp and rp[3]>0 and {6,s.tq} or {2})
 end
 
@@ -31,15 +43,23 @@ X={
  -- arrows switch lanes (engine: o+arrows shift)
  ln=true,
  init=function(s)
-  s.ln=1 s.dh=0
-  -- against bots: start the race; a race
-  -- room: just the item fx setting
-  br.send(8,{s.ar[5]=="1" and 1 or 4,ui.get"ifx",ui.get"fair",ui.get"blv"})
+  s.ln=1
+  -- against bots: start the race (1) or
+  -- the cup (2); a race room: just the
+  -- item fx setting
+  br.send(8,{({1,8})[tonum(s.ar[5])] or 4,ui.get"ifx",ui.get"fair",ui.get"blv"})
  end,
  update=function(s)
+  -- the cup's next track: a new road; 0:
+  -- the cup is over, on to the summary
+  local n=br[15] and br[15][1]
+  if n then
+   if n<1 then fin(s) return true end
+   Z.rs=n s.r=routes[n] s.hk=nil br[15]=nil
+  end
   -- lanes 0-2: left/right, click +/- held;
   -- locked while pushing or pushed
-  if (br.race and br.race[8] or 0)&192==0 and not btn(4) then
+  if (br[8] and br[8][8] or 0)&192==0 and not btn(4) then
    s.ln=mid(0,s.ln+((btnp(1) or br.key(3)) and 1 or (btnp(0) or br.key(4)) and -1 or 0),2)
   end
   poke(0x5f97,s.ln+1)
@@ -47,24 +67,21 @@ X={
   -- down: tap = act, hold .5 s = push
   -- the rider alongside (on/off); click z
   -- likewise (host sends 6 tap, 7 hold)
-  if btn(3) then
-   s.dh+=1
-   if s.dh==30 then br.send(8,{7}) end
-  else
-   if s.dh>0 and s.dh<30 then act(s) end
-   s.dh=0
-  end
-  if br.key(6) then act(s) end
-  if br.key(7) then br.send(8,{7}) end
+  local h=hold(s,3)
+  if h==1 or br.key(6) then act(s) elseif h or br.key(7) then br.send(8,{7}) end
+  -- x: tap = a bottle, hold .5 s = a bar
+  h=hold(s,5)
+  if h then br.send(8,{9,h-1}) end
  end,
  power=function(s,tw) return tw end,
  mode=function() return 1 end,
  -- countdown: on the start line
- hold=function() return br.race and br.race[1]==2 end,
+ hold=function() return br[8] and br[8][1]==2 end,
  -- start/finish gantry, item boxes, tacks
  road=function(s,d)
-  for b in all(split"0,.2,.6,1,1.4") do
-   local z=(b-d%s.r.k)%s.r.k*1000
+  -- (boxes at 1/8, 3/8, 5/8, 7/8 of a lap)
+  for b in all(split"0,.125,.375,.625,.875") do
+   local z=(b*s.r.k-d%s.r.k)%s.r.k*1000
    if z<150 then
     local y,p,cx,wd=at(d,z)
     if b==0 then
@@ -86,7 +103,7 @@ X={
   -- tacks someone dropped: spikes across
   -- their lane (metres, lane in the top
   -- bits); on yours within 40 m: warning
-  local tk=br.tk or {0}
+  local tk=br[10] or {0}
   s.tw=false
   for i=2,#tk,2 do
    local l,z=tk[i+1]\64,tk[i]+(tk[i+1]&63)*256-d*1000
@@ -105,7 +122,7 @@ X={
  -- place + lap (or warm-up), countdown, pull
  -- bank, timing games, item, effects; panels
  draw=function(s)
-  local rc=br.race
+  local rc=br[8]
   if rc then
    local ph,l=rc[1],rc[2]
    tile(0,27,40,16)
@@ -118,28 +135,35 @@ X={
    end
    if ph==2 then A.big(l,64,70,ACC) end
    -- pull bank: slipstream you gave
-   local pl=br.pl
+   local pl=br[12]
    if ph==3 and pl then
-    rectfill(2,94,38,95,SUB2) rectfill(2,94,2+pl[1]*.36,95,GRN)
+    bar(94,pl[1],GRN)
     if pl[2]>0 then A.text("TOW "..pl[2],2,87,GRN) end
    end
+   -- energy (red: cracked), bottles B and
+   -- bars (food) F
+   local e=br[16]
+   if ph==3 and e then
+    bar(97,e[1],e[4]&1>0 and RED or YEL)
+    A.text(e[2].."B"..e[3].."F",40,95,SUB)
+   end
    -- flat: pump timing; passing one: tube throw
-   local rp=br.rp
+   local rp=br[13]
    s.tq=0
    if ph==3 and rp and (rp[1]<101 or rp[3]>0) then
     local x,f=64+sin(t()*.6)*28,rp[1]<101
     tile(32,44,64,20)
     rectfill(36,55,92,59,SUB2) rectfill(57,55,71,59,GRN) rectfill(62,55,66,59,ACC)
     line(x,53,x,61,TXT)
-    A.text(f and "PUMP V "..rp[1].."%" or "TUBE! V",36,47,f and RED or GRN)
+    A.text(f and "PUMP V "..rp[1].."%" or rp[3]>1 and "FOOD! V" or "TUBE! V",36,47,f and RED or GRN)
     s.tq=abs(x-64)<3 and 2 or abs(x-64)<7 and 1 or 0
    end
    if s.tw and t()%.4<.25 then A.text("TACKS! \139\145",64,56,RED,1) end
    if rc[7]>0 then A.chip(inm[rc[7]].." V",2,99,ACC)
    elseif pl and pl[1]>16 and ph==3 then A.chip("BOOST V",2,99,GRN) end
    local y=64
-   for f in all(fxn) do
-    if rc[8]&f[1]>0 then A.text(f[2],64,y,f[3],1) y+=7 end
+   for i=1,16,2 do
+    if rc[8]&2^(i\2)>0 then A.text(fxn[i],64,y,fxn[i+1],1) y+=7 end
    end
   end
   -- a text panel from the host (results,

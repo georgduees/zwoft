@@ -137,7 +137,7 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
   Stufen grün/gelb/rot nach Feldstärke, Entscheidungen zu Items, Spur und
   Taktik.
 
-### 3.3.1 Rennhandwerk (Platten in 0.10.0, Rest Entwurf für 0.14.0)
+### 3.3.1 Rennhandwerk (Platten in 0.10.0, Rest in 0.14.0)
 Ziel: realistisch im Ablauf, spielerisch in der Bedienung (Kart-Racer-Gefühl).
 
 - **PULL/BOOST** (in 0.9.0): Wer Windschatten gibt, bekommt die Hälfte der
@@ -199,21 +199,22 @@ Windschatten werden Geschicklichkeit und Taktik.
 - Ca. 150-250 Tokens im Race-Cart; der Schiedsrichter (rules/*.mjs)
   wertet Spuren, also gilt es für Bot-Rennen und Räume gleich.
 
-### 3.3.3 Straße, Themen und Cups (Entwurf für 0.13.0)
+### 3.3.3 Straße, Themen und Cups (in 0.14.0)
 - **Straße aus pZwift** (`cart/proto/road.p8`, Code unter MIT
   übernommen, Herkunft im Kommentar): Strecken aus Stücken (Länge,
   Kurve, Steigung) als Byte-Liste im Map-Speicher, Landschaften
   (Dorf, See, Wald), Hügel, Kulisse aus 8×8-Kacheln. Der Straßenkern
   wird Engine des Race-Carts; Strecken sind Daten (`server/tracks.mjs`,
-  später Daten-Carts per `reload()`).
+  im Cart ein Datenstring in `common.lua`: ein Token, gleich wie viele
+  Strecken; Daten-Carts per `reload()` sind damit unnötig).
 - **Lichtstimmungen** als Themen nur über die Palette: Mittag,
   Abendgold, Dämmerung, bedeckt, Nacht (Laternen, Lichtkegel).
 - **Cups** wie bei Super Mario Kart: mehrere Strecken hintereinander,
   Punkte pro Rennen, im Solo Leben, BOT LEVEL als Klasse; die Sitzung
   (`Cup` über `CritCore`) liegt im JS, das Cart wechselt die Strecke
   ohne Neustart (TRACK-Nachricht).
-- Verworfen: ein Cart pro Strecke (Daten-Carts leisten dasselbe ohne
-  Token-Kosten), Kettenabwurf als zweiter Defekt.
+- Verworfen: ein Cart pro Strecke und Daten-Carts (der Datenstring
+  leistet dasselbe ohne Token-Kosten), Kettenabwurf als zweiter Defekt.
 
 ### 3.4 Räume und Lobby
 - Jeder Raum hat einen Code (5–6 Zeichen ohne verwechselbare Zeichen),
@@ -275,13 +276,13 @@ Windschatten werden Geschicklichkeit und Taktik.
 | 0.10.0 | Platten: Reparatur, Pumpspiel, Schlauch zuwerfen | Rennhandwerk |
 | 0.11.0 | Struktur: Regeln als Module, gemeinsamer Renn-Kern für Host und Server, Strecken als Daten, eigenes Race-Cart | bereit für Cups |
 | 0.12.0 | Spuren: Ausweichspiel, Windschatten nach Spur, Anschieben (3.3.2) | Geschicklichkeit |
-| 0.13.0 | Straße aus pZwift, Lichtstimmungen, Cups (3.3.3) | Grand Prix |
+| 0.13.0 | Straße aus pZwift, Lichtstimmungen, Cups (3.3.3); mit 0.14.0 veröffentlicht | Grand Prix |
 | 0.14.0 | Ausrüstung, ENERGY, Verpflegung, Wertungen (3.3.1) | Rennhandwerk komplett |
 | 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
 
-**Stand 06.12.2026:** M0 als **0.1.0**, M1a als **0.2.0**, M1b als
+**Stand 07.12.2026:** M0 als **0.1.0**, M1a als **0.2.0**, M1b als
 **0.3.0**, M1.5 als **0.4.0**, M2 als **0.5.0**, M2.5 als **0.6.0** und M3 als **0.7.0** veröffentlicht
-(REAL-Fairness, FIT-Laps pro Rennen und sichtbare Reißnägel kamen mit **0.7.1** dazu; M3 damit komplett; CRIT-Räume mit zwei Browsern live gegen zwoft-api 0.3.2 geprüft, Rennende-Fix in **0.7.2**); Zuschauen (M3.5) als **0.8.0** und Events (M4, mit Bot-Typen und PULL/BOOST) als **0.9.0** veröffentlicht (Event live gegen zwoft-api 0.4.0 geprüft); Platten-Reparatur mit Pumpspiel und Schlauchwurf als **0.10.0** (live gegen zwoft-api 0.6.1 geprüft); der Umbau mit eigenem Race-Cart als **0.11.0**; Spuren mit Ausweichen und Anschieben als **0.12.0**; Straße/Cups und Rennhandwerk folgen (M1 wurde dafür in M1a/M1b
+(REAL-Fairness, FIT-Laps pro Rennen und sichtbare Reißnägel kamen mit **0.7.1** dazu; M3 damit komplett; CRIT-Räume mit zwei Browsern live gegen zwoft-api 0.3.2 geprüft, Rennende-Fix in **0.7.2**); Zuschauen (M3.5) als **0.8.0** und Events (M4, mit Bot-Typen und PULL/BOOST) als **0.9.0** veröffentlicht (Event live gegen zwoft-api 0.4.0 geprüft); Platten-Reparatur mit Pumpspiel und Schlauchwurf als **0.10.0** (live gegen zwoft-api 0.6.1 geprüft); der Umbau mit eigenem Race-Cart als **0.11.0**; Spuren mit Ausweichen und Anschieben als **0.12.0**; Hotfixes **0.12.2** (Speicherplätze) und **0.12.3** (E2E-Test); Straße/Cups (geplant als 0.13.0) und Rennhandwerk zusammen als **0.14.0** veröffentlicht (Pseudo-3D-Straße, Lichtstimmungen, Cups mit Bots und in Räumen, drei neue Rundkurse, ENERGY, Verpflegungszone, Sprint- und Bergwertung mit Trikots, Service-Motorrad; Cup-Räume live gegen zwoft-api 0.10.0 geprüft); als Nächstes 1.0.0 (M1 wurde in M1a/M1b
 geteilt; 0.3.0 enthält zusätzlich die Hardware-Debug-Seite). Strava-Upload
 mit echtem Konto verifiziert. Die Join-Links mit OG-Vorschau sind zu 0.5.0
 gewandert, weil sie Räume brauchen. Offen: Test mit echtem Trainer,

@@ -8,7 +8,7 @@ export const CRIT: {
   boxesM: number[]; fxS: Record<number, number>; tacksBackM: number; tacksS: number;
   pull: { maxM: number; share: number; capJ: number; minJ: number; rateW: number; cda: number };
   lanes: { n: number; dodgeS: number; dodgeJ: number; push: { m: number; endM: number; maxS: number } };
-  repair: { tubes: number; tubeS: number; patchS: number; graceS: number; pump: number[]; pumpGapS: number; helpM: number; helpPct: number; throwBackM: number; throwAheadM: number; throwJ: number; throwPct: number };
+  repair: { tubes: number; tubeS: number; patchS: number; graceS: number; pump: number[]; pumpGapS: number; helpM: number; helpPct: number; throwBackM: number; throwAheadM: number; throwJ: number; throwPct: number; motoS: number };
 };
 
 export function rng(seed: number): () => number;
@@ -22,7 +22,11 @@ export interface CritRider {
   lane: number; laneFrom: number; laneT: number;
   push: { role: 'pushing' | 'pushed'; with: number } | null;
   graceUntil?: number;
+  /** sprint and climb points this race */
+  sprint?: number; climb?: number;
 }
+export type PrimeType = 'sprint' | 'climb';
+export interface Prime { type: PrimeType; m: number; by: number[] }
 export interface Hazard { m: number; lane: number; by: number; until: number; gone: boolean; dodged?: Set<number> }
 export type CritEvent =
   | { kind: 'phase'; phase: number }
@@ -32,10 +36,12 @@ export type CritEvent =
   | { kind: 'use'; id: number; item: number }
   | { kind: 'boost'; id: number; s: number }
   | { kind: 'fixed'; id: number }
+  | { kind: 'moto'; id: number }
   | { kind: 'throw'; id: number; to: number; hit: boolean }
   | { kind: 'dodge'; id: number; by: number }
   | { kind: 'push'; id: number; to: number }
-  | { kind: 'pushEnd'; id: number; to: number | null };
+  | { kind: 'pushEnd'; id: number; to: number | null }
+  | { kind: 'prime'; type: PrimeType; id: number; place: number; points: number };
 
 export class CritRace {
   constructor(options?: { seed?: number; track?: number; laps?: number; lapM?: number; once?: boolean });
@@ -54,6 +60,9 @@ export class CritRace {
   laps: number;
   lapM: number;
   result: number[];
+  primes: Prime[];
+  primeLeader(type: PrimeType): { id: number; points: number } | null;
+  primeAhead(r: { m: number }): PrimeType | null;
   join(id: number, rider?: { name?: string; bot?: boolean }): void;
   leave(id: number): void;
   setPhase(phase: number, seconds: number): void;

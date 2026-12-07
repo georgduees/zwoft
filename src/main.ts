@@ -11,11 +11,13 @@ import { IndexedDbRideStore, MemoryRideStore, type RideStore } from './record/st
 import { toFit } from './record/fit';
 import { dashboardBlob, exportRide, frameOf, grabGame, rideStem, shareFile } from './share/render';
 import { Strava } from './platforms/strava';
+import { rideCard, rideLink, shareLink } from './share/ride-link';
+import { encodeRideCard } from '../server/ride-card.mjs';
 import { site } from '../site.config.ts';
 import { Host, type DeviceInfo } from './host/host';
 import { parseRoomCode } from './host/room-code';
 import { Rooms } from '../server/rooms.mjs';
-import { CRIT_ROUTE } from '../server/crit-bots.mjs';
+import { CRIT_TRACKS } from '../server/tracks.mjs';
 import { cleanName } from '../server/protocol.mjs';
 import { loopbackTransport, webSocketTransport } from './net/transport';
 import { SimRiders } from './net/sim-riders';
@@ -112,7 +114,7 @@ async function toStrava(ride: Ride, button: HTMLButtonElement): Promise<void> {
   button.disabled = true;
   button.textContent = '…';
   try {
-    const result = await strava.upload(toFit(ride), ride.title || 'Zwoft ride', ride.id, () => { button.textContent = '…'; });
+    const result = await strava.upload(toFit(ride), ride.title || 'Zwoft ride', ride.id, () => { button.textContent = '…'; }, encodeRideCard(rideCard(ride)));
     if (result.activityId) {
       ride.strava = result.activityId;
       await store.put(ride);
@@ -168,7 +170,14 @@ async function renderRides(): Promise<void> {
     view.href = `./ride.html?id=${encodeURIComponent(ride.id)}`;
     view.textContent = 'STATS';
     view.title = 'dashboard, pictures and time-lapse';
-    const extra: HTMLElement[] = [];
+    const share = document.createElement('button');
+    share.type = 'button';
+    share.textContent = 'LINK';
+    share.title = 'share a link with a picture of this ride';
+    share.addEventListener('click', () => void shareLink(rideLink(ride, site.api), `Zwoft – ${ride.title || 'ride'}`)
+      .then((how) => { if (how === 'copied') alert('Link copied: paste it anywhere, it shows a picture of this ride.'); })
+      .catch((error: unknown) => console.warn('[zwoft] share link failed', error)));
+    const extra: HTMLElement[] = [share];
     if (ride.strava) {
       const link = document.createElement('a');
       link.href = `https://www.strava.com/activities/${ride.strava}`;
@@ -269,7 +278,7 @@ const group = {
   invite: room,
   schedule: () => loadSchedule().catch(() => null),
   pen: () => penFor(host.profile.ftpW, host.profile.riderKg),
-  onJoin: (code: string, route: number) => { if (route !== CRIT_ROUTE) simRiders?.join(code, route); },
+  onJoin: (code: string, route: number) => { if (!CRIT_TRACKS.includes(route)) simRiders?.join(code, route); },
 };
 
 const host = new Host(gpio, bluetooth, {

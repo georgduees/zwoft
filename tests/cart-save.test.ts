@@ -18,7 +18,7 @@ const direct = sources.flatMap(([p, lua]) => [...lua.matchAll(/d(?:get|set)\((\d
 
 describe('cart save slots', () => {
   it('give every setting its own slot', () => {
-    expect(settings.map((s) => s.key)).toEqual(expect.arrayContaining(['ftp', 'theme']));
+    expect(settings.map((s) => s.key)).toEqual(expect.arrayContaining(['ftp', 'light', 'theme']));
     const slots = settings.map((s) => s.slot);
     expect(new Set(slots).size).toBe(slots.length);
     expect(Math.max(...slots)).toBeLessThan(24);

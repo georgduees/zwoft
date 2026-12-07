@@ -124,7 +124,7 @@ describe('CRIT race rooms on the server', () => {
 
 describe('CRIT rules and tacks over the wire', () => {
   it('encodes RULES, TACKS and the JOIN flags', () => {
-    expect(decode(encode({ type: MsgType.RULES, real: true }))).toEqual({ type: MsgType.RULES, real: true });
+    expect(decode(encode({ type: MsgType.RULES, real: true }))).toEqual({ type: MsgType.RULES, real: true, cup: false });
     expect(decode(encode({ type: MsgType.TACKS, at: [0, 812, 4790] }))).toEqual({ type: MsgType.TACKS, at: [0, 812, 4790] });
     expect(decode(encode({ type: MsgType.TACKS, at: [] }))).toEqual({ type: MsgType.TACKS, at: [] });
     const j = decode(encode({ type: MsgType.JOIN, code: 'RACE2', route: 4, jersey: 1, public: false, real: true, name: 'A' }));
@@ -143,8 +143,8 @@ describe('CRIT rules and tacks over the wire', () => {
     };
     const a = join('ANNA', true);
     const b = join('BEN', false);
-    expect(a.of(MsgType.RULES)).toEqual([{ type: MsgType.RULES, real: true }]);
-    expect(b.of(MsgType.RULES)).toEqual([{ type: MsgType.RULES, real: true }]);
+    expect(a.of(MsgType.RULES)).toEqual([{ type: MsgType.RULES, real: true, cup: false }]);
+    expect(b.of(MsgType.RULES)).toEqual([{ type: MsgType.RULES, real: true, cup: false }]);
     const run = (s: number) => { for (let i = 0; i < s * 5; i++) { now += 200; rooms.tick(); } };
     run(CRIT.warmupS + CRIT.countdownS + 1);
     const race = rooms.rooms.get('RACE4')!.crit!.race;
@@ -395,6 +395,23 @@ describe('flats are repaired: pedal, pump, help, a thrown tube', () => {
     tickAt(race, 10, { 1: 100, 2: 50, 3: 0 });
     expect(race.repairOf(1)[0]).toBeGreaterThan(45);
     expect(race.repairOf(1)[0]).toBeLessThan(55);
+  });
+
+  it('the service motorbike brings a spare tube to whoever rode 45 s without one', () => {
+    const race = setup();
+    tickAt(race, 1, { 1: 100, 2: 50, 3: 0 });
+    race.puncture(race.riders.get(1)!);
+    // not while the flat is fixed: the clock starts after it
+    const fix = tickAt(race, 11, { 1: 100, 2: 50, 3: 0 });
+    expect(fix).toContainEqual({ kind: 'fixed', id: 1 });
+    expect(fix.filter((e) => e.kind === 'moto')).toEqual([]);
+    expect(race.repairOf(1)[1]).toBe(0);
+    expect(tickAt(race, 40, { 1: 100, 2: 50, 3: 0 }).filter((e) => e.kind === 'moto')).toEqual([]);
+    const ev = tickAt(race, 6, { 1: 100, 2: 50, 3: 0 });
+    expect(ev.filter((e) => e.kind === 'moto')).toEqual([{ kind: 'moto', id: 1 }]);
+    expect(race.repairOf(1)[1]).toBe(1);
+    // whoever still has theirs gets nothing
+    expect(race.riders.get(2)!.tubes).toBe(1);
   });
 
   it('pumps faster with good timing, slower with misses, one stroke at a time', () => {

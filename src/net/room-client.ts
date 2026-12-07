@@ -18,7 +18,12 @@ export interface JoinRequest {
   real?: boolean;
   /** spectator: see the room without riding in it */
   watch?: boolean;
+  /** CRIT room you open: race the cup */
+  cup?: boolean;
 }
+
+/** A cup race ended (server CUP): races done, races, over, standings [id, points] best first. */
+export interface CupStanding { round: number; races: number; over: boolean; standings: [number, number][] }
 
 export interface Peer {
   id: number;
@@ -48,6 +53,12 @@ export interface RoomEvents {
   onPull?: (pct: number, towing: number) => void;
   /** CRIT: flat % (255 none), spare tubes, 1 = you can throw a tube */
   onRepair?: (repair: number[]) => void;
+  /** cup rooms: a race was scored (comes before its RESULT) */
+  onCup?: (cup: CupStanding) => void;
+  /** cup rooms: the next race is on this track (0: the cup is over) */
+  onTrack?: (route: number) => void;
+  /** CRIT: someone crossed a sprint or climb prime in the points */
+  onPrime?: (type: 'sprint' | 'climb', id: number, place: number, points: number) => void;
 }
 
 export class RoomClient {
@@ -61,6 +72,8 @@ export class RoomClient {
   race: number[] | null = null;
   /** CRIT room fairness: REAL (true W/kg) or ARCADE */
   real = false;
+  /** a CRIT room racing the cup */
+  cup = false;
   private transport: Transport | null = null;
   private request: JoinRequest | null = null;
   private attempt = 0;
@@ -92,6 +105,7 @@ export class RoomClient {
     this.id = 0;
     this.race = null;
     this.real = false;
+    this.cup = false;
     this.setStatus(NetStatus.OFF);
     this.dropPeers();
   }
@@ -172,6 +186,17 @@ export class RoomClient {
         break;
       case MsgType.RULES:
         this.real = msg.real;
+        this.cup = !!msg.cup;
+        break;
+      case MsgType.CUP:
+        this.events.onCup?.({ round: msg.round, races: msg.races, over: msg.over, standings: msg.standings });
+        break;
+      case MsgType.PRIME:
+        this.events.onPrime?.(msg.prime, msg.id, msg.place, msg.points);
+        break;
+      case MsgType.TRACK:
+        if (msg.route) this.route = msg.route;
+        this.events.onTrack?.(msg.route);
         break;
       case MsgType.TACKS:
         this.events.onTacks?.(msg.at);
