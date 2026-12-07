@@ -125,7 +125,9 @@ Begleitern. Steigung wird im SIM-Modus an den Trainer gesendet.
   oder **REAL** (W/kg).
 - Host-Browser ist Schiedsrichter (Item-Boxen, Treffer, Runden, Platzierung,
   Bots), automatische Host-Wahl und Migration. Zufall über gemeinsamen Seed.
-- Verbindungsabbruch: Fahrer wird zum Bot, bei Rückkehr wieder Mensch.
+- Verbindungsabbruch: Fahrer wird zum Bot, bei Rückkehr wieder Mensch
+  (in Rennen seit zwoft-api 0.11.0: 60 s weiter mit letztem Tempo, Rückkehr
+  derselben Seite per JOIN-RESUME auf denselben Platz).
 - Items auf Basis von pedal-rally (Reserve, Turbo, Feld ablegen, Platten,
   Service, Schutz, Windschatten), ergänzt um Kart-Racer-Mechaniken:
   Item-Gewichtung nach Platzierung, Windschatten-Boost, Start-Boost bei
