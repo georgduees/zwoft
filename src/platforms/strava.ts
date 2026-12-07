@@ -90,10 +90,14 @@ export class Strava {
     return next.access_token;
   }
 
-  /** Uploads a FIT file and waits until Strava made an activity of it. */
-  async upload(fit: Uint8Array, name: string, id: string, onStatus: (s: string) => void = () => {}): Promise<UploadResult> {
+  /**
+   * Uploads a FIT file and waits until Strava made an activity of it.
+   * `share`: the ride link's data; its picture link goes into the description
+   * (Strava's API takes no photos from other apps).
+   */
+  async upload(fit: Uint8Array, name: string, id: string, onStatus: (s: string) => void = () => {}, share = ''): Promise<UploadResult> {
     const token = await this.fresh();
-    const r = await this.fetcher(`${this.api}/strava/upload?name=${encodeURIComponent(name)}&id=${encodeURIComponent(id)}`, {
+    const r = await this.fetcher(`${this.api}/strava/upload?name=${encodeURIComponent(name)}&id=${encodeURIComponent(id)}${share ? `&share=${share}` : ''}`, {
       method: 'POST', headers: { authorization: `Bearer ${token}` }, body: fit as Uint8Array<ArrayBuffer>,
     });
     let body = await r.json() as { id?: number; status?: string; error?: string | null; activity_id?: number | null };

@@ -73,6 +73,11 @@ local function glist(s)
  -- crit against bots on the circuit
  add(l,{"CRIT VS BOTS","8 RIDERS",0,nil,4,1})
  add(l,{"NEW CRIT RACE","PUBLIC",1,nil,4})
+ -- the cup: the crit tracks in a row, from
+ -- the circuit on (crit 2)
+ add(l,{"CUP VS BOTS","4 RACES",0,nil,4,2})
+ -- a cup race room (flags: 1 public + 8 cup)
+ add(l,{"NEW CUP RACE","PUBLIC",9,nil,4})
  -- scheduled events: join from 30 min before
  for e in all(br.ev or {}) do
   local m=e[2]
@@ -221,10 +226,14 @@ ui.use{p={
    end
   end,
   draw=function(s)
-   T.screen(Z.gc and "ROOM #"..Z.gc or Z.cr and "CRIT VS BOTS" or "CHOOSE ROUTE",1,"O BACK")
-   O.list(routes,{s=Z.rs},3,15,122,10,1,function(r,x,y,w,h,f)
-    M.row(x,y,w,h,f,"pin",r.n,dd(r.k))
-   end)
+   T.screen(Z.gc and "ROOM #"..Z.gc or Z.cr==2 and "CUP VS BOTS" or Z.cr and "CRIT VS BOTS" or "CHOOSE ROUTE",1,"O BACK")
+   -- 4 rows fit: scroll with the selection;
+   -- crit tracks (races) with a bolt
+   local o=mid(0,Z.rs-4,#routes-4)
+   for i=1,4 do
+    local r=routes[i+o]
+    M.row(3,4+i*11,122,10,i+o==Z.rs,r.c and "bolt" or "pin",r.n,dd(r.k))
+   end
    M.card(3,59,122,41)
    chart(routes[Z.rs],8,64,112,32)
    M.button("START",3,103,122,14,true)

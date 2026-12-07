@@ -40,6 +40,35 @@ CRIT CIRCUIT, 1.6 km with two short climbs, 3 laps, field of 8.
 - Joining during a race (stage 2): warm-up without items and outside the
   result until the next start.
 
+## Cup
+
+**CUP VS BOTS** (GROUP tab): the four crit tracks in a row, each raced
+once against the same seven bots: CRIT CIRCUIT (1.6 km, 3 laps), LAKESIDE
+LOOP (1.2 km, flat, 4 laps), FOREST RING (2 km, rolling, 3 laps) and
+QUARRY HILL (1.4 km, steep, 3 laps). Item boxes lie at 1/8, 3/8, 5/8 and
+7/8 of every lap. The idea is the grand prix of kart racers; own rules and
+code (`server/cup.mjs`, run by `src/host/crit.ts`).
+
+- **Points** per race: 10, 8, 6, 5, 4, 3, 2, 1. Ties in the standings go
+  to the better place in the last race.
+- **Lives**: 3. Finishing 5th or worse costs one and the race is ridden
+  again, without points; with none left the cup is lost.
+- **Class**: the setting BOT LEVEL (EASY, NORMAL, HARD).
+- Between races the result with the points shows for 8 s, then the
+  standings for 8 s; then the next track (H2C TRACK, the cart changes the
+  road) with a new warm-up. After the last race the standings say how you
+  did (`you win the cup!`, `cup: p3`, `cup lost`) and the ride goes on to
+  its summary (TRACK 0).
+
+**NEW CUP RACE** (GROUP tab): the same cup with people in a public room;
+the server referees, scores and changes the track for everybody
+([server.md](server.md)). Points and standings as against bots, but no
+lives: everybody races every track. Whoever joins later races from the
+current track on. After the last race the ride ends for everybody in it.
+
+The new tracks can also be ridden alone from the route list (the bolt
+marks a crit track) and opened as race rooms.
+
 ## Fairness ARCADE or REAL
 
 Setting CRIT FAIR (OPTIONS):

@@ -7,17 +7,23 @@
 // Races with people run the same referee and bots in the room server
 // (server/rooms.mjs); both drive the same CritCore (server/crit-session.mjs).
 // GroupRide forwards the room's RACE state.
+// A cup (server/cup.mjs) races the crit tracks in a row: one race per
+// track (`once`), then the result with points, the standings, and the
+// next track (H2C.TRACK); finishing outside the top 4 costs a life and
+// the race is ridden again.
 
 import { Fx, Phase, type CritEvent, type CritRace } from '../../server/crit.mjs';
 import { Action, CritCore } from '../../server/crit-session.mjs';
+import { CUP, Cup } from '../../server/cup.mjs';
+import { trackOf } from '../../server/tracks.mjs';
 import { DRAFT_CAP, REF, draftFactor, fxGrade, fxPower, type CritBots } from '../../server/crit-bots.mjs';
 import { writeS16 } from '../bridge/live';
 import { H2C, PIN, RIDER_BYTES, RIDER_SLOTS, Scene, cartLane, slotJersey, type Gpio } from '../bridge/layout';
 import { laneWeight } from '../../server/rules/lanes.mjs';
-import { encodeText, type Mailbox } from '../bridge/mailbox';
+import { encodeText, type Sender } from '../bridge/mailbox';
 import type { RiderProfile } from '../physics/ride';
 import { readDistanceM, tacksPayload } from './group';
-import { panelPayload, resultLines } from './panel';
+import { cupHead, cupResultLines, cupStandingsLines, panelPayload, resultLines } from './panel';
 
 export const CRIT_BOT_ID0 = 210;
 /** you in the referee */
@@ -46,10 +52,16 @@ export class CritSession {
   private myM = 0;
   /** a panel (the result) is up */
   private panel = false;
+  /** the cup, when racing one */
+  cup: Cup | null = null;
+  private skill = 'NORMAL';
+  /** seconds since the cup race ended (null: racing) */
+  private cupT: number | null = null;
+  private standingsShown = false;
 
   constructor(
     private readonly gpio: Gpio,
-    private readonly mailbox: Mailbox,
+    private readonly mailbox: Sender,
     private readonly toast: (text: string) => void = () => {},
     private readonly seed: () => number = () => Date.now() & 0xffff,
   ) {}
@@ -58,11 +70,19 @@ export class CritSession {
   get bots(): CritBots | null { return this.core?.bots ?? null; }
   get active(): boolean { return this.core !== null; }
 
-  /** `skill`: the bots' level; against bots alone they also close up to you (catch-up). */
-  start(itemFx: boolean, real = false, skill = 'NORMAL'): void {
+  /** `skill`: the bots' level (the cup's class); against bots alone they also close up to you (catch-up). */
+  start(itemFx: boolean, real = false, skill = 'NORMAL', cup = false): void {
     this.real = real;
     this.itemFx = itemFx;
-    this.core = new CritCore({ seed: this.seed(), botId0: CRIT_BOT_ID0, skill, rubber: true });
+    this.skill = skill;
+    this.cup = cup ? new Cup({ me: ME }) : null;
+    this.newRace();
+  }
+
+  /** A new race: the cup's track (raced once), else the circuit on a loop. */
+  private newRace(): void {
+    const track = this.cup?.track;
+    this.core = new CritCore({ seed: this.seed(), botId0: CRIT_BOT_ID0, skill: this.skill, rubber: true, track, once: !!this.cup });
     this.core.pedaling = () => this.pedaling;
     this.core.join(ME, 'YOU');
     const myM = readDistanceM(this.gpio);
@@ -70,10 +90,17 @@ export class CritSession {
       b.m += myM;
       this.mailbox.send(H2C.RIDER, [b.id, b.jersey, ...encodeText(b.name, 8)]);
     }
+    this.cupT = null;
+    this.standingsShown = false;
+    if (this.cup && track !== undefined) {
+      this.mailbox.send(H2C.TRACK, [track]);
+      this.toast(`race ${this.cup.round + 1}/${this.cup.races}: ${trackOf(track)!.name.toLowerCase()}`);
+    }
   }
 
   stop(): void {
     this.core = null;
+    this.cup = null;
   }
 
   /** You fire your item (C2H.CRIT USE). */
@@ -110,9 +137,11 @@ export class CritSession {
       if (result) {
         const ids = result.slice(0, 26);
         this.mailbox.send(H2C.RESULT, [ids.length, ...ids]);
-        this.mailbox.send(H2C.PANEL, panelPayload(resultLines(result, ME, (id) => this.nameOf(id))));
+        const lines = this.cup ? this.cupResult(result) : resultLines(result, ME, (id) => this.nameOf(id));
+        this.mailbox.send(H2C.PANEL, panelPayload(lines, this.cup ? 34 : 42));
         this.panel = true;
       }
+      if (this.cup && this.cupT !== null && this.cupStep(dtS)) return;
       if (this.panel && core.race.phase !== Phase.RESULT) {
         this.mailbox.send(H2C.PANEL, []);
         this.panel = false;
@@ -123,6 +152,39 @@ export class CritSession {
     for (const [kind, value] of core.updates(ME)) {
       this.mailbox.send(kind === 'race' ? H2C.RACE : kind === 'pull' ? H2C.PULL : H2C.REPAIR, value);
     }
+  }
+
+  /** A cup race ended: score it; the panel shows the order with points (or the lost life). */
+  private cupResult(order: number[]): string[] {
+    const cup = this.cup!;
+    const round = cup.round + 1;
+    const score = cup.score(order);
+    this.cupT = 0;
+    const place = order.indexOf(ME) + 1;
+    const head = score.lifeLost
+      ? [`*p${place}: life lost`, score.over ? 'no lives: cup over' : `${cup.lives} left: again!`]
+      : [`race ${round}/${cup.races}`];
+    return cupResultLines(head, order, ME, (id) => this.nameOf(id), (id) => score.points.get(id) ?? 0);
+  }
+
+  /** Between cup races: result, standings, then the next race or the end. True when the race was replaced. */
+  private cupStep(dtS: number): boolean {
+    const cup = this.cup!;
+    this.cupT! += dtS;
+    if (!this.standingsShown && this.cupT! >= CUP.resultS) {
+      this.standingsShown = true;
+      const head = cupHead(cup.round, cup.races, cup.over, cup.placeOf(ME), cup.lost, cup.lives < CUP.lives ? ` lives ${cup.lives}` : '');
+      this.mailbox.send(H2C.PANEL, panelPayload(cupStandingsLines(head, cup.standings(), ME, (id) => this.nameOf(id)), 34));
+    }
+    if (this.cupT! < CUP.resultS + CUP.standingsS) return false;
+    this.mailbox.send(H2C.PANEL, []);
+    this.panel = false;
+    if (cup.over) {
+      // the ride ends: the cart goes on to its summary
+      this.mailbox.send(H2C.TRACK, [0]);
+      this.stop();
+    } else this.newRace();
+    return true;
   }
 
   private report(events: CritEvent[]): void {

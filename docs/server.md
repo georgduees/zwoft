@@ -24,14 +24,14 @@ while somebody is in it.
 ### Rooms
 
 - **Protocol** (`server/protocol.mjs`, shared with the browser): byte 0 is
-  the type. JOIN (version, code, route, jersey, flags: public, CRIT REAL; name), STATE
+  the type. JOIN (version, code, route, jersey, flags: public, CRIT REAL, CUP; name), STATE
   (12 bytes: distance dm, speed, power, heart rate, cadence, W/kg, flags),
   LEAVE; the server answers WELCOME (your id, the room's route), PEER,
   GONE, STATE of others (14 bytes) and ERROR (version, full, bad code).
 - **Relay with interest management** (`server/rooms.mjs`): clients send
   5 times a second; riders within 300 m get every update, riders further
   away one per second. Up to 50 riders per room.
-- **CRIT races**: a room on the CRIT CIRCUIT (route 4) is a race. The
+- **CRIT races**: a room on a crit track (routes 4-7) is a race. The
   server referees (`server/crit.mjs`), fills the field to 8 with bots
   (`server/crit-bots.mjs`, ids 200+, announced as PEER, moved 5 times a
   second as PEER_STATE), and sends each rider RACE (phase, seconds left,
@@ -42,6 +42,13 @@ while somebody is in it.
   flat, USE [2, q] throws your spare tube. The server sends PULL (bank %,
   riders on your wheel) and REPAIR (flat %, tubes, can throw) on change.
   Rules: [crit.md](crit.md).
+- **Cups** (JOIN with the CUP flag on a crit track, since zwoft-api
+  0.10.0): the room races the crit tracks in a row, each once. After a
+  race CUP (races done, races, over, standings: id + points) and RESULT;
+  8 s result plus 8 s standings later TRACK (the next track; the room's
+  route changes, the old bots go as GONE and the new field comes as PEER).
+  After the last race TRACK 0 and a new cup starts. RULES bit 1 marks a
+  cup room. No lives with people.
 - **Events** ([events.md](events.md)): a room code of a scheduled start
   makes an event room (route, fairness and start from the schedule; a
   crit races once). Results go to RESULTS_FILE, served at /events/results

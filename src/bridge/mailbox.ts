@@ -17,6 +17,9 @@ export interface Message {
   payload: number[];
 }
 
+/** Anything that sends to the cart (the mailbox, or the host's race filter). */
+export type Sender = Pick<Mailbox, 'send'>;
+
 export class Mailbox {
   private queue: { type: number; payload: number[] }[] = [];
   private lastSeen = 0;

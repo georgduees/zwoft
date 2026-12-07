@@ -11,9 +11,14 @@
 // Rooms on the CRIT CIRCUIT are races: the server referees (crit.mjs) and
 // fills the field with bots (crit-bots.mjs); tick() moves them on and
 // sends everybody their race state.
+// A cup room (JOIN flag CUP) races the crit tracks in a row (cup.mjs, no
+// lives): each race once, then CUP (points, standings) and RESULT, and
+// after the result and the standings TRACK with the next track (0 at the
+// end, then the cup starts over).
 
 import { CRIT, Phase } from './crit.mjs';
 import { CritCore } from './crit-session.mjs';
+import { CUP, Cup } from './cup.mjs';
 import { findEvent, resultKey } from './events.mjs';
 import { PEN_STRENGTH } from './crit-bots.mjs';
 import { CRIT_TRACKS } from './tracks.mjs';
@@ -76,20 +81,22 @@ export class Rooms {
     if (!room) {
       const schedule = this.schedule();
       const ev = schedule ? findEvent(schedule, msg.code, this.now()) : null;
-      room = { code: msg.code, route: msg.route, public: msg.public, created: this.now(), riders: new Map(), watchers: new Set(), crit: null, event: null };
+      room = { code: msg.code, route: msg.route, public: msg.public, created: this.now(), riders: new Map(), watchers: new Set(), crit: null, event: null, cup: null };
       if (ev) {
         room.route = ev.event.route;
         room.public = true;
         room.event = { id: ev.event.id, name: ev.event.name, start: ev.start, pen: ev.pen, fair: ev.event.fair === 'real' ? 'real' : 'arcade' };
       }
       if (CRIT_TRACKS.includes(room.route)) {
-        const core = new CritCore({ seed: this.now() & 0xffff, track: room.route, once: !!ev, botId0: 200, strength: ev?.pen ? PEN_STRENGTH[ev.pen] ?? 1 : 1 });
-        const race = core.race;
+        // a cup starts on its first track
+        if (msg.cup && !ev) {
+          room.cup = new Cup();
+          room.route = room.cup.track;
+        }
         // fairness ARCADE or REAL: from the schedule, else from the rider who opens the room
         const real = ev ? room.event.fair === 'real' : !!msg.real;
-        // a flat is fixed by pedalling on the spot: cadence (or power) from the riders' states
-        core.pedaling = (id) => { const h = room.riders.get(id); return !h || (h.state?.cadenceRpm ?? 0) >= 20 || (h.state?.powerW ?? 0) > 20; };
-        room.crit = Object.assign(core, { last: this.now(), real });
+        room.crit = this.critCore(room, ev, real);
+        const race = room.crit.race;
         // an event starts on time: warm up until then (or the usual 20 s when late)
         if (ev) {
           const untilS = (ev.start - this.now()) / 1000 - CRIT.countdownS;
@@ -116,7 +123,7 @@ export class Rooms {
     for (const w of room.watchers) w.conn.send(hello);
     room.riders.set(id, rider);
     if (room.crit) {
-      rider.conn.send(encode({ type: MsgType.RULES, real: room.crit.real }));
+      rider.conn.send(encode({ type: MsgType.RULES, real: room.crit.real, cup: !!room.cup }));
       if (room.crit.race.tacks.length) rider.conn.send(encode({ type: MsgType.TACKS, at: room.crit.race.tacks }));
       room.crit.join(id, rider.name);
       for (const b of room.crit.bots.list) {
@@ -146,7 +153,7 @@ export class Rooms {
     }
     const c = room.crit;
     if (c) {
-      rider.conn.send(encode({ type: MsgType.RULES, real: c.real }));
+      rider.conn.send(encode({ type: MsgType.RULES, real: c.real, cup: !!room.cup }));
       if (c.race.tacks.length) rider.conn.send(encode({ type: MsgType.TACKS, at: c.race.tacks }));
       rider.conn.send(encode({ type: MsgType.RACE, race: c.watchState() }));
       rider.conn.send(encode({ type: MsgType.ORDER, ids: c.race.order() }));
@@ -174,8 +181,17 @@ export class Rooms {
       }
       const { result, tacks } = c.step(dt, new Map(humans.map((r) => [r.id, r.state?.distanceM ?? 0])));
       if (result) {
+        if (room.cup) this.cupScore(room, result);
         this.broadcast(room, encode({ type: MsgType.RESULT, ids: result }));
         if (room.event) this.onResult(eventResult(room, race));
+      }
+      // a cup between races: result, standings, then the next track
+      if (room.cup && c.cupT !== undefined) {
+        c.cupT += dt;
+        if (c.cupT >= CUP.resultS + CUP.standingsS) {
+          this.nextCupRace(room);
+          continue;
+        }
       }
       if (tacks) this.broadcast(room, encode({ type: MsgType.TACKS, at: tacks }));
       for (const b of bots.list) this.broadcast(room, encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b, race.riders.get(b.id)?.lane) }));
@@ -201,6 +217,37 @@ export class Rooms {
         }
       }
     }
+  }
+
+  /** A race core for the room's track: once for events and cups, else on a loop. */
+  critCore(room, ev, real) {
+    const core = new CritCore({ seed: this.now() & 0xffff, track: room.route, once: !!ev || !!room.cup, botId0: 200, strength: ev?.pen ? PEN_STRENGTH[ev.pen] ?? 1 : 1 });
+    // a flat is fixed by pedalling on the spot: cadence (or power) from the riders' states
+    core.pedaling = (id) => { const h = room.riders.get(id); return !h || (h.state?.cadenceRpm ?? 0) >= 20 || (h.state?.powerW ?? 0) > 20; };
+    return Object.assign(core, { last: this.now(), real });
+  }
+
+  /** A cup race ended: points to everybody (before the RESULT). */
+  cupScore(room, result) {
+    const cup = room.cup;
+    cup.score(result);
+    room.crit.cupT = 0;
+    this.broadcast(room, encode({ type: MsgType.CUP, round: cup.round, races: cup.races, over: cup.over, standings: cup.standings() }));
+  }
+
+  /** The cup's next race (a new race on the next track), or after the last one a new cup. */
+  nextCupRace(room) {
+    const old = room.crit;
+    if (room.cup.over) {
+      this.broadcast(room, encode({ type: MsgType.TRACK, route: 0 }));
+      room.cup = new Cup();
+    }
+    room.route = room.cup.track;
+    // the old field goes; the new race fills its own on the next tick
+    for (const b of old.bots.list) this.broadcast(room, encode({ type: MsgType.GONE, id: b.id }));
+    room.crit = this.critCore(room, null, old.real);
+    for (const r of room.riders.values()) room.crit.join(r.id, r.name);
+    this.broadcast(room, encode({ type: MsgType.TRACK, route: room.route }));
   }
 
   /** To everybody in the room, spectators too. */

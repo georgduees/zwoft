@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { Phase } from '../server/crit.mjs';
+import { CUP, Cup } from '../server/cup.mjs';
+import { CRIT_TRACKS } from '../server/tracks.mjs';
+import { C2H, CartId, CritAction, GPIO_SIZE, H2C, PIN, Scene } from '../src/bridge/layout';
+import { readU16, writeU16 } from '../src/bridge/live';
+import { Mailbox, type Message } from '../src/bridge/mailbox';
+import { ME } from '../src/host/crit';
+import { Host } from '../src/host/host';
+
+const ME_ = ME;
+/** a finishing order with you at `place` among bots 1..7 */
+const order = (place: number) => {
+  const bots = [1, 2, 3, 4, 5, 6, 7];
+  return [...bots.slice(0, place - 1), ME_, ...bots.slice(place - 1)];
+};
+
+describe('cup', () => {
+  it('races the crit tracks in order and adds up the points', () => {
+    const cup = new Cup({ me: ME_ });
+    expect(cup.track).toBe(CRIT_TRACKS[0]);
+    expect(cup.races).toBe(4);
+    let s = cup.score(order(1));
+    expect(s.points.get(ME_)).toBe(CUP.points[0]);
+    expect(cup.track).toBe(CRIT_TRACKS[1]);
+    cup.score(order(2));
+    cup.score(order(3));
+    s = cup.score(order(1));
+    expect(s.over).toBe(true);
+    expect(cup.over).toBe(true);
+    expect(cup.lost).toBe(false);
+    // 10 + 8 + 6 + 10 = 34; bot 1 won twice behind you: 8 + 10 + 10 + 8 = 36
+    expect(cup.points.get(ME_)).toBe(34);
+    expect(cup.standings()[0]).toEqual([1, 36]);
+    expect(cup.placeOf(ME_)).toBe(2);
+  });
+
+  it('outside the top 4 costs a life and the race again, without points; no lives: lost', () => {
+    const cup = new Cup({ me: ME_ });
+    const s = cup.score(order(5));
+    expect(s).toMatchObject({ lifeLost: true, retry: true, over: false });
+    expect(cup.lives).toBe(CUP.lives - 1);
+    expect(cup.track).toBe(CRIT_TRACKS[0]);
+    expect(cup.points.size).toBe(0);
+    cup.score(order(4));
+    expect(cup.track).toBe(CRIT_TRACKS[1]);
+    cup.score(order(8));
+    const last = cup.score(order(6));
+    expect(last).toMatchObject({ lifeLost: true, retry: false, over: true });
+    expect(cup.lost).toBe(true);
+  });
+
+  it('breaks ties by the last race', () => {
+    const cup = new Cup({ me: null, tracks: [4, 5] });
+    cup.score([1, 2]);
+    cup.score([2, 1]);
+    expect(cup.standings()).toEqual([[2, 18], [1, 18]]);
+  });
+});
+
+describe('cup on the host', () => {
+  it('rides race after race on the next track, shows result and standings, ends the ride', () => {
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    let now = 0;
+    const host = new Host(gpio, undefined, { now: () => now });
+    const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+    host.start();
+    const got: Message[] = [];
+    let m = 0;
+    let phase = 0;
+    const frames = (n: number, ms = 100) => {
+      for (let i = 0; i < n; i++) {
+        now += ms;
+        for (const msg of cart.poll()) {
+          got.push(msg);
+          if (msg.type === H2C.RACE) phase = msg.payload[0]!;
+        }
+        host.tick(now);
+        m = phase === Phase.COUNTDOWN ? 0 : m + (readU16(gpio, PIN.RIDE_SPEED) / 100 / 3.6) * ms / 1000;
+        const raw = Math.round((m / 1000) * 65536);
+        for (let k = 0; k < 4; k++) gpio[PIN.DISTANCE + k] = (raw >>> (8 * k)) & 0xff;
+      }
+    };
+    const tracks = () => got.filter((g) => g.type === H2C.TRACK).map((g) => g.payload[0]);
+    const panel = () => String.fromCharCode(...(got.filter((g) => g.type === H2C.PANEL).at(-1)!.payload.slice(1))).split('\n');
+    cart.send(C2H.HELLO, [CartId.RACE]);
+    cart.send(C2H.PROFILE, [75, 78, 8, 50, 50, 0, 1]);
+    cart.send(C2H.CRIT, [CritAction.CUP, 0, 0, 0]); // EASY class
+    gpio[PIN.SCENE] = Scene.RIDING;
+    writeU16(gpio, PIN.RIDER_POWER, 400); // strong: on the podium
+    frames(30);
+    expect(host.crit.cup).not.toBeNull();
+    expect(tracks()).toEqual([CRIT_TRACKS[0]]);
+    expect(host.crit.race!.trackNo).toBe(CRIT_TRACKS[0]);
+    // race 1: on to the result, which stays (no new warm-up)
+    for (let s = 0; s < 20 * 60 && phase !== Phase.RESULT; s++) frames(10);
+    expect(phase).toBe(Phase.RESULT);
+    const result = panel();
+    expect(result[0]).toBe('race 1/4');
+    expect(result.find((l) => l.startsWith('*'))).toMatch(/^\*\d\. you \+\d+$/);
+    frames(CUP.resultS * 10 + 5);
+    expect(panel()[0]).toMatch(/^cup 1\/4/);
+    expect(phase).toBe(Phase.RESULT);
+    frames(CUP.standingsS * 10);
+    // race 2 on the next track: warm up again
+    expect(tracks()).toEqual([CRIT_TRACKS[0], CRIT_TRACKS[1]]);
+    expect(host.crit.race!.trackNo).toBe(CRIT_TRACKS[1]);
+    frames(30);
+    expect(phase).toBe(Phase.WARMUP);
+    // the rest of the cup: three more races
+    for (let r = 0; r < 3; r++) {
+      for (let s = 0; s < 20 * 60 && phase !== Phase.RESULT; s++) frames(10);
+      frames((CUP.resultS + CUP.standingsS) * 10 + 5);
+      phase = host.crit.race?.phase ?? phase;
+      if (host.crit.cup && host.crit.cup.round < r + 2) break; // a life lost: not expected at 400 W
+    }
+    expect(tracks().at(-1)).toBe(0);
+    expect(host.crit.active).toBe(false);
+    expect(got.filter((g) => g.type === H2C.PANEL).some((g) => /you win the cup|cup: p\d/.test(String.fromCharCode(...g.payload.slice(1))))).toBe(true);
+  });
+});

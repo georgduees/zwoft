@@ -76,7 +76,9 @@ describe('zwoft-api', () => {
 
   it('forwards a FIT upload as a trainer ride and reports its status', async () => {
     const fit = new Uint8Array([14, 0x20, 1, 2, 3]);
-    const r = await fetch(`${base}/strava/upload?name=${encodeURIComponent('PIXEL PARK LOOP')}&id=ride-1`, {
+    const { encodeRideCard } = await import('../server/ride-card.mjs');
+    const share = encodeRideCard({ startedAt: 0, title: 'X', durationS: 60, distanceM: 500, elevationM: 0, avgW: 100, maxW: 200, npW: 100, ftpW: 250, kj: 6, tss: 1, avgHr: 0, maxHr: 0, wkg: 1, power: [100], hr: [0], alt: [0] });
+    const r = await fetch(`${base}/strava/upload?name=${encodeURIComponent('PIXEL PARK LOOP')}&id=ride-1&share=${share}`, {
       method: 'POST', body: fit, headers: { authorization: 'Bearer at', origin: 'https://www.duees.de' },
     });
     expect(r.status).toBe(201);
@@ -86,6 +88,7 @@ describe('zwoft-api', () => {
     expect(sent?.body).toContain('name="data_type"\r\n\r\nfit');
     expect(sent?.body).toContain('name="trainer"\r\n\r\n1');
     expect(sent?.body).toContain('PIXEL PARK LOOP');
+    expect(sent?.body).toContain(`Stats picture: https://andor.uber.space/zwoft-api/s/${share}`);
     const status = await fetch(`${base}/strava/upload/42`, { headers: { authorization: 'Bearer at' } });
     expect((await status.json()).activity_id).toBe(99);
     const anonymous = await fetch(`${base}/strava/upload`, { method: 'POST', body: fit });
@@ -98,5 +101,21 @@ describe('zwoft-api', () => {
     const r = await fetch(`http://127.0.0.1:${(bare.address() as AddressInfo).port}/strava/login?return=x`);
     expect(r.status).toBe(503);
     bare.close();
+  });
+
+  it('serves a ride link as a preview page with its picture', async () => {
+    const { encodeRideCard } = await import('../server/ride-card.mjs');
+    const data = encodeRideCard({ startedAt: Date.UTC(2026, 11, 6), title: 'Harbor Flats', durationS: 3700, distanceM: 30500, elevationM: 120, avgW: 210, maxW: 600, npW: 225, ftpW: 250, kj: 777, tss: 80, avgHr: 150, maxHr: 175, wkg: 2.8, power: [100, 200, 300], hr: [120, 140, 160], alt: [0, 10, 5] });
+    const page = await fetch(`${base}/s/${data}`);
+    const html = await page.text();
+    expect(html).toContain('<meta property="og:title" content="HARBOR FLATS · 30.5 km · 1h01m · 210 W">');
+    expect(html).toContain(`content="https://andor.uber.space/zwoft-api/s/${data}.png"`);
+    expect(html).toContain(`ride.html#s=${data}`);
+    const png = await fetch(`${base}/s/${data}.png`);
+    expect(png.headers.get('content-type')).toBe('image/png');
+    expect(png.headers.get('cache-control')).toContain('immutable');
+    expect(Buffer.from(await png.arrayBuffer()).readUInt32BE(16)).toBe(1200);
+    expect((await fetch(`${base}/s/${'A'.repeat(40)}.png`)).status).toBe(404);
+    expect(await (await fetch(`${base}/s/${'A'.repeat(40)}`)).text()).toContain('og/zwoft.png');
   });
 });

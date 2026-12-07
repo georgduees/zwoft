@@ -4,6 +4,7 @@
 // of it). Resolves #include like PICO-8. Usage: node scripts/tokens.mjs
 import fs from 'node:fs';
 import path from 'node:path';
+import { bundle } from './bundle-carts.mjs';
 
 const dir = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'cart');
 const LIMIT = 8192;
@@ -31,17 +32,22 @@ export function count(lua) {
   return n;
 }
 
-/** Tokens per cart file: { 'zwoft-ride.p8': 7967, ... } */
+/** Tokens per cart as exported (bundled, unused functions dropped): { 'zwoft-ride.p8': 7967, ... } */
 export function cartTokens() {
+  return Object.fromEntries(fs.readdirSync(dir).filter((f) => f.endsWith('.p8')).map((cart) => [cart, count(bundle(cart))]));
+}
+/** Tokens per cart with everything included (before bundling). */
+export function sourceTokens() {
   return Object.fromEntries(fs.readdirSync(dir).filter((f) => f.endsWith('.p8')).map((cart) => [cart, count(source(cart))]));
 }
 export { LIMIT };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   let over = false;
+  const all = sourceTokens();
   for (const [cart, n] of Object.entries(cartTokens())) {
     over ||= n > LIMIT;
-    console.log(`${cart.padEnd(16)} ${String(n).padStart(5)} / ${LIMIT}  (${LIMIT - n} free)`);
+    console.log(`${cart.padEnd(16)} ${String(n).padStart(5)} / ${LIMIT}  (${LIMIT - n} free, ${all[cart] - n} unused dropped)`);
   }
   process.exitCode = over ? 1 : 0;
 }

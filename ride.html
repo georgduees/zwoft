@@ -20,6 +20,7 @@
   <section class="card hero">
     <img id="dashboard" alt="ride dashboard" width="1080" height="1350">
     <p class="tools">
+      <button type="button" id="share-link" title="a link with a preview picture of this ride">Share link</button>
       <button type="button" id="share-dashboard">Share dashboard</button>
       <button type="button" id="share-card">Square card</button>
       <button type="button" id="fit">FIT</button>
@@ -43,6 +44,12 @@
     </div>
     <p class="hint" id="pick-hint" hidden>Click a picture to put it on the dashboard; the share icon shares it alone.</p>
     <div id="shots" class="shots"></div>
+  </section>
+</main>
+<main id="shared" hidden>
+  <section class="card wide">
+    <img id="shared-card" alt="ride stats" width="1200" height="630">
+    <p class="tools"><a class="button" href="./">Ride Zwoft yourself ▶</a></p>
   </section>
 </main>
 <p id="missing" class="card" hidden>This ride is not stored in this browser.</p>

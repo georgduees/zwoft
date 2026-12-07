@@ -33,7 +33,7 @@ test('ride the hourly crit event and find its result', async ({ browser }) => {
   await press(a, 'z'); // devices page opened on the first visit
   await press(a, 'ArrowRight', 2); // GROUP
   await a.waitForTimeout(2000); // the events arrive with the lobby
-  await press(a, 'ArrowDown', 4); // HOURLY CRIT
+  await press(a, 'ArrowDown', 6); // HOURLY CRIT (after CUP VS BOTS, NEW CUP RACE)
   await press(a, 'x');
   await press(a, 'ArrowDown', 6);
   await press(a, 'x');
