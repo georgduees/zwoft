@@ -193,6 +193,7 @@ export class CritSession {
       else if (e.kind === 'hit' && e.by === ME) this.toast(`got ${this.nameOf(e.id)}!`);
       else if (e.kind === 'finish' && e.id === ME) this.toast(`finished p${e.place}`);
       else if (e.kind === 'fixed' && e.id === ME) this.toast('fixed! go');
+      else if (e.kind === 'moto' && e.id === ME) this.toast('moto: a spare tube');
       else if (e.kind === 'throw' && e.id === ME) this.toast(e.hit ? `tube to ${this.nameOf(e.to)}!` : 'tube missed');
       else if (e.kind === 'throw' && e.to === ME && e.hit) this.toast(`${this.nameOf(e.id)} threw you a tube`);
       else if (e.kind === 'dodge' && e.id === ME) this.toast('dodged! +pull');

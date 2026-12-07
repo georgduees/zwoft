@@ -114,6 +114,10 @@ light. Everybody starts with one spare tube.
   and he gets a tube (a patch job becomes a tube job, +10 %), you get
   500 J of PULL bank and ride on; miss and the tube is lost.
 - SHIELD still fixes a flat at once (roadside service).
+- **Service motorbike:** whoever rode 45 s without a spare tube (used or
+  thrown) gets a new one from the neutral motorbike (`moto: a spare
+  tube`); bots too. No item box needed, and no new message: the tube
+  count in REPAIR goes up.
 
 Bots stop, pump on their level's skill and sometimes throw a tube (more
 often on EASY: good sports).

@@ -16,7 +16,7 @@ import { PULL } from './pull.mjs';
  * you may throw him your spare tube (timing): a hit gives him a tube
  * and you throwJ of PULL bank.
  */
-export const REPAIR = { tubes: 1, tubeS: 10, patchS: 20, graceS: 10, pump: [-5, 8, 12], pumpGapS: 0.35, helpM: 5, helpPct: 4, throwBackM: 10, throwAheadM: 5, throwJ: 500, throwPct: 10 };
+export const REPAIR = { tubes: 1, tubeS: 10, patchS: 20, graceS: 10, pump: [-5, 8, 12], pumpGapS: 0.35, helpM: 5, helpPct: 4, throwBackM: 10, throwAheadM: 5, throwJ: 500, throwPct: 10, motoS: 45 };
 
 /** A puncture: the spare tube goes in if there is one, else a patch. */
 export function puncture(race, r) {
@@ -32,13 +32,22 @@ export function fixed(race, r) {
   r.fx.delete(Fx.FLAT);
 }
 
-/** Repair progress: pedalling on the spot and riders stopped beside you. Returns 'fixed' events. */
+/** Repair progress: pedalling on the spot and riders stopped beside you; the
+ * neutral service motorbike brings a spare tube to whoever rode `motoS`
+ * seconds without one. Returns 'fixed' and 'moto' events. */
 export function repairs(race, field, from, dtS) {
   const R = REPAIR;
   const events = [];
   if (dtS <= 0) return events;
   const stopped = field.filter((o) => o.finished === null && !o.flat && Math.abs(o.m - (from.get(o.id) ?? o.m)) / dtS < 1.4);
   for (const r of field) {
+    if (r.tubes > 0 || r.flat || r.finished !== null) r.motoAt = null;
+    else if (r.motoAt == null) r.motoAt = race.t + R.motoS;
+    else if (race.t >= r.motoAt) {
+      r.tubes = 1;
+      r.motoAt = null;
+      events.push({ kind: 'moto', id: r.id });
+    }
     if (!r.flat) continue;
     if (race.pedaling(r.id)) r.flat.pct += (100 / (r.flat.patch ? R.patchS : R.tubeS)) * dtS;
     r.flat.pct += stopped.filter((o) => o !== r && Math.abs(o.m - r.m) <= R.helpM).length * R.helpPct * dtS;

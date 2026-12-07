@@ -100,6 +100,8 @@ export class GroupRide {
   private standingsAt: number | null = null;
   /** the cup ended: no more tracks for the cart */
   private cupOver = false;
+  /** the room's last REPAIR state (flat %, tubes, can throw) */
+  private lastRepair: number[] | null = null;
   /** sprint and climb points of this race, by rider id */
   private primes = { sprint: new Map<number, number>(), climb: new Map<number, number>() };
   private readonly now: () => number;
@@ -123,7 +125,12 @@ export class GroupRide {
       },
       onTacks: (at) => this.mailbox.send(H2C.TACKS, tacksPayload(at)),
       onPull: (pct, towing) => this.mailbox.send(H2C.PULL, [pct, towing]),
-      onRepair: (repair) => this.mailbox.send(H2C.REPAIR, repair),
+      onRepair: (repair) => {
+        // the service motorbike: a spare tube again without a flat
+        if (this.lastRepair && this.lastRepair[1] === 0 && repair[1]! > 0 && repair[0] === 255 && this.lastRepair[0] === 255) this.options.toast?.('moto: a spare tube');
+        this.lastRepair = repair;
+        this.mailbox.send(H2C.REPAIR, repair);
+      },
       onResult: (ids) => {
         this.mailbox.send(H2C.RESULT, [Math.min(ids.length, 26), ...ids.slice(0, 26).map((id) => (id === this.client.id ? 0 : id))]);
         const cup = this.client.cup ? this.cupScore : null;

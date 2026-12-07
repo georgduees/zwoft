@@ -8,7 +8,7 @@ export const CRIT: {
   boxesM: number[]; fxS: Record<number, number>; tacksBackM: number; tacksS: number;
   pull: { maxM: number; share: number; capJ: number; minJ: number; rateW: number; cda: number };
   lanes: { n: number; dodgeS: number; dodgeJ: number; push: { m: number; endM: number; maxS: number } };
-  repair: { tubes: number; tubeS: number; patchS: number; graceS: number; pump: number[]; pumpGapS: number; helpM: number; helpPct: number; throwBackM: number; throwAheadM: number; throwJ: number; throwPct: number };
+  repair: { tubes: number; tubeS: number; patchS: number; graceS: number; pump: number[]; pumpGapS: number; helpM: number; helpPct: number; throwBackM: number; throwAheadM: number; throwJ: number; throwPct: number; motoS: number };
 };
 
 export function rng(seed: number): () => number;
@@ -36,6 +36,7 @@ export type CritEvent =
   | { kind: 'use'; id: number; item: number }
   | { kind: 'boost'; id: number; s: number }
   | { kind: 'fixed'; id: number }
+  | { kind: 'moto'; id: number }
   | { kind: 'throw'; id: number; to: number; hit: boolean }
   | { kind: 'dodge'; id: number; by: number }
   | { kind: 'push'; id: number; to: number }

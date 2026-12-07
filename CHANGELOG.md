@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   top (where the track climbs), 5-3-1 points for the first three, the
   winners in the result and live on the spectator page; sprinter,
   puncheur and climber bots go for them. zwoft-api 0.10.0 sends PRIME.
+- Service motorbike: 45 s without a spare tube and the neutral motorbike
+  brings a new one (bots too).
 
 ### Changed
 - In races ❎ eats and drinks instead of paging the data slot.
