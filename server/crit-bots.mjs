@@ -285,6 +285,10 @@ export class CritBots {
     }
     const attacking = this.t < b.attackUntil;
     if (attacking) p *= 1.22;
+    // primes: sprinters and puncheurs go for the sprint, climbers for the top
+    const prime = fresh > 0.3 ? race.primeAhead(b) : null;
+    if (prime === 'sprint' && (b.type === 'sprinter' || b.type === 'puncheur')) p *= 1 + (BOT_TYPES[b.type].sprint - 1) * 0.6;
+    else if (prime === 'climb' && b.type === 'climber') p *= 1.2;
     // the bunch: the nearest rider ahead
     const ahead = [...this.list.filter((o) => o !== b).map((o) => o.m), ...humans].map((m) => m - b.m).filter((g) => g > 0).sort((x, y) => x - y)[0];
     if (!attacking && !sprinting && ahead !== undefined) {

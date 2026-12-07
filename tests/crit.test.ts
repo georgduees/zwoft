@@ -32,7 +32,8 @@ describe('CRIT referee', () => {
     race.tick(CRIT.warmupS + CRIT.countdownS, at([]));
     expect(race.phase).toBe(Phase.RACE);
     const finish = race.tick(100, at([[1, race.laps * race.lapM + 1]]));
-    expect(finish.map((e) => e.kind)).toEqual(['item', 'finish', 'phase']);
+    // (crossing the sprint and the climb on the way: primes)
+    expect(finish.map((e) => e.kind)).toEqual(['item', 'prime', 'prime', 'finish', 'phase']);
     expect(race.phase).toBe(Phase.RESULT);
     expect(race.result).toEqual([1]);
     race.tick(100 + CRIT.resultS, at([]));
@@ -223,7 +224,10 @@ describe('CRIT on the host', () => {
     const place = result.slice(1).indexOf(ME) + 1;
     // the cart shows the result as a host panel, you highlighted
     const panel = String.fromCharCode(...got.find((g) => g.type === H2C.PANEL)!.payload.slice(1)).split('\n');
-    expect(panel).toHaveLength(8);
+    // the order, then the sprint and climb winners
+    expect(panel).toHaveLength(10);
+    expect(panel[8]).toMatch(/^\*?sprint: \w+ \d+$/);
+    expect(panel[9]).toMatch(/^\*?climb: \w+ \d+$/);
     expect(panel[place - 1]).toBe(`*${place}. you`);
     expect(place).toBeLessThan(6); // at FTP and firing every item: ahead of the diesel and the hobby rider at least
   });

@@ -2,7 +2,7 @@
 .status { display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; margin-bottom: 8px; }
 #phase { font-size: 20px; color: var(--acc); text-transform: uppercase; letter-spacing: 2px; }
 #phase.go { color: #00e436; }
-#rule, #riders { color: var(--sub); }
+#rule, #riders, #primes { color: var(--sub); }
 #course { width: 100%; image-rendering: pixelated; display: block; border: 2px solid #000; background: #29adff; }
 .standings td { text-align: left; color: var(--txt); }
 .standings td.n { text-align: right; color: #ffec27; }

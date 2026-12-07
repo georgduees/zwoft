@@ -172,6 +172,19 @@ Click's Z in the green zone grabs it (a bottle and a bar more, at most
 host shows it with the REPAIR message (flag 2) and takes that press as
 the grab, so the cart needs no new message.
 
+## Sprint and climb
+
+Every race has an intermediate **sprint** across the line at the end of
+lap ⌊laps/2⌋ (the circuit: after lap 1) and, on a track that gets 3 %
+steep or more, a **climb** at the top of the lap in the second-to-last
+lap (not on LAKESIDE LOOP). The first three across score 5, 3 and 1;
+your points are a toast (`sprint: 1st +5`), the winners of others too
+(`bolt takes the sprint`). The result names the best of each
+(`sprint: bolt 8`, `climb: pixie 5`), the spectator page shows the
+leaders live. Sprinters and puncheurs go for the sprint from 300 m out,
+climbers for the top from 400 m (`server/rules/primes.mjs`; rooms send
+PRIME).
+
 ## PULL and BOOST
 
 Slipstream is physics: the rider on a wheel (up to 4 m) needs fewer watts

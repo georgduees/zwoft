@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the kit.
 - Feed zone: once a lap from the second, on the flattest stretch, grab
   the musette with the timing bar (`FOOD! V`) for a bottle and a bar.
+- Sprint and climb: an intermediate sprint mid-race and a climb at the
+  top (where the track climbs), 5-3-1 points for the first three, the
+  winners in the result and live on the spectator page; sprinter,
+  puncheur and climber bots go for them. zwoft-api 0.10.0 sends PRIME.
 
 ### Changed
 - In races ❎ eats and drinks instead of paging the data slot.

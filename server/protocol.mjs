@@ -30,6 +30,8 @@
 //   CUP     0x8D races done u8, races u8, over u8 (0/1), count u8, then
 //                per rider id u8 + points u8, best first (a cup race ended;
 //                sent before its RESULT)
+//   PRIME   0x8F type u8 (0 sprint, 1 climb), rider id u8, place u8,
+//                points u8: someone crossed a prime in the points (CRIT)
 //   TRACK   0x8E route u8: the cup's next race is on this track (0: the
 //                cup is over); the room's route changes with it
 //
@@ -49,7 +51,7 @@ export const NET_VERSION = 1;
 export const MsgType = {
   JOIN: 0x01, STATE: 0x02, LEAVE: 0x03, USE: 0x04,
   WELCOME: 0x81, PEER: 0x82, GONE: 0x83, PEER_STATE: 0x84, ERROR: 0x85, RACE: 0x86, RESULT: 0x87, RULES: 0x88, TACKS: 0x89, ORDER: 0x8a, PULL: 0x8b, REPAIR: 0x8c,
-  CUP: 0x8d, TRACK: 0x8e,
+  CUP: 0x8d, TRACK: 0x8e, PRIME: 0x8f,
 };
 /** NOT_FOUND: a spectator asked for a room nobody rides in */
 export const ErrorCode = { VERSION: 1, FULL: 2, BAD: 3, NOT_FOUND: 4 };
@@ -123,6 +125,7 @@ export function encode(msg) {
       return Uint8Array.from([MsgType.CUP, msg.round & 0xff, msg.races & 0xff, msg.over ? 1 : 0, st.length, ...st.flatMap(([id, p]) => [id & 0xff, Math.min(255, p)])]);
     }
     case MsgType.TRACK: return Uint8Array.of(MsgType.TRACK, msg.route & 0xff);
+    case MsgType.PRIME: return Uint8Array.of(MsgType.PRIME, msg.prime === 'climb' ? 1 : 0, msg.id, msg.place, msg.points);
     case MsgType.TACKS: {
       const at = msg.at.slice(0, 32);
       const b = new Uint8Array(2 + at.length * 2);
@@ -162,6 +165,7 @@ export function decode(bytes) {
         return b.length >= 5 && b.length === 5 + b[4] * 2
           ? { type: MsgType.CUP, round: b[1], races: b[2], over: b[3] === 1, standings: Array.from({ length: b[4] }, (_, i) => [b[5 + i * 2], b[6 + i * 2]]) } : null;
       case MsgType.TRACK: return b.length === 2 ? { type: MsgType.TRACK, route: b[1] } : null;
+      case MsgType.PRIME: return b.length === 5 ? { type: MsgType.PRIME, prime: b[1] === 1 ? 'climb' : 'sprint', id: b[2], place: b[3], points: b[4] } : null;
       case MsgType.TACKS:
         return b.length >= 2 && b.length === 2 + b[1] * 2
           ? { type: MsgType.TACKS, at: Array.from({ length: b[1] }, (_, i) => view.getUint16(2 + i * 2, true)) } : null;

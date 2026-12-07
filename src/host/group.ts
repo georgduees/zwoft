@@ -15,7 +15,7 @@ import { H2C, NetStatus, PIN, RIDER_BYTES, RIDER_SLOTS, RiderFlag, RoomAction, S
 import { encodeText, type Sender } from '../bridge/mailbox';
 import { draftFactor } from '../physics/draft';
 import { RoomClient, type CupStanding, type Peer } from '../net/room-client';
-import { cupHead, cupResultLines, cupStandingsLines, panelPayload, resultLines } from './panel';
+import { cupHead, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
 import type { TransportFactory } from '../net/transport';
 
 export const SEND_EVERY_MS = 200;
@@ -100,6 +100,8 @@ export class GroupRide {
   private standingsAt: number | null = null;
   /** the cup ended: no more tracks for the cart */
   private cupOver = false;
+  /** sprint and climb points of this race, by rider id */
+  private primes = { sprint: new Map<number, number>(), climb: new Map<number, number>() };
   private readonly now: () => number;
 
   constructor(private readonly gpio: Gpio, private readonly mailbox: Sender, private readonly options: GroupOptions) {
@@ -110,6 +112,8 @@ export class GroupRide {
       onPeer: (peer, joined) => this.peerChanged(peer, joined),
       // CRIT rooms: the server referees; the cart gets the same messages as against bots
       onRace: (race) => {
+        // a new race: no prime points yet
+        if (race[0] === Phase.COUNTDOWN) this.primes = { sprint: new Map(), climb: new Map() };
         this.mailbox.send(H2C.RACE, race);
         // the result panel goes when the next warm-up starts
         if (this.resultUp && race[0] !== Phase.RESULT) {
@@ -124,12 +128,18 @@ export class GroupRide {
         this.mailbox.send(H2C.RESULT, [Math.min(ids.length, 26), ...ids.slice(0, 26).map((id) => (id === this.client.id ? 0 : id))]);
         const cup = this.client.cup ? this.cupScore : null;
         if (cup) {
-          this.mailbox.send(H2C.PANEL, panelPayload(cupResultLines([`race ${cup.round}/${cup.races}`], ids, this.client.id, this.nameOf, (_, i) => CUP.points[i] ?? 0), 34));
+          this.mailbox.send(H2C.PANEL, panelPayload([...cupResultLines([`race ${cup.round}/${cup.races}`], ids, this.client.id, this.nameOf, (_, i) => CUP.points[i] ?? 0), ...this.primeLines()], 30));
           this.standingsAt = this.now() + CUP.resultS * 1000;
-        } else this.mailbox.send(H2C.PANEL, panelPayload(resultLines(ids, this.client.id, this.nameOf)));
+        } else this.mailbox.send(H2C.PANEL, panelPayload([...resultLines(ids, this.client.id, this.nameOf), ...this.primeLines()]));
         this.resultUp = true;
       },
       onCup: (cup) => { this.cupScore = cup; },
+      onPrime: (type, id, place, points) => {
+        const m = this.primes[type];
+        m.set(id, (m.get(id) ?? 0) + points);
+        const t = primeToast(type, id, place, points, this.client.id, this.nameOf);
+        if (t) this.options.toast?.(t);
+      },
       onTrack: (route) => {
         if (this.cupOver) return;
         this.mailbox.send(H2C.PANEL, []);
@@ -142,6 +152,16 @@ export class GroupRide {
         }
       },
     }, this.now);
+  }
+
+  /** The race's sprint and climb winners (most points; ties: who scored first). */
+  private primeLines(): string[] {
+    const best = (m: Map<number, number>): [number, number] | null => {
+      let out: [number, number] | null = null;
+      for (const [id, p] of m) if (!out || p > out[1]) out = [id, p];
+      return out;
+    };
+    return primeLines({ sprint: best(this.primes.sprint), climb: best(this.primes.climb) }, this.client.id, this.nameOf);
   }
 
   private readonly nameOf = (id: number): string => this.client.peers.get(id)?.name.toLowerCase() ?? '?';

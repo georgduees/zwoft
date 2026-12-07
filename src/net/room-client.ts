@@ -57,6 +57,8 @@ export interface RoomEvents {
   onCup?: (cup: CupStanding) => void;
   /** cup rooms: the next race is on this track (0: the cup is over) */
   onTrack?: (route: number) => void;
+  /** CRIT: someone crossed a sprint or climb prime in the points */
+  onPrime?: (type: 'sprint' | 'climb', id: number, place: number, points: number) => void;
 }
 
 export class RoomClient {
@@ -188,6 +190,9 @@ export class RoomClient {
         break;
       case MsgType.CUP:
         this.events.onCup?.({ round: msg.round, races: msg.races, over: msg.over, standings: msg.standings });
+        break;
+      case MsgType.PRIME:
+        this.events.onPrime?.(msg.prime, msg.id, msg.place, msg.points);
         break;
       case MsgType.TRACK:
         if (msg.route) this.route = msg.route;

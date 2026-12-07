@@ -13,6 +13,7 @@ import { Fx, Item, Phase } from './crit-defs.mjs';
 import * as pull from './rules/pull.mjs';
 import * as repair from './rules/repair.mjs';
 import * as lanes from './rules/lanes.mjs';
+import * as primes from './rules/primes.mjs';
 import { trackOf } from './tracks.mjs';
 
 export { Fx, Item, Phase };
@@ -85,6 +86,8 @@ export class CritRace {
     this.lapM = lapM ?? t.km * 1000;
     this.boxesM = t.crit.boxesM;
     this.riders = new Map();
+    /** sprint and climb primes of this race (rules/primes.mjs) */
+    primes.reset(this);
     this.hazards = [];
     this.phase = Phase.OFF;
     this.phaseEnds = 0;
@@ -203,6 +206,7 @@ export class CritRace {
           events.push({ kind: 'hit', id: r.id, fx: Fx.FLAT, by: h.by });
         }
       }
+      events.push(...primes.cross(this, r, before, m));
       if (m >= this.laps * this.lapM) {
         r.finished = this.t;
         r.item = Item.NONE;
@@ -246,6 +250,10 @@ export class CritRace {
   setLane(id, lane) { return lanes.setLane(this, id, lane); }
   /** Starts or stops pushing the rider alongside on the next lane. */
   push(id) { return lanes.push(this, id); }
+  /** The best of the sprint or the climb classification: {id, points} or null. */
+  primeLeader(type) { return primes.leader(this, type); }
+  /** The open prime a rider is close to ('sprint', 'climb') or null. */
+  primeAhead(r) { return primes.chase(this, r); }
   /** The rider you could push now, or null. */
   pushTarget(id) { return lanes.pushTarget(this, id); }
   /** Repair state for the HUD: flat % (255 = no flat), spare tubes, 1 if you can throw a tube now. */
@@ -262,6 +270,7 @@ export class CritRace {
       Object.assign(r, { m: 0, item: Item.NONE, finished: null, racing: true, bank: 0, towing: 0, tubes: CRIT.repair.tubes, flat: null, push: null });
       r.fx.clear();
     }
+    primes.reset(this);
   }
 
   roll(id) {

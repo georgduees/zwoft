@@ -179,7 +179,8 @@ export class Rooms {
         const lane = laneOfFlags(r.state?.flags ?? 0);
         if (lane !== undefined) c.setLane(r.id, lane);
       }
-      const { result, tacks } = c.step(dt, new Map(humans.map((r) => [r.id, r.state?.distanceM ?? 0])));
+      const { events, result, tacks } = c.step(dt, new Map(humans.map((r) => [r.id, r.state?.distanceM ?? 0])));
+      for (const e of events) if (e.kind === 'prime') this.broadcast(room, encode({ type: MsgType.PRIME, prime: e.type, id: e.id, place: e.place, points: e.points }));
       if (result) {
         if (room.cup) this.cupScore(room, result);
         this.broadcast(room, encode({ type: MsgType.RESULT, ids: result }));

@@ -23,7 +23,7 @@ import { laneWeight } from '../../server/rules/lanes.mjs';
 import { encodeText, type Sender } from '../bridge/mailbox';
 import type { RiderProfile } from '../physics/ride';
 import { readDistanceM, tacksPayload } from './group';
-import { cupHead, cupResultLines, cupStandingsLines, panelPayload, resultLines } from './panel';
+import { cupHead, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
 
 export const CRIT_BOT_ID0 = 210;
 /** you in the referee */
@@ -137,8 +137,8 @@ export class CritSession {
       if (result) {
         const ids = result.slice(0, 26);
         this.mailbox.send(H2C.RESULT, [ids.length, ...ids]);
-        const lines = this.cup ? this.cupResult(result) : resultLines(result, ME, (id) => this.nameOf(id));
-        this.mailbox.send(H2C.PANEL, panelPayload(lines, this.cup ? 34 : 42));
+        const lines = [...(this.cup ? this.cupResult(result) : resultLines(result, ME, (id) => this.nameOf(id))), ...this.primeLines()];
+        this.mailbox.send(H2C.PANEL, panelPayload(lines, this.cup ? 30 : 42));
         this.panel = true;
       }
       if (this.cup && this.cupT !== null && this.cupStep(dtS)) return;
@@ -198,7 +198,19 @@ export class CritSession {
       else if (e.kind === 'dodge' && e.id === ME) this.toast('dodged! +pull');
       else if (e.kind === 'push' && e.to === ME) this.toast(`${this.nameOf(e.id)} pushes you`);
       else if (e.kind === 'pushEnd' && (e.id === ME || e.to === ME)) this.toast('push over');
+      else if (e.kind === 'prime') {
+        const t = primeToast(e.type, e.id, e.place, e.points, ME, (id) => this.nameOf(id));
+        if (t) this.toast(t);
+      }
     }
+  }
+
+  /** The race's sprint and climb winners for the result panel. */
+  private primeLines(): string[] {
+    const race = this.race;
+    if (!race) return [];
+    const at = (type: 'sprint' | 'climb'): [number, number] | null => { const l = race.primeLeader(type); return l ? [l.id, l.points] : null; };
+    return primeLines({ sprint: at('sprint'), climb: at('climb') }, ME, (id) => this.nameOf(id));
   }
 
   private nameOf(id: number): string {
