@@ -20,6 +20,8 @@ const transport = webSocketTransport(`${api.protocol === 'https:' ? 'wss' : 'ws'
 let order: number[] | null = null;
 let result: number[] | null = null;
 let tacks: number[] = [];
+/** sprint and climb points of this race, by rider id */
+let primes = { sprint: new Map<number, number>(), climb: new Map<number, number>() };
 let retry: ReturnType<typeof setTimeout> | null = null;
 const client = new RoomClient(transport, {
   onStatus: (status) => {
@@ -32,7 +34,11 @@ const client = new RoomClient(transport, {
   onOrder: (ids) => { order = ids; },
   onResult: (ids) => { result = ids; showResult(); },
   onTacks: (at) => { tacks = at; },
-  onRace: (race) => { if (race[0] !== 4) { result = null; showResult(); } },
+  onRace: (race) => {
+    if (race[0] !== 4) { result = null; showResult(); }
+    if (race[0] === 2) primes = { sprint: new Map(), climb: new Map() };
+  },
+  onPrime: (type, id, _place, points) => { primes[type].set(id, (primes[type].get(id) ?? 0) + points); },
 });
 
 let code = parseRoomCode(location.hash);
@@ -193,6 +199,18 @@ function drawTable(): void {
   const people = rows.filter((r) => !r.bot).length;
   $('#riders').textContent = `${people} ${people === 1 ? 'person' : 'people'}${rows.length > people ? ` + ${rows.length - people} bots` : ''}`;
   $('#standings-title').textContent = crit() ? 'Standings' : 'Riders';
+  $('#primes').textContent = primeLine();
+}
+
+/** The sprint and climb leaders: 'sprint: BOLT 8 · climb: PIXIE 5' (most points, ties: who scored first). */
+function primeLine(): string {
+  const parts: string[] = [];
+  for (const type of ['sprint', 'climb'] as const) {
+    let best: [number, number] | null = null;
+    for (const [id, p] of primes[type]) if (!best || p > best[1]) best = [id, p];
+    if (best) parts.push(`${type}: ${client.peers.get(best[0])?.name ?? `#${best[0]}`} ${best[1]}`);
+  }
+  return parts.join(' · ');
 }
 
 function showResult(): void {

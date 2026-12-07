@@ -6,3 +6,4 @@ export const CRIT_TRACKS: number[];
 export function profile(t: Track, p: number): number;
 export function along(t: Track, m: number): number;
 export function gradeAt(t: Track, m: number): number;
+export function feedZoneM(t: Track): number;

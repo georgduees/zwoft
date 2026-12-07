@@ -12,7 +12,7 @@ import {
   C2H, CartId, CritAction, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, NetStatus, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
 import { readRideState, readU16, writeSensors, writeU16 } from '../bridge/live';
-import { Mailbox, decodeText, encodeText } from '../bridge/mailbox';
+import { Mailbox, decodeText, encodeText, type Sender } from '../bridge/mailbox';
 import { ControllerInput } from './controller-input';
 import { Link } from './link';
 import { SensorHub } from './sensors';
@@ -20,12 +20,14 @@ import { TrainerControl } from './trainer-control';
 import { gearRatio } from './gears';
 import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride';
 import { Recorder, SNAP_EVERY_S } from '../record/recorder';
-import { GroupRide, type GroupOptions } from './group';
+import { GroupRide, readDistanceM, type GroupOptions } from './group';
+import { FeedZone } from './feed';
 import { Companions } from './companions';
 import { SKILLS } from '../../server/crit-bots.mjs';
 import { CritSession, RACE_PROFILE, itemGrade, racePower } from './crit';
 import { DRAFT_CAP, fxPower } from '../../server/crit-bots.mjs';
 import { Fx, Phase } from '../../server/crit.mjs';
+import { Energy, Food } from './energy';
 import type { Ride } from '../record/ride';
 import type { RideStore } from '../record/store';
 
@@ -78,6 +80,20 @@ export class Host {
   private readonly clickLinks: (Link<ClickConnection> | undefined)[] = [];
   private readonly clickIds: (string | undefined)[] = [];
   private readonly mailbox: Mailbox;
+  /** the feed zone in races (yours alone) */
+  readonly feed = new FeedZone();
+  /** the race's last REPAIR state; held back while the musette is in reach */
+  private lastRepair: number[] | null = null;
+  /** what the race (against bots or the room) sends the cart passes here */
+  private readonly raceBox: Sender = {
+    send: (type, payload) => {
+      if (type === H2C.REPAIR) {
+        this.lastRepair = payload ?? [];
+        if (this.feed.active) return;
+      }
+      this.mailbox.send(type, payload);
+    },
+  };
   private readonly control = new TrainerControl();
   private readonly now: () => number;
   private appliedBits = 0;
@@ -97,6 +113,10 @@ export class Host {
   private itemFx = true;
   /** last CRIT lap marked in the recording */
   private lapMark = '';
+  /** ENERGY in races (yours alone): reset at every countdown */
+  readonly energy = new Energy();
+  private energyPhase = 0;
+  private energySent = '';
   private greetedMenu = false;
   private tickCount = 0;
 
@@ -106,9 +126,9 @@ export class Host {
     private readonly options: HostOptions = {},
   ) {
     this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H);
-    this.group = options.group ? new GroupRide(gpio, this.mailbox, { toast: (t) => this.toast(t), now: options.now, ...options.group }) : null;
+    this.group = options.group ? new GroupRide(gpio, this.raceBox, { toast: (t) => this.toast(t), now: options.now, ...options.group }) : null;
     this.companions = new Companions(gpio, this.mailbox);
-    this.crit = new CritSession(gpio, this.mailbox, (t) => this.toast(t));
+    this.crit = new CritSession(gpio, this.raceBox, (t) => this.toast(t));
     this.now = options.now ?? (() => performance.now());
     this.control.difficultyPct = this.profile.difficultyPct;
     this.recorder = options.store
@@ -367,6 +387,7 @@ export class Host {
           if (this.crit.active) this.crit.use();
           else this.group?.client.use();
         }
+        else if (payload[0] === CritAction.THROW && this.feed.active) this.grab(payload[1] ?? 0);
         else if (payload[0] === CritAction.PUMP || payload[0] === CritAction.THROW) {
           const action = payload[0] === CritAction.PUMP ? 1 : 2;
           if (this.crit.active) this.crit.repairAction(action, payload[1] ?? 0);
@@ -376,6 +397,7 @@ export class Host {
           if (this.crit.active) this.crit.push();
           else this.group?.client.use(3);
         }
+        else if (payload[0] === CritAction.EAT) this.eat(payload[1] === 1 ? Food.BAR : Food.BOTTLE);
         else if (payload[0] === CritAction.STOP) this.crit.stop();
         else if (payload[0] === CritAction.FX) this.itemFx = payload[1] !== 0;
         break;
@@ -444,7 +466,9 @@ export class Host {
       if (power === undefined && cadence !== undefined && state.gear) {
         this.physics.fromCadence(cadence, gearRatio(state.gear), dt);
       } else {
-        const watts = readU16(this.gpio, PIN.RIDER_POWER);
+        // cracked (ENERGY empty): the game counts at most 85 % FTP
+        const raw = readU16(this.gpio, PIN.RIDER_POWER);
+        const watts = this.racePhase === Phase.RACE ? this.energy.cap(raw, this.profile.ftpW) : raw;
         if (this.racePhase && this.raceReal) {
           // CRIT fairness REAL: your watts and body (W/kg decides), item effects
           this.physics.step(watts * fxPower(this.raceFx), state.gradePct, dt, this.profile, this.draft);
@@ -457,6 +481,7 @@ export class Host {
       }
     }
     writeU16(this.gpio, PIN.RIDE_SPEED, Math.round(this.physics.speedMps * 3.6 * 100));
+    this.stepEnergy(dt, state.scene);
     this.group?.tick(now, {
       scene: state.scene,
       speedKmh: this.physics.speedMps * 3.6,
@@ -495,6 +520,50 @@ export class Host {
       }, this.profile);
       if (recorder.last !== finished) this.toast('ride saved: up = export fit');
     }
+  }
+
+  /** ENERGY: full with fresh kit at every countdown, drains in the race, to the cart on change. */
+  private stepEnergy(dt: number, scene: number): void {
+    const phase = this.racePhase;
+    if (phase !== this.energyPhase) {
+      if (phase === Phase.COUNTDOWN) { this.energy.reset(); this.feed.reset(); }
+      this.energyPhase = phase;
+    }
+    if (!phase) return;
+    if (scene === Scene.RIDING && dt > 0) {
+      this.energy.step(readU16(this.gpio, PIN.RIDER_POWER) / Math.max(50, this.profile.ftpW), dt, phase === Phase.RACE);
+    }
+    // the feed zone: the timing bar (REPAIR flag 2) while the musette is in reach
+    const f = this.feed.update(phase, readDistanceM(this.gpio), this.raceRoute);
+    if (f === 'open') this.mailbox.send(H2C.REPAIR, [255, this.lastRepair?.[1] ?? 1, 2]);
+    else if (f) {
+      this.mailbox.send(H2C.REPAIR, this.lastRepair ?? [255, 1, 0]);
+      if (f === 'missed') this.toast('musette missed');
+    }
+    const p = this.energy.payload();
+    if (p.join() !== this.energySent) {
+      this.energySent = p.join();
+      this.mailbox.send(H2C.ENERGY, p);
+    }
+  }
+
+  /** The track raced now: against bots the referee's, in a room the room's. */
+  private get raceRoute(): number { return this.crit.active ? this.crit.race?.trackNo ?? 0 : this.group?.client.route ?? 0; }
+
+  /** A timing press at the feed zone: the musette (a bottle and a bar more) or nothing. */
+  private grab(q: number): void {
+    const hit = this.feed.grab(q, readDistanceM(this.gpio), this.raceRoute);
+    if (hit) this.energy.refill();
+    this.mailbox.send(H2C.REPAIR, this.lastRepair ?? [255, 1, 0]);
+    this.toast(hit ? 'musette! +bottle +bar' : 'musette dropped');
+  }
+
+  /** A bottle (tap) or a bar (hold) from the cart, in the race only. */
+  private eat(kind: number): void {
+    if (this.racePhase !== Phase.RACE) return;
+    const bar = kind === Food.BAR;
+    if (!this.energy.take(bar ? Food.BAR : Food.BOTTLE)) this.toast(bar ? 'no bars left' : 'no bottles left');
+    else this.toast(bar ? `bar: ${this.energy.bars} left` : `bottle: ${this.energy.bottles} left`);
   }
 
   private driveTrainer(now: number): void {

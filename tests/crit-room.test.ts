@@ -397,6 +397,23 @@ describe('flats are repaired: pedal, pump, help, a thrown tube', () => {
     expect(race.repairOf(1)[0]).toBeLessThan(55);
   });
 
+  it('the service motorbike brings a spare tube to whoever rode 45 s without one', () => {
+    const race = setup();
+    tickAt(race, 1, { 1: 100, 2: 50, 3: 0 });
+    race.puncture(race.riders.get(1)!);
+    // not while the flat is fixed: the clock starts after it
+    const fix = tickAt(race, 11, { 1: 100, 2: 50, 3: 0 });
+    expect(fix).toContainEqual({ kind: 'fixed', id: 1 });
+    expect(fix.filter((e) => e.kind === 'moto')).toEqual([]);
+    expect(race.repairOf(1)[1]).toBe(0);
+    expect(tickAt(race, 40, { 1: 100, 2: 50, 3: 0 }).filter((e) => e.kind === 'moto')).toEqual([]);
+    const ev = tickAt(race, 6, { 1: 100, 2: 50, 3: 0 });
+    expect(ev.filter((e) => e.kind === 'moto')).toEqual([{ kind: 'moto', id: 1 }]);
+    expect(race.repairOf(1)[1]).toBe(1);
+    // whoever still has theirs gets nothing
+    expect(race.riders.get(2)!.tubes).toBe(1);
+  });
+
   it('pumps faster with good timing, slower with misses, one stroke at a time', () => {
     const race = setup();
     race.pedaling = () => false;

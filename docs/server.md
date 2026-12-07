@@ -49,6 +49,8 @@ while somebody is in it.
   route changes, the old bots go as GONE and the new field comes as PEER).
   After the last race TRACK 0 and a new cup starts. RULES bit 1 marks a
   cup room. No lives with people.
+- **Primes**: PRIME (sprint/climb, rider id, place, points) to everybody,
+  spectators too, when someone crosses a sprint or climb in the points.
 - **Events** ([events.md](events.md)): a room code of a scheduled start
   makes an event room (route, fairness and start from the schedule; a
   crit races once). Results go to RESULTS_FILE, served at /events/results

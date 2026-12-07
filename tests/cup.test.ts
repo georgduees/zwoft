@@ -6,6 +6,7 @@ import { C2H, CartId, CritAction, GPIO_SIZE, H2C, PIN, Scene } from '../src/brid
 import { readU16, writeU16 } from '../src/bridge/live';
 import { Mailbox, type Message } from '../src/bridge/mailbox';
 import { ME } from '../src/host/crit';
+import { ENERGY } from '../src/host/energy';
 import { Host } from '../src/host/host';
 
 const ME_ = ME;
@@ -75,6 +76,8 @@ describe('cup on the host', () => {
           got.push(msg);
           if (msg.type === H2C.RACE) phase = msg.payload[0]!;
         }
+        // (the cup's flow, not ENERGY: 400 W would crack you, so the tank stays full)
+        host.energy.w = ENERGY.wPrimeJ;
         host.tick(now);
         m = phase === Phase.COUNTDOWN ? 0 : m + (readU16(gpio, PIN.RIDE_SPEED) / 100 / 3.6) * ms / 1000;
         const raw = Math.round((m / 1000) * 65536);
@@ -117,5 +120,7 @@ describe('cup on the host', () => {
     expect(tracks().at(-1)).toBe(0);
     expect(host.crit.active).toBe(false);
     expect(got.filter((g) => g.type === H2C.PANEL).some((g) => /you win the cup|cup: p\d/.test(String.fromCharCode(...g.payload.slice(1))))).toBe(true);
+    // the standings name the jersey holders: the cup's sprint points (every track has a sprint)
+    expect(got.filter((g) => g.type === H2C.PANEL).some((g) => /\n\*?green: \w+ \d+/.test(String.fromCharCode(...g.payload.slice(1))))).toBe(true);
   });
 });

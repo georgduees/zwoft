@@ -25,8 +25,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   races the tracks in a row, scores them and changes the track for
   everybody (no lives). zwoft-api 0.10.0: cup rooms (JOIN flag CUP,
   messages CUP and TRACK, RULES bit 1), races on the new tracks.
+- ENERGY in races: the bots' W′ model for people, relative to your FTP;
+  empty means cracked (the game counts 85 % FTP until 40 % is back, the
+  trainer never gets harder). Each race starts with 2 bottles (❎ tap:
+  quick, little) and 2 bars (❎ held: slow, a lot); the HUD shows the bar
+  and the kit.
+- Feed zone: once a lap from the second, on the flattest stretch, grab
+  the musette with the timing bar (`FOOD! V`) for a bottle and a bar.
+- Sprint and climb: an intermediate sprint mid-race and a climb at the
+  top (where the track climbs), 5-3-1 points for the first three, the
+  winners in the result and live on the spectator page; sprinter,
+  puncheur and climber bots go for them. zwoft-api 0.10.0 sends PRIME.
+- Jerseys in cups: the sprint and climb points add up over the races;
+  the standings name the holders of the green (sprint) and dots (climb)
+  jersey.
+- Service motorbike: 45 s without a spare tube and the neutral motorbike
+  brings a new one (bots too).
 
 ### Changed
+- In races ❎ eats and drinks instead of paging the data slot.
 - Exported carts drop the functions they never call (300-530 tokens each).
 - The cart's routes and settings are data strings (about 170 tokens
   less in every cart); item

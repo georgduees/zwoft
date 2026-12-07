@@ -41,3 +41,15 @@ export const gradeAt = (t, m) => {
   const p = along(t, m);
   return (profile(t, p + 0.01) - profile(t, p)) * 300 * t.a;
 };
+
+/** The feed zone of a crit track: metres into the lap, the middle of its flattest 60 m (away from the line). */
+export const feedZoneM = (t) => {
+  let best = 0;
+  let flattest = Infinity;
+  for (let m = 100; m <= t.km * 1000 - 160; m += 10) {
+    let g = 0;
+    for (let k = 0; k <= 60; k += 10) g += Math.abs(gradeAt(t, m + k));
+    if (g < flattest) { flattest = g; best = m + 30; }
+  }
+  return best;
+};

@@ -92,11 +92,11 @@ export const C2H = {
   PROFILE: 0x05, // [riderKg, heightCm - 100, bikeKg, difficultyPct, ftpW / 5, snapshot, companions, ...ride title text]
   EXPORT: 0x06, // [format]  0 = TCX, 1 = FIT: download the last finished ride
   ROOM: 0x07, // [RoomAction.JOIN, route, public, jersey, ...code] | [LEAVE] | [LOBBY]
-  CRIT: 0x08, // [CritAction.START or CUP, itemFx 0/1, real 0/1, bot level 0-2] | [USE] | [STOP] | [FX, itemFx 0/1] | [PUMP, q] | [THROW, q]
+  CRIT: 0x08, // [CritAction.START or CUP, itemFx 0/1, real 0/1, bot level 0-2] | [USE] | [STOP] | [FX, itemFx 0/1] | [PUMP, q] | [THROW, q] | [EAT, 0 bottle / 1 bar]
 } as const;
 
 /** C2H.CRIT actions */
-export const CritAction = { START: 1, USE: 2, STOP: 3, FX: 4, PUMP: 5, THROW: 6, PUSH: 7, CUP: 8 } as const;
+export const CritAction = { START: 1, USE: 2, STOP: 3, FX: 4, PUMP: 5, THROW: 6, PUSH: 7, CUP: 8, EAT: 9 } as const;
 
 /** Host -> cart message types. */
 export const H2C = {
@@ -114,6 +114,7 @@ export const H2C = {
   PANEL: 0x0e, // [top y, ...text lines separated by '\n', '*' first = highlighted]  a text panel; empty = hide
   REPAIR: 0x0d, // [flat % (255 none), spare tubes, 1 = you can throw a tube]  CRIT, on change
   EVENTS: 0x0b, // [count, then per event: route, minutes to start (0 = now), code (6), name (16, space padded)]  before LOBBY
+  ENERGY: 0x10, // [pct 0-100, bottles, bars, flags: 1 cracked, 2 eating]  races (you), on change
   TRACK: 0x0f, // [route]  the race cart rides this track now (cup); 0 = the cup is over, the ride ends
 } as const;
 
