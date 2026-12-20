@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-20
+
+### Changed
+- Climbs and descents read at a glance: the road's elevation is drawn 4x
+  (arcade; the trainer keeps the real grade), and the curbs take the grade
+  colour of the HUD profile: red/white when flat, yellow from 3 %, orange
+  from 6 %, red from 9 %, so a climb shows far ahead.
+- Serpentines: over 3 % the road winds in tight bends left and right.
+- scripts/screens.mjs: ROUTE, SHOTS and DEBUG for route, extra ride shots
+  and the CPU overlay.
+
 ## [0.29.1] - 2026-12-20
 
 ### Changed

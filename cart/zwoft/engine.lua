@@ -148,8 +148,20 @@ end
 -- and riders behind them. sg[i]: y, scale (1
 -- at your wheel), centre x, half width, clip
 local sg={}
-local function el(r,m) return prof(r,m/250/r.k%1)*30*r.a*r.k end
+-- elevation, drawn 4x (arcade): climbs
+-- and drops read at a glance; the trainer
+-- gets the real grade
+local function el(r,m) return prof(r,m/250/r.k%1)*120*r.a*r.k end
+-- bends: long sweeps, and on climbs and
+-- descents over 3 % serpentines (tight,
+-- left and right in turn)
+-- grade in % at road unit m (4 m)
+local function gm(r,m)
+ local p=m/250/r.k%1
+ return (prof(r,p+.01)-prof(r,p))*300*r.a
+end
 local function cu(r,m)
+ if abs(gm(r,m))>3 then return sin(m/10+r.f)*.45 end
  local v=sin(m/150+r.f)
  return abs(v)>.4 and (v-sgn(v)*.4)*.25 or 0
 end
@@ -247,7 +259,10 @@ local function road(s)
   x+=dx dx+=cu(r,m)
   sg[i]={y,p,cx,w,top}
   if i>0 and y<top then
-   local q=sg[i-1]
+   -- curbs by grade (as the hud profile):
+   -- red/white flat, yellow, orange, red
+   local q,k=sg[i-1],abs(gm(r,m))
+   local kc=k<3 and RED or gc(k)
    for v=max(y\1,0),top-1 do
     local t=mid(0,(v-y)/(q[1]-y),1)
     local c,h=cx+(q[3]-cx)*t,w+(q[4]-w)*t
@@ -258,7 +273,7 @@ local function road(s)
     fillp(m%2<1 and 0 or 0x5a5a)
     rectfill(0,v,127,v,GRASS|DARK<<4)
     fillp()
-    rectfill(c-h,v,c+h,v,m%2<1 and RED or ONACC)
+    rectfill(c-h,v,c+h,v,m%2<1 and kc or ONACC)
     rectfill(c-h+2,v,c+h-2,v,m%2<1 and DARK or SUB2)
    end
    top=y
