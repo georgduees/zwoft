@@ -15,7 +15,7 @@ for i=1,#rd,6 do add(routes,{n=rd[i],k=rd[i+1],a=rd[i+2],f=rd[i+3],c=rd[i+4]>0,s
 local wks={
  {"4X10 SWEETSPOT","10,55,10,90,5,50,10,90,5,50,10,90,5,50,10,90,5,50"},
  {"Z2 ENDURANCE","10,55,60,65,10,50"},
- {"RAMP TEST","5,50,2,60,2,70,2,80,2,90,2,100,2,110,2,120"}}
+ {"RAMP TEST","5,50,1,60,1,66,1,72,1,78,1,84,1,90,1,96,1,102,1,108,1,114,1,120,1,126,1,132,1,138,1,144,1,150,1,156,1,162,1,168,1,174,1,180"}}
 -- zwift power zones: grey, blue, green, yellow, orange, red
 local zc={SUB2,BLU,GRN,YEL,ACC,RED}
 
