@@ -1,6 +1,7 @@
 // Captures the main cart screens (with mock devices) into test-results/screens/
 // for design review. Needs a running preview: npm run build && npx vite preview --port 4173
 // Run: node scripts/screens.mjs [baseUrl]
+// ROUTE=n picks the route n rows down the list; SHOTS=n adds n ride shots, 4 s apart
 
 import fs from 'node:fs';
 import { chromium } from '@playwright/test';
@@ -25,7 +26,7 @@ const shot = async (name) => {
 };
 const until = async (fn, value) => { for (let i = 0; i < 100 && (await fn()) !== value; i++) await wait(200); };
 
-await page.goto(`${base}?mock=1`);
+await page.goto(`${base}?mock=1${process.env.DEBUG ? '&debug=1' : ''}`);
 await page.screenshot({ path: `${out}/00-start-page.png` });
 await page.keyboard.press('Enter');
 await until(() => pin(2), 1);
@@ -50,11 +51,13 @@ await press('ArrowRight');
 await press('x');
 await press('ArrowDown', 6);
 await press('x');
+await press('ArrowDown', +(process.env.ROUTE ?? 0));
 await shot('07-route');
 await press('x');
 await until(() => pin(2), 2);
 await wait(3000);
 await shot('08-ride');
+for (let i = 1; i <= +(process.env.SHOTS ?? 0); i++) { await wait(4000); await shot(`08-ride-${i}`); }
 await press('ArrowUp');
 await shot('09-pause');
 await press('ArrowDown');
