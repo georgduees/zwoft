@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The summary has a button row like Zwift's: FIT (download), STRAVA
+  (upload right from the game, with toasts; connect Strava once on the
+  start page) and DONE. Up/down picks, X does it; the ramp test FTP is
+  taken with O.
+
 ## [0.21.0] - 2026-12-20
 
 ### Added

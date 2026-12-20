@@ -13,6 +13,13 @@ local function pchart(a,x,y,w,h)
  for i=0,w-1,3 do pset(x+i,e-(h-1)/1.5,TXT) end
 end
 
+-- fit, strava, done: up/down picks, x does it
+local function bts(s)
+ for i,l in ipairs(split"FIT,STRAVA,DONE") do
+  M.button(l,3+(i-1)*42,107,38,14,s.b==i)
+ end
+end
+
 ui.use{p={
  summary={
   init=function(s)
@@ -36,7 +43,7 @@ ui.use{p={
    end
    -- ramp test: ftp suggestion (5 w steps)
    s.nf=p[4]>0 and mid(50,flr(p[4]*.75/5+.5)*5,600)
-   s.r=a s.g=flr(a.d*10) s.x=0 s.pg=1 s.cap=0 s.sv=0
+   s.r=a s.g=flr(a.d*10) s.x=0 s.pg=1 s.cap=0 s.sv=0 s.b=3
    dset(16,min(dget(16)+s.g,30000))
    -- history: 6 rides x (dist, secs, avg w) in slots 22-39
    for i=39,25,-1 do dset(i,dget(i-3)) end
@@ -47,13 +54,19 @@ ui.use{p={
    s.x=min(s.x+1,s.g)
    if btnp(0) then s.pg=(s.pg-2)%3+1 end
    if btnp(1) then s.pg=s.pg%3+1 end
-   if btnp(5) then ui.load"zwoft.p8" end
-   -- up: host downloads the recorded ride (fit)
-   if btnp(2) and br.on() then br.send(6,{1}) end
-   -- down: take the ramp test ftp
-   if btnp(3) and s.nf then ui.set("ftp",s.nf) s.nf=nil s.fs=90 end
+   -- the button row: fit, strava (the host
+   -- downloads or uploads the recorded ride), done
+   if btnp(2) then s.b=(s.b-2)%3+1 end
+   if btnp(3) then s.b=s.b%3+1 end
+   if btnp(5) then
+    if s.b==3 then ui.load"zwoft.p8" elseif br.on() then br.send(6,{s.b}) end
+   end
    s.fs=max((s.fs or 0)-1,0)
-   if btnp(4) and s.cap==0 then s.pg=3 s.cap=24 end
+   -- o: take the ramp test ftp, else the share card
+   if btnp(4) then
+    if s.nf then ui.set("ftp",s.nf) s.nf=nil s.fs=90
+    elseif s.cap==0 then s.pg=3 s.cap=24 end
+   end
    s.sv=max(s.sv-1,0)
    if s.cap>0 then
     s.cap-=1
@@ -81,14 +94,14 @@ ui.use{p={
     M.card(3,89,122,15)
     A.icon("bolt",7,92,ACC)
     if s.nf then
-     A.text("FTP "..ftp().."\-f>"..s.nf.."W  \131 SET",18,93,ACC)
+     A.text("FTP "..ftp().."\-f>"..s.nf.."W  \142 SET",18,93,ACC)
     elseif s.fs>0 then
      A.text("FTP SET: "..ftp().."W",18,93,GRN)
     else
      A.text("+"..s.x.." XP",18,93,ACC)
      A.bar(60,94,60,xpf())
     end
-    M.button("DONE",3,107,122,14,true,"check")
+    bts(s)
    elseif s.pg==2 then
     M.card(3,16,122,44)
     A.text("POWER",8,19,SUB)
@@ -106,7 +119,7 @@ ui.use{p={
     end
     M.card(3,91,122,14)
     chart(r.rt,8,93,112,10,min(r.d/r.rt.k,1))
-    M.button("DONE",3,107,122,14,true,"check")
+    bts(s)
    else
     local rt,ds=r.rt,flr(dk(r.d)*10)/10
     rectfill(0,0,127,15,ACC)
