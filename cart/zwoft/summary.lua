@@ -25,6 +25,8 @@ ui.use{p={
     add(a.rw,tonum(sub(p[14],i,i+1))/99*ftp()*1.5)
     add(a.rh,60+tonum(sub(p[15],i,i+1))/99*(ZK.hrm-60))
    end
+   -- ramp test: ftp suggestion (5 w steps)
+   s.nf=p[16] and p[16]>0 and mid(50,flr(p[16]*.75/5+.5)*5,600)
    s.r=a s.g=flr(a.d*10) s.x=0 s.pg=1 s.cap=0 s.sv=0
    dset(16,min(dget(16)+s.g,30000))
    -- history: 6 rides x (dist, secs, avg w) in slots 22-39
@@ -39,6 +41,9 @@ ui.use{p={
    if btnp(5) then ui.load"zwoft.p8" end
    -- up: host downloads the recorded ride (fit)
    if btnp(2) and br.on() then br.send(6,{1}) end
+   -- down: take the ramp test ftp
+   if btnp(3) and s.nf then ui.set("ftp",s.nf) s.nf=nil s.fs=90 end
+   s.fs=max((s.fs or 0)-1,0)
    if btnp(4) and s.cap==0 then s.pg=3 s.cap=24 end
    s.sv=max(s.sv-1,0)
    if s.cap>0 then
@@ -66,8 +71,14 @@ ui.use{p={
     end
     M.card(3,89,122,15)
     A.icon("bolt",7,92,ACC)
-    A.text("+"..s.x.." XP",18,93,ACC)
-    A.bar(60,94,60,xpf())
+    if s.nf then
+     A.text("FTP "..ftp().."\-f>"..s.nf.."W  \131 SET",18,93,ACC)
+    elseif s.fs>0 then
+     A.text("FTP SET: "..ftp().."W",18,93,GRN)
+    else
+     A.text("+"..s.x.." XP",18,93,ACC)
+     A.bar(60,94,60,xpf())
+    end
     M.button("DONE",3,107,122,14,true,"check")
    elseif s.pg==2 then
     M.card(3,16,122,44)

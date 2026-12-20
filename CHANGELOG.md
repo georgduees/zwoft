@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Ramp test like Zwift's: 1 min steps of +6 % FTP up to 180 %, ride
+  until you cannot hold it and FINISH from the pause menu. The summary
+  offers 75 % of the best minute as the new FTP (down arrow sets it),
+  once the ramp ran 3 steps past the warm-up.
+
 ### Changed
 - Races: item boxes are sprites that bob above the road, and a crowd
   stands on both sides of the finish line.
