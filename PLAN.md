@@ -299,10 +299,29 @@ Jeder Meilenstein: `feature/*`-Branches → `develop`, danach
 
 ## 8. Offene Punkte und Prüfaufgaben
 
-- Uberspace 8: Node-Dienste/WebSocket-Backend, UDP für TURN möglich? Doku
-  prüfen, SSH-Zugang über Schlüssel (M1.5/M2).
-- Chrome: Status von `navigator.bluetooth.getDevices()` (Wiederverbinden
-  ohne Dialog).
-- Trystero bzw. WebRTC-Bibliothek und Nostr-Relays als Fallback bewerten.
-- FIT-Encoder: `@garmin/fitsdk` vs. eigener Encoder.
-- Strava-API: Upload-Ablauf und Rate-Limits, App-Registrierung.
+Erledigt: Uberspace-Dienste (zwoft-api, WebSocket-Relay, Strava-Token-Tausch),
+eigener FIT-Encoder, Strava-Upload mit echtem Konto, Deploy ohne GitHub
+(OCI-Worker + Uberspace, Rückweg getestet am 20.12.2026). WebRTC/Trystero
+und Nostr sind nicht nötig, solange das Relay trägt.
+
+Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
+
+1. Optik-Fehler: Namen der Bots überlagern sich, „X RIDES“ überdeckt die
+   Tab-Leiste; Debug-Overlay für `stat(1)`/`stat(0)` zum Messen.
+2. Tokens freimachen (Renn-Cart 8082/8192): Daten als Strings mit `split()`,
+   Panels außerhalb der Fahrt ins Zusammenfassungs-Cart, schlanke UI im
+   Renn-Cart.
+3. Grafik: Spritesheets pro Strecke/Thema aus Daten-Carts (`reload()`),
+   Trikotfarben und Tretphasen für Bots, Schatten, Banner, Zuschauer,
+   Parallaxe, Wetter.
+4. Benutzerführung wie Zwift: Ersteinrichtung im Cart, Overlay bei
+   Verbindungsverlust, Zusammenfassung mit Graph und Upload vorn,
+   FTP aus dem Rampentest übernehmen, Settings gruppiert.
+5. Realismus: Rollwiderstand je Untergrund, Wind je Abschnitt, Kurven und
+   Abfahrten, weichere Steigung an Kuppen.
+6. Zum Schluss: Tests mit echter Hardware, Upload bei Garmin Connect,
+   dann 1.0.0.
+
+Noch zu prüfen: Chrome `navigator.bluetooth.getDevices()` (Wiederverbinden
+ohne Dialog); alte Adresse www.duees.de/zwoft zeigt noch 0.12.1 (GitHub
+Pages) – umleiten oder abschalten.
