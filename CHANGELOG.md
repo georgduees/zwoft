@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-20
+
 ### Added
 - Ramp test like Zwift's: 1 min steps of +6 % FTP up to 180 %, ride
   until you cannot hold it and FINISH from the pause menu. The summary
