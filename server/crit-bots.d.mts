@@ -39,6 +39,8 @@ export function botPower(b: Bot, gradePct: number, left: number, phase: number, 
 export class CritBots {
   constructor(race: CritRace, options?: { id0?: number; strength?: number; skill?: string; rubber?: boolean; seed?: number });
   strength: number;
+  /** the bots' race watts x this (1; against bots alone the host eases it by your effort) */
+  pace: number;
   skill: Skill;
   rubber: { wait: number; chase: number } | null;
   random: () => number;
