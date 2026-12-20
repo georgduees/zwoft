@@ -144,7 +144,7 @@ ui.use{p={
    -- restore last selection (slots 59 route,
    -- 60 tab, 61 workout: 40+ are the "set"
    -- flags of settings 0-18, so these are free)
-   Z.rs=mid(dget(59),1,#routes) Z.tab=mid(dget(60),1,4)
+   Z.rs=mid(dget(63),1,#routes) Z.tab=mid(dget(60),1,4)
    s.ts.s=mid(dget(61),1,#wks)
    -- up to 0.12 these sat in the slots of
    -- height, bike and difficulty: a setting
@@ -274,7 +274,7 @@ ui.use{p={
    end
    if btnp(4) then ui.back() end
    if btnp(5) then
-    dset(59,Z.rs)
+    dset(63,Z.rs)
     -- hand route, workout, room code and
     -- public flag to the ride cart
     ui.load((Z.cr==1 or routes[Z.rs].c) and "zwoft-race.p8" or "zwoft-ride.p8",Z.rs..","..Z.wk..","..(Z.gc or "")..","..(Z.gp or 0)..","..(Z.cr or 0))

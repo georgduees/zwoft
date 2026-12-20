@@ -148,10 +148,12 @@ end
 -- and riders behind them. sg[i]: y, scale (1
 -- at your wheel), centre x, half width, clip
 local sg={}
--- elevation, drawn 4x (arcade): climbs
--- and drops read at a glance; the trainer
--- gets the real grade
-local function el(r,m) return prof(r,m/250/r.k%1)*120*r.a*r.k end
+-- setting LOOK: REAL draws the road as it
+-- is; ARCADE (lk 5) elevation 5x, so climbs
+-- and drops read at a glance, and serpen-
+-- tines from 2 %. the trainer always gets
+-- the real grade (lk: set by the ride's init)
+local function el(r,m) return prof(r,m/250/r.k%1)*30*lk*r.a*r.k end
 -- bends: long sweeps, and on climbs and
 -- descents over 3 % serpentines (tight,
 -- left and right in turn)
@@ -161,9 +163,9 @@ local function gm(r,m)
  return (prof(r,p+.01)-prof(r,p))*300*r.a
 end
 local function cu(r,m)
- if abs(gm(r,m))>3 then return sin(m/10+r.f)*.45 end
+ if lk>1 and abs(gm(r,m))>2 then return sin(m/9+r.f)*.5 end
  local v=sin(m/150+r.f)
- return abs(v)>.4 and (v-sgn(v)*.4)*.25 or 0
+ return (abs(v)>.4 and v or 0)*.12
 end
 -- the road z metres ahead (clips what follows):
 -- lerped between segments, no closure per call
@@ -376,7 +378,7 @@ ui.use{p={
     br.send(7,m)
    end
    s.r=routes[Z.rs] s.d=0 s.et=0
-   s.hud=ui.get"hud" s.pg=1
+   s.hud=ui.get"hud" s.pg=1 lk=ui.get"look"*4+1
    -- virtual gear 1-24, 12 = real grade on a
    -- trainer; demo starts in a flat-road gear
    s.ge=br.real() and 12 or 17 s.gf=0 s.ph=0 s.op={}
