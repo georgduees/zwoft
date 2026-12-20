@@ -12,7 +12,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   puts you into an open public crit race (one about to start first) or
   opens a new one that bots fill until people come (zwoft-api 0.12.0).
 
+### Fixed
+- On group rides a short connection drop keeps your seat too; the others
+  no longer see you leave and join again (zwoft-api 0.11.1).
+- A connection that dies silently (Wi-Fi gone, no close) is noticed in
+  seconds instead of after a minute or more: the page reconnects after
+  5 s without a word from a race room, the server lets go after 8 s
+  (zwoft-api 0.12.0).
+
+## [0.15.1] - 2026-12-20
+
+### Fixed
+- Release worker: a browser test gets one retry, so a slow cart boot on
+  the shared ARM cores does not stop a release (0.15.0 was held back by it).
+
+## [0.15.0] - 2026-12-20
+
 ### Changed
+- New address: https://zwoft.startlist.eu/ on the same Uberspace host as
+  zwoft-api. zwoft-api allows the new origin and links back to it (the old
+  www.duees.de stays allowed).
+- Deploy without GitHub Actions and Pages: a push to `main` is checked by a
+  release worker on the OCI host (typecheck, unit, e2e) and built and
+  switched on Uberspace with an automatic way back (`docs/deploy.md`,
+  `deploy/`). The scripts `deploy-api.sh` and `deploy-site.sh` are gone.
 - Rubber band against bots (CRIT and CUP VS BOTS): the bots keep spots
   around you, so you ride with the bunch instead of alone (at 160-340 W
   alone 1-48 % of the race instead of 70-95 % at the edges). It moves
@@ -24,12 +47,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keeps you racing at your last speed for up to 60 s, and the page's
   automatic reconnect gets your seat back (zwoft-api 0.11.0, JOIN flag
   RESUME). Before, you came back as a new rider waiting for the next race.
-  On group rides the others no longer see you leave and join again
-  (zwoft-api 0.11.1).
-- A connection that dies silently (Wi-Fi gone, no close) is noticed in
-  seconds instead of after a minute or more: the page reconnects after
-  5 s without a word from a race room, the server lets go after 8 s
-  (zwoft-api 0.12.0).
 
 ## [0.14.0] - 2026-12-07
 

@@ -16,7 +16,7 @@ eigene Entwürfe**; keine Namen, Logos oder Assets anderer Spiele und Apps.
 
 | Thema | Entscheidung |
 |---|---|
-| Hosting Client | GitHub Pages, rein statisch, HTTPS erzwungen: `https://www.duees.de/zwoft/` (eigene Domain des Accounts; `georgduees.github.io/zwoft/` leitet weiter; Repo `georgduees/zwoft`, öffentlich) |
+| Hosting Client | Uberspace 8 (gleiche Maschine wie zwoft-api), rein statisch, HTTPS: `https://zwoft.startlist.eu/` (DNS-Wildcard `*.startlist.eu` bei INWX zeigt schon auf Uberspace; Dateien in `~/html/zwoft/`, `.htaccess` leitet nur diesen Host dorthin). Push auf `main` geht von selbst live: Release-Worker auf OCI (web.duees.de) prüft, Uberspace baut und schaltet um ([docs/deploy.md](docs/deploy.md)); GitHub nur für den Code. Bis 0.14.0: GitHub Pages `https://www.duees.de/zwoft/`. Repo `georgduees/zwoft`, öffentlich |
 | Hilfsdienste | Uberspace 8 des Nutzers: Signaling, Lobby, Relay-Fallback, Strava-Token-Tausch. Öffentliche Dienste nur als Fallback. |
 | Oberfläche | **komplett im PICO-8-Cart**; die HTML-Seite verbindet nur Sensoren und startet ins Cart |
 | Sprache UI | Englisch |
@@ -29,7 +29,7 @@ eigene Entwürfe**; keine Namen, Logos oder Assets anderer Spiele und Apps.
 ## 2. Architektur
 
 ```text
-┌──────────────── Browser (GitHub Pages) ─────────────────┐      ┌── Uberspace 8 ──┐
+┌──────────────── Browser (zwoft.startlist.eu) ───────────┐      ┌── Uberspace 8 ──┐
 │ HTML-Startseite: Sensoren verbinden → "Ins Cart starten"│      │ Signaling (WS)  │
 │                                                         │      │ Lobby-Ankündig. │
 │ PICO-8-Carts: lobby / ride / summary (gesamte UI)       │      │ Relay-Fallback  │
@@ -259,7 +259,7 @@ Windschatten werden Geschicklichkeit und Taktik.
 |---|---|
 | Build | Vite + TypeScript; Skript für PICO-8-Export (lokal), OG-Einbau, OG-Bilder |
 | Tests | Vitest (Protokoll, Physik, Rennsimulation mit Seed), Playwright (Bluetooth-Mock, Multiplayer mit zwei Kontexten), native PICO-8-Tests |
-| CI/CD | GitHub Actions: Typprüfung, Tests, Vite-Build, Deployment auf Pages. PICO-8-Exporte werden lokal erzeugt und committet. |
+| CI/CD | Ohne GitHub Actions: Release-Worker auf OCI (Typprüfung, Unit, E2E), Build und Umschalten auf Uberspace mit Rückweg ([docs/deploy.md](docs/deploy.md)). PICO-8-Exporte werden lokal erzeugt und committet. |
 | Server | kleiner Node-Dienst auf Uberspace 8 (separater Ordner `services/`) |
 
 ## 7. Meilensteine
@@ -282,9 +282,9 @@ Windschatten werden Geschicklichkeit und Taktik.
 | 0.14.0 | Ausrüstung, ENERGY, Verpflegung, Wertungen (3.3.1) | Rennhandwerk komplett |
 | 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
 
-**Stand 07.12.2026:** M0 als **0.1.0**, M1a als **0.2.0**, M1b als
+**Stand 20.12.2026:** M0 als **0.1.0**, M1a als **0.2.0**, M1b als
 **0.3.0**, M1.5 als **0.4.0**, M2 als **0.5.0**, M2.5 als **0.6.0** und M3 als **0.7.0** veröffentlicht
-(REAL-Fairness, FIT-Laps pro Rennen und sichtbare Reißnägel kamen mit **0.7.1** dazu; M3 damit komplett; CRIT-Räume mit zwei Browsern live gegen zwoft-api 0.3.2 geprüft, Rennende-Fix in **0.7.2**); Zuschauen (M3.5) als **0.8.0** und Events (M4, mit Bot-Typen und PULL/BOOST) als **0.9.0** veröffentlicht (Event live gegen zwoft-api 0.4.0 geprüft); Platten-Reparatur mit Pumpspiel und Schlauchwurf als **0.10.0** (live gegen zwoft-api 0.6.1 geprüft); der Umbau mit eigenem Race-Cart als **0.11.0**; Spuren mit Ausweichen und Anschieben als **0.12.0**; Hotfixes **0.12.2** (Speicherplätze) und **0.12.3** (E2E-Test); Straße/Cups (geplant als 0.13.0) und Rennhandwerk zusammen als **0.14.0** veröffentlicht (Pseudo-3D-Straße, Lichtstimmungen, Cups mit Bots und in Räumen, drei neue Rundkurse, ENERGY, Verpflegungszone, Sprint- und Bergwertung mit Trikots, Service-Motorrad; Cup-Räume live gegen zwoft-api 0.10.0 geprüft); als Nächstes 1.0.0 (M1 wurde in M1a/M1b
+(REAL-Fairness, FIT-Laps pro Rennen und sichtbare Reißnägel kamen mit **0.7.1** dazu; M3 damit komplett; CRIT-Räume mit zwei Browsern live gegen zwoft-api 0.3.2 geprüft, Rennende-Fix in **0.7.2**); Zuschauen (M3.5) als **0.8.0** und Events (M4, mit Bot-Typen und PULL/BOOST) als **0.9.0** veröffentlicht (Event live gegen zwoft-api 0.4.0 geprüft); Platten-Reparatur mit Pumpspiel und Schlauchwurf als **0.10.0** (live gegen zwoft-api 0.6.1 geprüft); der Umbau mit eigenem Race-Cart als **0.11.0**; Spuren mit Ausweichen und Anschieben als **0.12.0**; Hotfixes **0.12.2** (Speicherplätze) und **0.12.3** (E2E-Test); Straße/Cups (geplant als 0.13.0) und Rennhandwerk zusammen als **0.14.0** veröffentlicht (Pseudo-3D-Straße, Lichtstimmungen, Cups mit Bots und in Räumen, drei neue Rundkurse, ENERGY, Verpflegungszone, Sprint- und Bergwertung mit Trikots, Service-Motorrad; Cup-Räume live gegen zwoft-api 0.10.0 geprüft); Gummiband gegen Bots, Wiederverbinden im Rennen, neue Adresse zwoft.startlist.eu und Deploy ohne GitHub (OCI-Worker + Uberspace) als **0.15.0**; QUICK RACE folgt mit 0.16.0; als Nächstes 1.0.0 (M1 wurde in M1a/M1b
 geteilt; 0.3.0 enthält zusätzlich die Hardware-Debug-Seite). Strava-Upload
 mit echtem Konto verifiziert. Die Join-Links mit OG-Vorschau sind zu 0.5.0
 gewandert, weil sie Räume brauchen. Offen: Test mit echtem Trainer,

@@ -89,17 +89,16 @@ while somebody is in it.
   browser (`src/net/transport.ts`), with this WebSocket as signaling and
   fallback.
 
-Return URLs and CORS are limited to `https://www.duees.de` and the local
+Return URLs and CORS are limited to `https://zwoft.startlist.eu`, the old `https://www.duees.de` and the local
 dev/preview ports (`ALLOWED_ORIGINS`).
 
 ## Deploy
 
-    scripts/deploy-api.sh            # andor@kale.uberspace.de by default
-
-Copies the file to `~/zwoft-api/`, creates the systemd user service
-`zwoft-api` (port 3210) and the web backend `/zwoft-api` (prefix removed)
-on the first run, restarts the service afterwards. It touches nothing else
-on the asteroid.
+A push to `main` deploys the server together with the site: see
+[deploy.md](deploy.md). The systemd user service `zwoft-api` (port 3210)
+runs `~/deploy/zwoft/current/server/zwoft-api.mjs`; the web backend
+`/zwoft-api` (prefix removed) sends requests to it on every domain of the
+asteroid. Its state stays in `~/zwoft-api/`.
 
 ## Connect the Strava app (once)
 

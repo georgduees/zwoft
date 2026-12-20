@@ -51,7 +51,7 @@ function serviceWorker(): Plugin {
 }
 
 export default defineConfig({
-  // relative asset URLs work both on localhost and under /zwoft/ on GitHub Pages
+  // relative asset URLs work on localhost and at any path
   base: './',
   plugins: [zwoftHtml(), serviceWorker()],
   define: { __ZWOFT_VERSION__: JSON.stringify(pkg.version) },

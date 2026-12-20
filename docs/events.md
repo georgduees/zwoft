@@ -1,8 +1,8 @@
 # Events
 
 Scheduled races and rides, the same for everybody: `public/events.json`
-is the schedule; the site serves it, and `scripts/deploy-api.sh` copies it
-next to zwoft-api.
+is the schedule; the site serves it, and the deploy copies it
+next to zwoft-api ([deploy.md](deploy.md)).
 
 ```json
 { "timezone": "Europe/Berlin",
