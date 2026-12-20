@@ -42,6 +42,8 @@ export interface DeviceInfo {
 
 export interface HostOptions {
   mock?: boolean;
+  /** ?debug=1: every cart prints its CPU load and memory */
+  debug?: boolean;
   /** called whenever a device state changes (start screen UI) */
   onDevices?: (devices: Record<SensorKind, DeviceInfo>, controllers: DeviceInfo[]) => void;
   /** PICO-8 button array (window.pico8_buttons); controller buttons are merged into player 0 */
@@ -359,6 +361,7 @@ export class Host {
         const first = payload[0] === CartId.MENU && !this.greetedMenu;
         if (payload[0] === CartId.MENU) this.greetedMenu = true;
         this.mailbox.send(H2C.HELLO, [PROTOCOL_VERSION, first ? 1 : 0]);
+        if (this.options.debug) this.mailbox.send(H2C.DEBUG, [1]);
         SENSOR_KINDS.forEach((k, i) => { if (this.devices[k].state !== DeviceState.NONE) this.sendDevice(i, this.devices[k]); });
         this.controllers.forEach((c, slot) => { if (c.state !== DeviceState.NONE) this.sendDevice(CONTROLLER_KIND + slot, c); });
         // the ride and the race cart both ride (the race cart: crit and race rooms)
