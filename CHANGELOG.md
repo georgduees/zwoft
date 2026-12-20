@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- New address: https://zwoft.startlist.eu/ on the same Uberspace host as
+  zwoft-api. zwoft-api allows the new origin and links back to it (the old
+  www.duees.de stays allowed).
+- Deploy without GitHub Actions and Pages: a push to `main` is checked by a
+  release worker on the OCI host (typecheck, unit, e2e) and built and
+  switched on Uberspace with an automatic way back (`docs/deploy.md`,
+  `deploy/`). The scripts `deploy-api.sh` and `deploy-site.sh` are gone.
 - Rubber band against bots (CRIT and CUP VS BOTS): the bots keep spots
   around you, so you ride with the bunch instead of alone (at 160-340 W
   alone 1-48 % of the race instead of 70-95 % at the edges). It moves
