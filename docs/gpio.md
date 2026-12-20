@@ -100,7 +100,7 @@ after a user gesture. Keyboard keys count, gamepad buttons do not.
 | 13 | REPAIR | flat % (255 = no flat), spare tubes, 1 = you can throw a tube now (2 = the feed zone: the musette is in reach; the throw press grabs it) | on change in a race |
 | 16 | ENERGY | your ENERGY % (0-100), bottles, bars, flags (1 cracked, 2 eating) | on change in races |
 | 17 | DEBUG | 1 = print CPU load (`stat(1)` in %) and Lua memory (`stat(0)` in KB) bottom left | after HELLO when the page has `?debug=1` |
-| 18 | STATS | avg, max, NP, kJ, climb m (u16 LE each), W'bal %, best minute (u16), 6 zone shares % | once a ridden second (ride and race cart); reset by HELLO of either |
+| 18 | STATS | avg, max, NP, kJ, climb m (u16 LE each), W'bal %, best minute (u16), 6 zone shares %, RPE 1-10, load in RPE-minutes (u16) (src/record/effort.ts) | once a ridden second (ride and race cart); reset by HELLO of either |
 | 19 | CHART | 64 × watts / 4, then 64 × heart rate (0 = none): the ride in 64 means | to the summary cart after its HELLO |
 | 20 | PODIUM | text: the names of the top three of the last race against bots, comma separated, empty for you | to the summary cart after its HELLO |
 | 21 | HUD | text: the race tile (place, lap or countdown, kit), the effects and the action chip, blocks separated by `\|`, lines by `\n`, each line's first character its colour (48 + PICO-8 colour); the host writes it from RACE, PULL and ENERGY (src/host/racehud.ts) | races, on change |

@@ -7,7 +7,7 @@
 -- (nil: the ride is over), X.update(s),
 -- X.mode(s) -> trainer mode, X.road(s,d),
 -- X.draw(s)
-local slots={{"HR","UP"},{"AVG","NP"},{"W'BAL","KCAL"}}
+local slots={{"HR","RPE"},{"AVG","NP"},{"W'BAL","UP"}}
 -- jersey colours (setting JERSEY)
 local jc={ACC,BLU,RED,GRN,YEL,ONACC,TXT}
 -- legs seen from behind, turned by the crank
@@ -133,7 +133,8 @@ local function hud_bottom(s)
  if dr then A.chip("DRAFT",103,99,BLU) end
  local sl=slots[s.pg]
  A.text(sl[1].." "..s.da[s.pg],85,111,TXT)
- A.text(sl[2].." "..s.db[s.pg],85,119,TXT)
+ -- rpe: green to 4, yellow to 7, then red
+ A.text(sl[2].." "..s.db[s.pg],85,119,s.pg<2 and split"11,11,11,11,10,10,10,8,8,8"[s.db[1]] or TXT)
  if s.pg==1 then
   -- lub-dub: strong pulse, then a weaker one, at the real hr
   local p=(t()*s.hr/60)%1
@@ -433,16 +434,16 @@ ui.use{p={
     s.dq=flr(s.et) mood(s)
     -- the ride's numbers from the host (H2C.STATS):
     -- avg, max, np, kj, climb, w'bal, best minute
-    -- (u16 le), zone shares
+    -- (u16 le), zone shares, rpe (1-10)
     local b=br.st
     if b then
      local function u(i) return b[i]+b[i+1]*256 end
-     s.av,s.mx,s.np,s.kj,s.el,s.bl,s.bm,s.zt=u(1),u(3),u(5),u(7),u(9),b[11],u(12),{unpack(b,14)}
+     s.av,s.mx,s.np,s.kj,s.el,s.bl,s.bm,s.zt,s.rp=u(1),u(3),u(5),u(7),u(9),b[11],u(12),{unpack(b,14,19)},b[20]
     end
     s.wt=flr(s.sw) s.dv=flr(dk(s.v)) s.dh=flr(s.hr) s.de=flr(s.el)
     s.lb=board(s)
     s.da={s.dh,flr(s.av),flr(s.bl)}
-    s.db={s.de.."M",flr(s.np),flr(s.kj)}
+    s.db={s.rp or 1,flr(s.np),s.de.."M"}
    end
    -- watts run to the new value (odometer)
    local dw=(s.wt or 0)-s.dw

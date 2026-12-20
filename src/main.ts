@@ -308,6 +308,8 @@ const host = new Host(gpio, bluetooth, {
   group,
   // the mock pairs afresh on every load
   paired: mock ? undefined : localStorage,
+  // the max heart rate rides showed (effort / RPE); the mock's would be made up
+  memory: mock ? undefined : localStorage,
   log: (message, error) => console.warn(`[zwoft] ${message}`, error ?? ''),
 });
 // live pictures for the time-lapse and the dashboard (cart setting SNAPSHOT)

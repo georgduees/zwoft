@@ -35,15 +35,17 @@ ui.use{p={
    -- route,km,secs,ramp w,race place*256+
    -- field (0: none), then STATS bytes:
    -- avg,max,np,kj,climb (u16 le),w'bal,best
-   -- minute (u16), 6 zone shares (engine.lua fin)
+   -- minute (u16), 6 zone shares, rpe, load
+   -- (rpe-minutes, u16; its mean is the
+   -- ride's rpe) (engine.lua fin)
    -- missing stats (no host, or no ridden second
    -- yet): zeros, all time in zone 1; route, km
    -- and time stay the real ones
-   local p,d=split(stat(6)),split"1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,100,0,0,0,0,0"
-   for i=1,24 do if type(p[i])!="number" then p[i]=d[i] end end
+   local p,d=split(stat(6)),split"1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,100,0,0,0,0,0,1,0,0"
+   for i=1,27 do if type(p[i])!="number" then p[i]=d[i] end end
    local function u(i) return p[i]+p[i+1]*256 end
    local a={rt=routes[p[1]],d=p[2],t=p[3],aw=u(6),mx=u(8),kj=u(12),el=u(14),
-    zt={unpack(p,19)},rw={},rh={}}
+    zt={unpack(p,19,24)},ld=u(26),rw={},rh={}}
    -- a race: the podium comes first, with a
    -- fanfare when you are on it (sound on)
    s.pl,s.fd=p[5]\256,p[5]%256
@@ -133,7 +135,7 @@ ui.use{p={
    if s.pg==1 then
     local t={
      {"TIME",tm(r.t)},{"DISTANCE",dd(r.d)},
-     {"AVG POWER",flr(r.aw).."W"},{"MAX POWER",flr(r.mx).."W"},
+     {"AVG POWER",flr(r.aw).."W"},{"EFFORT","RPE "..min(10,flr(r.ld*60/max(r.t,60)+.5)).." L"..r.ld},
      {"ENERGY",flr(r.kj).."KJ"},{"ELEVATION",flr(r.el).."M"}}
     for i,v in ipairs(t) do
      M.stat(v[1],v[2],3+(i-1)%2*63,16+flr((i-1)/2)*24,59,22)

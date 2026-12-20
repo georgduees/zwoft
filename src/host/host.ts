@@ -14,6 +14,7 @@ import {
 import { readRideState, readU16, writeSensors, writeU16, type LiveSensors } from '../bridge/live';
 import { Mailbox, decodeText, encodeText, type Sender } from '../bridge/mailbox';
 import { RaceHud } from './racehud';
+import { hrMaxOf } from '../record/effort';
 import { ControllerInput } from './controller-input';
 import { Link } from './link';
 import { SensorHub } from './sensors';
@@ -76,9 +77,12 @@ export interface HostOptions {
   companions?: boolean;
   /** remembers paired sensors so restore() reconnects them after a reload */
   paired?: Pick<Storage, 'getItem' | 'setItem'>;
+  /** keeps what rides teach across visits: the max heart rate for the effort (RPE) */
+  memory?: Pick<Storage, 'getItem' | 'setItem'>;
 }
 
 const PAIRED_KEY = 'zwoft.paired';
+const HR_PEAK_KEY = 'zwoft.hrPeak';
 
 const NONE: DeviceInfo = { state: DeviceState.NONE, name: '' };
 
@@ -670,9 +674,21 @@ export class Host {
     }, dt);
   }
 
+  /** the highest 10 s heart rate of all rides (0: none yet), for the effort's max */
+  get hrPeak(): number {
+    return Math.max(this.learnedHrPeak, Number(this.options.memory?.getItem(HR_PEAK_KEY)) || 0);
+  }
+  private learnedHrPeak = 0;
+
   private resetStats(): void {
+    // the ride before teaches the max heart rate (a sensor's, never the demo's)
+    const peak = Math.round(this.stats.effort.hrPeak);
+    if (peak > this.hrPeak) {
+      this.learnedHrPeak = peak;
+      this.options.memory?.setItem(HR_PEAK_KEY, String(peak));
+    }
     this.demo.reset(this.profile.ftpW);
-    this.stats = new LiveStats();
+    this.stats = new LiveStats(hrMaxOf(this.hrPeak));
     this.statsDue = 0;
     this.statsUpM = 0;
   }
