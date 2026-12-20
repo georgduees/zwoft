@@ -50,6 +50,8 @@ ui.use{p={
    for i=1,s.g>9 and 48 or 0 do
     add(s.cf,{rnd(128),-rnd(80),rnd(1)-.5,.6+rnd(.8),split"9,10,11,12,8,14"[i%6+1]})
    end
+   -- a level crossed: LEVEL UP! (bouncing)
+   s.lu=lvl()<1+flr(min(dget(16)+s.g,30000)/ZK.xpl)
    dset(16,min(dget(16)+s.g,30000))
    -- history: 6 rides x (dist, secs, avg w) in slots 22-39
    for i=39,25,-1 do dset(i,dget(i-3)) end
@@ -105,7 +107,9 @@ ui.use{p={
      A.text("FTP SET: "..ftp().."W",18,93,GRN)
     else
      A.text("+"..s.x.." XP",18,93,ACC)
-     A.bar(60,94,60,xpf())
+     if s.lu then
+      for i=1,9 do print(sub("LEVEL UP!",i,i),62+i*5,93+sin(t()+i/9)*2.5,i%2>0 and YEL or ACC) end
+     else A.bar(60,94,60,xpf()) end
     end
     bts(s)
     for c in all(s.cf) do

@@ -38,6 +38,14 @@ local function wchart(s,x,y,w,h)
  end
 end
 
+-- a little rider rolls over the profile
+-- (overworld map), bobbing as it pedals
+local function rider(r,x,y,w,h)
+ chart(r,x,y,w,h)
+ local i=flr(t()*12)%w
+ sspr(0,16,16,16,x+i-4,y+h-10-r["c"..w][i][1]*h*.9+t()*8%2\1,8,8)
+end
+
 -- ## home tabs ##
 local function tab_home()
  local r=routes[Z.rs]
@@ -46,7 +54,7 @@ local function tab_home()
  A.text("CONTINUE",9,19,SUB)
  A.text(r.n,9,26)
  A.text(dd(r.k),119,19,SUB2,2)
- chart(r,8,37,112,26)
+ rider(r,8,37,112,26)
  M.button("RIDE",3,71,122,16,true,"bolt")
  M.card(3,91,122,17)
  A.text("WEEKLY GOAL",9,94,SUB)
@@ -269,7 +277,7 @@ ui.use{p={
     M.row(3,4+i*11,122,10,i+o==Z.rs,r.c and "bolt" or "pin",r.n,dd(r.k))
    end
    M.card(3,59,122,41)
-   chart(routes[Z.rs],8,64,112,32)
+   rider(routes[Z.rs],8,64,112,32)
    M.button("START",3,103,122,14,true)
   end},
  history={
