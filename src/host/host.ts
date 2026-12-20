@@ -60,6 +60,7 @@ export interface HostOptions {
   /** where rides are recorded; no recording without */
   store?: RideStore;
   /** the cart asked to export a finished ride */
+  /** format 0 TCX, 1 FIT (download), 2 Strava (upload) */
   onExport?: (ride: Ride, format: number) => void;
   /** wall clock for recordings, injectable for tests */
   clock?: () => number;
@@ -542,7 +543,7 @@ export class Host {
         heartRate: this.hub.current('heartRate', now) ?? 0,
         speedKmh: this.physics.speedMps * 3.6,
       }, this.profile);
-      if (recorder.last !== finished) this.toast('ride saved: up = export fit');
+      if (recorder.last !== finished) this.toast('ride saved');
     }
   }
 

@@ -166,7 +166,8 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(3);
   await page.waitForTimeout(500);
   const download = page.waitForEvent('download');
-  await press(page, 'ArrowUp'); // export FIT
+  await press(page, 'ArrowDown'); // FIT, the first of FIT / STRAVA / DONE
+  await press(page, 'x'); // export FIT
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^zwoft-.*\.fit$/);
   const bytes = await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c));

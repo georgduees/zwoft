@@ -105,7 +105,24 @@ if (stravaReturn) {
   setTimeout(() => alert(stravaReturn === 'connected' ? 'Strava connected: upload rides from "Your rides".' : `Strava: ${stravaReturn}`));
 }
 
-/** Uploads a ride to Strava (connects first if needed). */
+/** Uploads a ride to Strava (connected already); returns what to tell the rider, '' when done. */
+async function uploadStrava(ride: Ride, onWait: () => void): Promise<string> {
+  try {
+    const result = await strava.upload(toFit(ride), ride.title || 'Zwoft ride', ride.id, onWait, encodeRideCard(rideCard(ride)));
+    if (result.activityId) {
+      ride.strava = result.activityId;
+      await store.put(ride);
+      return '';
+    }
+    return result.error ? `Strava: ${result.error}` : 'Strava is still processing the ride; it will show up in your feed shortly.';
+  } catch (error) {
+    return `Strava: ${(error as Error).message}`;
+  } finally {
+    void renderRides();
+  }
+}
+
+/** Uploads a ride to Strava from the rides list (connects first if needed). */
 async function toStrava(ride: Ride, button: HTMLButtonElement): Promise<void> {
   if (!strava.connected) {
     location.href = strava.loginUrl(location.origin + location.pathname + location.search);
@@ -113,20 +130,17 @@ async function toStrava(ride: Ride, button: HTMLButtonElement): Promise<void> {
   }
   button.disabled = true;
   button.textContent = '…';
-  try {
-    const result = await strava.upload(toFit(ride), ride.title || 'Zwoft ride', ride.id, () => { button.textContent = '…'; }, encodeRideCard(rideCard(ride)));
-    if (result.activityId) {
-      ride.strava = result.activityId;
-      await store.put(ride);
-    } else if (result.error) {
-      alert(`Strava: ${result.error}`);
-    } else {
-      alert('Strava is still processing the ride; it will show up in your feed shortly.');
-    }
-  } catch (error) {
-    alert(`Strava: ${(error as Error).message}`);
-  }
-  void renderRides();
+  const message = await uploadStrava(ride, () => { button.textContent = '…'; });
+  if (message) alert(message);
+}
+
+/** The summary cart's FIT / STRAVA buttons: download, or upload with toasts in the game. */
+function exportFromCart(ride: Ride, format: number): void {
+  if (format !== 2) { exportRide(ride, format); return; }
+  if (ride.strava) { host.toast('already on strava'); return; }
+  if (!strava.connected) { host.toast('connect strava on start page'); return; }
+  host.toast('strava: uploading');
+  void uploadStrava(ride, () => {}).then((message) => host.toast(message ? message.slice(0, 31) : 'on strava now'));
 }
 
 async function renderRides(): Promise<void> {
@@ -290,7 +304,7 @@ const host = new Host(gpio, bluetooth, {
   onControllerLocked: () => $('#zw-click-locked')?.removeAttribute('hidden'),
   onChooserClosed: refocusCart,
   store,
-  onExport: exportRide,
+  onExport: exportFromCart,
   group,
   log: (message, error) => console.warn(`[zwoft] ${message}`, error ?? ''),
 });
