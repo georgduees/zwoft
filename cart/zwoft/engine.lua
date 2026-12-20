@@ -201,6 +201,11 @@ local function sky(s)
   s.r.hh={}
   for x=0,255 do s.r.hh[x]=60-flr(7+4*sin(x/64+s.r.f)+2*sin(x/16)) end
  end
+ -- far ridge (half the turn, in the haze),
+ -- then the near hills
+ fillp(0x5a5a)
+ for x=0,127 do line(x,60,x,s.r.hh[(x*2+s.hd\2+99)%256]-5,HILL|BLU<<4) end
+ fillp()
  for x=0,127 do line(x,60,x,s.r.hh[(x+s.hd\1)%256],HILL) end
 end
 local function road(s)
@@ -247,9 +252,12 @@ local function road(s)
   local sm=id>6
   local h=p*(sm and 30 or 36)
   local sw=h*18/(sm and 14 or 18)
-  pal(2,0)
-  sspr(sm and (id-7)*18 or id*18,sm and 50 or 32,18,sm and 14 or 18,cx+(i%2*2-1)*(w*1.2+sw/2+2)-sw/2,y-h,sw,h,i%2==0)
-  pal(2,2)
+  -- under 6 px a sprite is only noise
+  if h>5 then
+   pal(2,0)
+   sspr(sm and (id-7)*18 or id*18,sm and 50 or 32,18,sm and 14 or 18,cx+(i%2*2-1)*(w*1.2+sw/2+2)-sw/2,y-h,sw,h,i%2==0)
+   pal(2,2)
+  end
  end
  -- night: a street lamp every 20 m on the
  -- right, its light dithered on the road
