@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-20
+
 ### Changed
 - New address: https://zwoft.startlist.eu/ on the same Uberspace host as
   zwoft-api. zwoft-api allows the new origin and links back to it (the old
