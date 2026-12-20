@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Race look: red/white curbs and grass bands every 4 m (dithered, so they
+  fit every light mood) give a sense of speed; riders cast a shadow.
+- Race HUD: tow, slipstream bank, energy and the item sit in one panel
+  bottom left instead of floating over the road; bottles and bars read
+  `2BTL 2BAR` in the place/lap panel.
+
+### Fixed
+- Browser tests wait for the page script before pressing Enter (the
+  release worker's slower ARM cores made them flaky).
+
 ## [0.16.1] - 2026-12-20
 
 ### Fixed
