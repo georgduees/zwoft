@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-20
+
+### Added
+- Setting LOOK (DISPLAY): ARCADE (default) draws elevation 5x with
+  serpentines from 2 %; REAL draws the road as it is, with gentle bends
+  only. The trainer gets the real grade either way; the grade-coloured curbs
+  stay in both.
+
+### Changed
+- The menu remembers the last route in cartdata slot 63 (59 is the flag of
+  the new setting); the route list starts on PIXEL PARK once after the update.
+
 ## [0.30.0] - 2026-12-20
 
 ### Changed
