@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- While a sensor or the room reconnects during a ride, a red banner says
+  so (`TRAINER: CONNECTING...`) until it is back, instead of a 2 s toast.
+
 ## [0.17.0] - 2026-12-20
 
 ### Changed

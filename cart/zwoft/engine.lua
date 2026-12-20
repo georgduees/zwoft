@@ -454,6 +454,16 @@ ui.use{p={
     hud_bottom(s)
    end
    X.draw(s)
+   -- a lost sensor or room stays on screen
+   -- until it is back (the host reconnects)
+   local w
+   for i=1,4 do if (br.dev[i] or {})[1]==1 then w=split"TRAINER,POWER,CADENCE,HR"[i] end end
+   if s.gc and (br.net or {})[1]==1 then w="ROOM" end
+   if w and t()%1<.7 then
+    w..=": CONNECTING..."
+    local x=63-#w*2
+    rectfill(x-2,51,x+#w*4,58,RED) print(w,x,53,TXT)
+   end
   end},
  pause={
   modal=true,dark=true,
