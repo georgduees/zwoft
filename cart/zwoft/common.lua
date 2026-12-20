@@ -3,7 +3,7 @@
 Z={rs=1,tab=1,wk=0}
 -- tunables: xp per level, weekly goal km, hr rest/max,
 -- secs per workout minute, km->mi
-ZK={xpl=500,goal=120,hr0=95,hrm=190,wm=60,mi=.621}
+ZK={xpl=500,goal=120,hrm=190,wm=60,mi=.621}
 -- routes (server/tracks.mjs): name, km,
 -- hilliness, waviness, crit (raced in the
 -- race cart), roadside every 10 m as letters
