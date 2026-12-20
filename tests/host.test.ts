@@ -107,6 +107,11 @@ describe('Host with a simulated cart', () => {
     gpio[PIN.SCENE] = Scene.PAUSED;
     frames(200);
     expect(received.filter((m) => m.type === H2C.STATS).length).toBe(3);
+    cart.send(C2H.HELLO, [3]); // summary: the charts of the ride
+    frames(20);
+    const chart = received.find((m) => m.type === H2C.CHART);
+    expect(chart?.payload.length).toBe(128);
+    expect(chart?.payload[0]).toBe(50);
     cart.send(C2H.HELLO, [4]);
     frames(4);
     expect(host.stats.seconds).toBe(0);

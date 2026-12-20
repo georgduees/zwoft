@@ -375,6 +375,7 @@ export class Host {
         this.wantCompanions = payload[0] === CartId.RIDE && this.options.companions !== false;
         this.rideHelloAt = this.now();
         if (payload[0] === CartId.RIDE || payload[0] === CartId.RACE) this.resetStats();
+        if (payload[0] === CartId.SUMMARY) this.mailbox.send(H2C.CHART, this.stats.chart());
         this.companions.stop();
         this.crit.stop();
         break;
@@ -490,7 +491,7 @@ export class Host {
       }
     }
     writeU16(this.gpio, PIN.RIDE_SPEED, Math.round(this.physics.speedMps * 3.6 * 100));
-    if (state.scene === Scene.RIDING) this.stepStats(dt, state.gradePct);
+    if (state.scene === Scene.RIDING) this.stepStats(dt, state.gradePct, now);
     this.stepEnergy(dt, state.scene);
     this.group?.tick(now, {
       scene: state.scene,
@@ -539,12 +540,12 @@ export class Host {
   }
 
   /** One sample a ridden second into the stats, then H2C.STATS to the cart. */
-  private stepStats(dt: number, gradePct: number): void {
+  private stepStats(dt: number, gradePct: number, now: number): void {
     this.statsUpM += this.physics.speedMps * dt * gradePct / 100;
     this.statsDue += dt;
     if (this.statsDue < 1) return;
     this.statsDue -= 1;
-    this.stats.add(readU16(this.gpio, PIN.RIDER_POWER), this.profile.ftpW, this.statsUpM);
+    this.stats.add(readU16(this.gpio, PIN.RIDER_POWER), this.profile.ftpW, this.statsUpM, this.hub.current('heartRate', now) ?? 0);
     this.statsUpM = 0;
     this.mailbox.send(H2C.STATS, this.stats.payload());
   }

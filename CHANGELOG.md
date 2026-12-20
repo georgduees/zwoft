@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The summary's power and heart rate charts come from the browser (new
+  message CHART: the ride in 64 means); the ride and race carts no longer
+  log the ride themselves. The race cart has 578 tokens free (173 before
+  0.20.0).
+
+### Changed
 - The browser computes the ride's numbers (new message STATS, once a ridden
   second): average, max, real normalized power (it was the average x 1.06),
   energy, climbing, W'bal after Skiba (W' 20 kJ, CP = FTP), zone shares and

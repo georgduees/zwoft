@@ -39,6 +39,17 @@ describe('live stats', () => {
     expect(s.wbalPct).toBeGreaterThan(95);
   });
 
+  it('a chart of 64 means per series', () => {
+    const s = new LiveStats();
+    for (let i = 0; i < 128; i++) s.add(i < 64 ? 100 : 400, 200, 0, 120);
+    const c = s.chart();
+    expect(c).toHaveLength(128);
+    expect(c.slice(0, 2)).toEqual([25, 25]);
+    expect(c[63]).toBe(100);
+    expect(c[64]).toBe(120);
+    expect(new LiveStats().chart().every((v) => v === 0)).toBe(true);
+  });
+
   it('a payload of 19 bytes with zone shares', () => {
     const s = ride([...Array(50).fill(100), ...Array(50).fill(300)], 200);
     const p = s.payload();

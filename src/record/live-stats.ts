@@ -22,13 +22,18 @@ export class LiveStats {
   wbalJ = W_PRIME_J;
   bestMinuteW = 0;
   readonly zoneS = [0, 0, 0, 0, 0, 0];
+  /** every ridden second: watts and heart rate (0 = none), for the summary charts */
+  readonly powerW: number[] = [];
+  readonly heartRate: number[] = [];
   private readonly window: number[] = [];
   private fourth = 0;
   private fourthN = 0;
 
   /** One second ridden at `powerW`, `upM` metres higher than the second before. */
-  add(powerW: number, ftpW: number, upM = 0): void {
+  add(powerW: number, ftpW: number, upM = 0, heartRate = 0): void {
     const p = Math.max(0, powerW);
+    this.powerW.push(p);
+    this.heartRate.push(heartRate);
     this.seconds++;
     this.maxW = Math.max(this.maxW, p);
     this.energyJ += p;
@@ -54,6 +59,18 @@ export class LiveStats {
   /** normalized power; the average until 30 s are ridden */
   get npW(): number { return this.fourthN ? (this.fourth / this.fourthN) ** 0.25 : this.avgW; }
   get wbalPct(): number { return (this.wbalJ / W_PRIME_J) * 100; }
+
+  /** H2C.CHART: 64 power (watts / 4) then 64 heart rate bytes, each the mean of its share of the ride. */
+  chart(points = 64): number[] {
+    const mean = (a: number[], i: number) => {
+      const from = Math.floor((i * a.length) / points);
+      const to = Math.max(from + 1, Math.floor(((i + 1) * a.length) / points));
+      const part = a.slice(from, to);
+      return part.length ? part.reduce((x, y) => x + y, 0) / part.length : 0;
+    };
+    const bytes = (a: number[], scale: number) => Array.from({ length: points }, (_, i) => Math.min(255, Math.round(mean(a, i) / scale)));
+    return [...bytes(this.powerW, 4), ...bytes(this.heartRate, 1)];
+  }
 
   /** H2C.STATS: avg, max, np, kJ, climb m (u16 LE each), W'bal %, best minute (u16), 6 zone shares %. */
   payload(): number[] {
