@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-20
+
+### Added
+- Surface and wind per route in solo and group rides: rolling resistance
+  (gravel on QUARRY HILL, rough forest road) and a wind that turns between
+  head- and tailwind along the road (open HARBOR FLATS the windiest). Both
+  change the speed and go to the trainer (FTMS simulation with wind and
+  Crr); a toast announces long head- and tailwind sections. Races stay calm.
+- The trainer grade moves at most 1.5 % a second, so crests and sudden
+  ramps come in smoothly.
+
+### Changed
+- The demo rider (no sensors) lives in the browser: it fills in the power,
+  cadence and heart rate no sensor delivers, and the carts take all three
+  from the host. A trainer that reports 0 rpm while you push gets the
+  cadence from speed and gear. Race cart: 738 tokens free.
+
 ## [0.20.1] - 2026-12-20
 
 ### Fixed

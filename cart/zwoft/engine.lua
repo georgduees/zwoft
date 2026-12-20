@@ -332,10 +332,10 @@ ui.use{p={
    s.hud=ui.get"hud" s.pg=1
    -- virtual gear 1-24, 12 = real grade on a
    -- trainer; demo starts in a flat-road gear
-   s.ge=br.real() and 12 or 17 s.dt=ftp()*.7 s.gf=0 s.ph=0 s.op={}
+   s.ge=br.real() and 12 or 17 s.gf=0 s.ph=0 s.op={}
    -- rider profile for the host physics
    -- + ride title (workout or route name)
-   local pf={ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff",ui.get"ftp"\5,ui.get"snap",ui.get"bots"}
+   local pf={ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff",ui.get"ftp"\5,ui.get"snap",ui.get"bots",Z.rs}
    local nm=Z.wk>0 and wks[Z.wk][1] or s.r.n
    for i=1,min(#nm,21) do add(pf,ord(nm,i)) end
    br.send(5,pf)
@@ -371,19 +371,12 @@ ui.use{p={
    if X.update(s) then return end
    poke4(0x5f8c,s.d)
    s.et+=1/60
-   -- cadence from speed and gear (2.1 m wheel,
-   -- 34/34..50/11); the demo rider holds ~88 rpm:
-   -- pushes harder when the gear drags the legs
-   -- down, eases off when they spin, so a bigger
-   -- gear means more watts and more speed
-   local gc=s.v/3.6/(2.1*(50/11)^((s.ge-1)/23))*60
-   local e=88+4*sin(s.et/20)-gc
-   s.dt=mid(30,s.dt+e*.02,ftp()*1.4)
-   local tw=X.power(s,mid(0,s.dt+e*10,ftp()*1.6))
+   -- workout target (0: ride freely); power,
+   -- cadence and hr from the host: sensors, or
+   -- its demo rider for what none delivers
+   local tw=X.power(s,0)
    if not tw then fin(s) return end
-   -- measured power from the host, else demo data
-   local rl=br.real()
-   if rl then s.w=br.pw() else s.w=max(0,s.w+(tw-s.w)*.05+rnd(4)-2) end
+   s.w=br.pw() s.hr=br.hr() s.cad=br.cad()
    -- smoothed watts for the readout
    s.sw=s.sw or s.w s.sw+=(s.w-s.sw)*.1
    -- readouts refresh once per second
@@ -402,10 +395,6 @@ ui.use{p={
     s.da={s.dh,flr(s.av),flr(s.bl)}
     s.db={s.de.."M",flr(s.np),flr(s.kj)}
    end
-   s.hr+=(min(ZK.hr0+s.w/ftp()*(ZK.hrm-ZK.hr0)*.8,ZK.hrm)-s.hr)*.01
-   if br.has(8) then s.hr=br.hr() end
-   -- cadence: sensor; coasting 0; else from gear
-   s.cad=rl and br.cad()>0 and br.cad() or s.w<5 and 0 or mid(0,gc,140)
    -- crank angle, one turn = 4 frames
    s.ph=(s.ph+s.cad/3600)%1
    local gr=grade(s)

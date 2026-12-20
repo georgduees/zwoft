@@ -48,17 +48,36 @@ heavy riders faster downhill and slower uphill per watt, as expected.
   full negative grades feel empty (reported for Zwift)
 - virtual shifting adds 6 % per doubling of the gear ratio around gear 12,
   clamped to −10 … 20 %
-- at most one command per second, ≥ 0.2 % change or a 10 s keep-alive
+- at most one command per second, ≥ 0.2 % change (or ≥ 0.5 m/s wind) or a
+  10 s keep-alive
+- the grade moves at most 1.5 % per command, so a crest or a sudden ramp
+  comes in over a few seconds instead of as one jolt
+- the command also carries the route's rolling resistance and wind (FTMS
+  indoor bike simulation), the wind scaled by the difficulty like the grade
+
+## Surface and wind (solo and group rides)
+
+`src/physics/route-env.ts`: every route has a rolling resistance (asphalt
+0.004, worn mountain road 0.0045, rough forest road 0.005, gravel 0.007 on
+QUARRY HILL) and a wind that turns between head- and tailwind as the road
+winds: `wind = strength · sin(2π · distance / cycle + route)`, strongest on
+the open HARBOR FLATS (4 m/s), weakest in the FOREST RING (0.5 m/s). Both go
+into the speed (`v + wind` in the air drag) and to the trainer; a toast
+announces a long head- or tailwind section. Races (bots, race rooms) ride
+on calm asphalt, because the server's bots do not know the weather.
 - ERG workouts ignore all of this and hold the target watts
 
 ## Shifting without a trainer, and the mock trainer
 
-- **Demo rider** (`cart/zwoft/ride.lua`, no devices): cadence follows from
+- **Demo rider** (`src/host/demo-rider.ts`, what no sensor delivers): cadence follows from
   speed and gear (2.1 m wheel, 34/34 … 50/11). The rider aims for
-  88 ± 4 rpm with a PI controller on its watts (integral 0.02 W per rpm
-  and frame, plus 10 W per rpm), capped at 1.4 × FTP sustained and
+  88 ± 4 rpm with a PI controller on its watts (integral 1.2 W per rpm
+  and second, plus 10 W per rpm), capped at 1.4 × FTP sustained and
   1.6 × FTP peak. So a bigger gear means more watts and more speed until
-  the rider runs out of power and the cadence drops.
+  the rider runs out of power and the cadence drops. In a workout it
+  follows the target watts. Heart rate eases towards 95 + 0.8 × (190 − 95)
+  × power / FTP bpm. A trainer that reports 0 rpm while you push gets the
+  cadence from speed and gear.
 - **Mock trainer** (`src/physics/trainer-sim.ts`): a direct-drive trainer
   in a fixed 50x17 with a 75 kg + 8 kg rider at ~88 rpm. In SIM it brakes
   with the road load at the flywheel speed and the commanded grade (which

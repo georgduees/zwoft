@@ -22,7 +22,7 @@ describe('virtual gears', () => {
   it('a shift alone triggers a new SIM command', () => {
     const c = new TrainerControl();
     const ride = (gear: number) => ({ gradePct: 2, trainerMode: TrainerMode.SIM, targetPowerW: 0, scene: Scene.RIDING, gear });
-    expect(c.next(ride(NEUTRAL_GEAR), 0)).toEqual({ kind: 'grade', gradePct: 2 });
+    expect(c.next(ride(NEUTRAL_GEAR), 0)).toEqual({ kind: 'grade', gradePct: 2, crr: 0.004, windMps: 0 });
     expect(c.next(ride(NEUTRAL_GEAR), 1500)).toBeNull();
     const shifted = c.next(ride(NEUTRAL_GEAR + 1), 3000);
     expect(shifted?.kind === 'grade' && shifted.gradePct).toBeGreaterThan(2);
