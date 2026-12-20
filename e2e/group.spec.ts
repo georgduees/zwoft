@@ -19,7 +19,9 @@ test('group ride from the GROUP tab with simulated riders around you', async ({ 
   await page.locator('#zw-go').click();
   await expect.poll(() => pin(page, PIN.CART_ID), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(800);
-  // first visit with nothing paired opens DEVICES: back to home
+  // first start: rider profile, then DEVICES (nothing paired): both away
+  await press(page, 'z');
+  await page.waitForTimeout(300);
   await press(page, 'z');
   await press(page, 'ArrowRight', 2); // HOME -> TRAIN -> GROUP
   await page.waitForTimeout(300);

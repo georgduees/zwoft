@@ -44,6 +44,8 @@ test('connect mock sensors, start the cart and ride with trainer control', async
   await expect.poll(() => u16(page, 4)).toBeGreaterThan(100);
 
   await page.locator('#canvas').click();
+  await press(page, 'z'); // skip the rider profile of the very first start
+  await page.waitForTimeout(300);
   await press(page, 'x'); // home: RIDE -> devices
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'test-results/devices.png' });
@@ -83,6 +85,8 @@ test('a Zwift Click set drives the whole cart', async ({ page }) => {
   await page.locator('#zw-go').click();
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(500);
+  await tap(1, 'b'); // O: skip the rider profile of the very first start
+  await page.waitForTimeout(300);
   await tap(1, 'a'); // RIDE -> devices
   await tap(0, "down", 6); // CONTINUE
   await tap(1, 'a'); // -> route
@@ -112,13 +116,15 @@ test('a Zwift Click set drives the whole cart', async ({ page }) => {
   await page.screenshot({ path: 'test-results/click-pause.png' });
 });
 
-test('everything from the cart: the device page opens first and pairs sensors', async ({ page }) => {
+test('everything from the cart: rider profile, then the device page, pairs sensors', async ({ page }) => {
   await page.goto('./?mock=1');
   await page.waitForFunction(() => window.__zwoft); // the page script is up (slow runners)
   await page.keyboard.press('Enter'); // starts the cart
   await expect(page.locator('#zw-start')).toBeHidden();
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(500);
+  await press(page, 'z'); // skip the rider profile of the very first start
+  await page.waitForTimeout(300);
   await press(page, 'x'); // TRAINER row is selected on the auto-opened device page
   await expect.poll(() => pin(page, 3)).toBeGreaterThanOrEqual(1); // trainer flag
   await press(page, 'ArrowDown', 3);
@@ -143,6 +149,8 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
   await page.locator('#zw-go').click();
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(500);
+  await press(page, 'z'); // skip the rider profile of the very first start
+  await page.waitForTimeout(300);
   await press(page, 'x'); // RIDE -> devices
   await press(page, 'ArrowDown', 6);
   await press(page, 'x'); // CONTINUE -> route
@@ -207,6 +215,8 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(500);
+  await press(page, 'z'); // skip the rider profile of the very first start
+  await page.waitForTimeout(300);
   await press(page, 'ArrowDown', 6); // DONE on the auto-opened device page
   await press(page, 'x');
   await press(page, 'ArrowRight', 2); // GROUP tab
@@ -279,6 +289,8 @@ test('a CRIT race room: the server fills the field with bots', async ({ page }) 
   await page.keyboard.press('Enter');
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(500);
+  await press(page, 'z'); // skip the rider profile of the very first start
+  await page.waitForTimeout(300);
   await press(page, 'ArrowDown', 6);
   await press(page, 'x');
   await press(page, 'ArrowRight', 2); // GROUP tab

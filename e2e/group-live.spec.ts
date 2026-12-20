@@ -19,6 +19,7 @@ async function start(page: Page, url: string, name: string) {
   await page.locator('#zw-go').click();
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(800);
+  await press(page, 'z'); // skip the rider profile of the very first start
   await press(page, 'z'); // devices page opened on the first visit
 }
 async function rideFromGroupTab(page: Page) {

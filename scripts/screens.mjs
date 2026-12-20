@@ -29,6 +29,8 @@ await page.goto(`${base}?mock=1`);
 await page.screenshot({ path: `${out}/00-start-page.png` });
 await page.keyboard.press('Enter');
 await until(() => pin(2), 1);
+await shot('00b-profile-first');
+await press('z');
 await shot('01-devices-first');
 await press('x');
 await press('ArrowDown', 3);
