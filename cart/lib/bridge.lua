@@ -87,6 +87,7 @@ function br.msg(t,b)
  elseif t==5 then
   if b[1]==4 then br.inv=txt(b,4) else br.net={b[1],b[2],txt(b,4)} end
  elseif t==7 then br.nm[b[1]]=sub(txt(b,3),1,7)
+ elseif t==17 then br.dbg=b[1]>0
  elseif br.h then br.h(t,b)
  end
 end
@@ -106,6 +107,8 @@ end
 function br.key(e) return count(br.inp,e)>0 end
 -- toast banner, call at the end of _draw
 function br.draw()
+ -- ?debug=1: cpu load % and lua memory in kb
+ if br.dbg then rectfill(0,121,44,127,0) print(flr(stat(1)*100).."% "..flr(stat(0)).."k",1,122,8) end
  if br.tt>0 then
   rectfill(0,0,127,8,1)
   print(br.toast,64-#br.toast*2,2,7)

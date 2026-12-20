@@ -98,7 +98,8 @@ local function tab_group(s)
   local e=s.gl[i+o]
   M.row(3,3+i*13,122,11,s.gs.s==i+o,e[7] and "cal" or e[4] and "user" or "bolt",e[1],e[2])
  end
- A.text(br.on() and "X RIDE" or "NO HOST: SOLO ONLY",64,110,SUB,1)
+ -- above the tab bar (y 110); the rows say what x does
+ if not br.on() then A.text("NO HOST: SOLO ONLY",64,104,SUB,1) end
 end
 local function tab_me()
  M.card(3,16,122,40)
@@ -110,8 +111,8 @@ local function tab_me()
  A.text("FTP "..ftp().."W",38,46,SUB)
  M.stat("W/KG",flr(ftp()/ui.get"kg"*10)/10,3,60,59,24)
  M.stat("TOTAL "..du(),flr(dk(dget(16)/10)),66,60,59,24)
- M.button("SETTINGS",3,90,122,16,true,"gear")
- A.text("V RIDES",64,110,SUB,1)
+ M.button("SETTINGS",3,88,122,14,true,"gear")
+ A.text("V RECENT RIDES",64,104,SUB,1)
 end
 local tabs={tab_home,tab_train,tab_group,tab_me}
 

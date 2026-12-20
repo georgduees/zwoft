@@ -115,6 +115,7 @@ export const H2C = {
   REPAIR: 0x0d, // [flat % (255 none), spare tubes, 1 = you can throw a tube]  CRIT, on change
   EVENTS: 0x0b, // [count, then per event: route, minutes to start (0 = now), code (6), name (16, space padded)]  before LOBBY
   ENERGY: 0x10, // [pct 0-100, bottles, bars, flags: 1 cracked, 2 eating]  races (you), on change
+  DEBUG: 0x11, // [on 0/1]  the cart prints its CPU load (stat 1) and Lua memory (stat 0), from ?debug=1
   TRACK: 0x0f, // [route]  the race cart rides this track now (cup); 0 = the cup is over, the ride ends
 } as const;
 

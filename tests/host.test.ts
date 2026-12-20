@@ -81,6 +81,19 @@ describe('Host with a simulated cart', () => {
     return { gpio, bluetooth, host, cart, received, frames, shots: () => shots };
   };
 
+  it('turns on the cart\'s CPU/memory print after HELLO with ?debug=1, not without', () => {
+    for (const debug of [true, false]) {
+      const gpio = new Array<number>(GPIO_SIZE).fill(0);
+      const host = new Host(gpio, createMockBluetooth(), { mock: true, debug });
+      const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+      host.start();
+      cart.send(C2H.HELLO, [4]);
+      const got: Message[] = [];
+      for (let i = 0, now = 0; i < 8; i++) { now += 16; got.push(...cart.poll()); host.tick(now); }
+      expect(got.some((m) => m.type === H2C.DEBUG && m.payload[0] === 1)).toBe(debug);
+    }
+  });
+
   it('answers HELLO and connects a sensor on request', async () => {
     const { gpio, host, cart, received, frames } = setup();
     expect(gpio[PIN.VERSION]).toBe(1);
