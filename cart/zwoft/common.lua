@@ -57,7 +57,10 @@ local function chart(r,x,y,w,h,pos)
   local e=r[k][i]
   local c=e[2]
   if pos then c=i/(w-1)<pos and BLU or SEL end
-  line(x+i,y+h-1,x+i,y+h-1-e[1]*h*.9,c)
+  local t=y+h-1-e[1]*h*.9
+  line(x+i,y+h-1,x+i,t,c)
+  -- a bright rim on top, like ground
+  if not pos then pset(x+i,t,TXT) end
  end
 end
 
