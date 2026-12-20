@@ -224,6 +224,10 @@ local function sky(s)
   local h=s.r.hh[(x+s.hd\1)%256]
   line(x,60,x,h,HILL) pset(x,h,DARK)
  end
+ -- the route's skyline in front, fastest:
+ -- city, peaks, forest or cliffs (sprites)
+ local o,y=s.hd*1.3\1%128,48+split"3,1,2,1,3,3,4"[Z.rs]*16
+ sspr(0,y,128,16,-o,45) sspr(0,y,128,16,128-o,45)
 end
 local function road(s)
  local d,r=s.d,s.r
@@ -269,12 +273,13 @@ local function road(s)
   local sm=id>6
   local h=p*(sm and 30 or 36)
   local sw=h*18/(sm and 14 or 18)
-  -- under 6 px a sprite is only noise
-  if h>5 then
-   pal(2,0)
-   sspr(sm and (id-7)*18 or id*18,sm and 50 or 32,18,sm and 14 or 18,cx+(i%2*2-1)*(w*1.2+sw/2+2)-sw/2,y-h,sw,h,i%2==0)
-   pal(2,2)
-  end
+  local x=cx+(i%2*2-1)*(w*1.2+sw/2+2)-sw/2
+  -- far away a small drawn version (out
+  -- run): sharp instead of shrunk to noise
+  pal(2,0)
+  if h<10 then sspr(64+id%8*8,16+id\8*8,8,8,x,y-h,sw,h,i%2==0)
+  else sspr(sm and (id-7)*18 or id*18,sm and 50 or 32,18,sm and 14 or 18,x,y-h,sw,h,i%2==0) end
+  pal(2,2)
  end
  -- night: a street lamp every 20 m on the
  -- right, its light dithered on the road

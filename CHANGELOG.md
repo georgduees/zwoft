@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-20
+
+### Added
+- Every route has its own skyline in front of the hills, the fastest
+  parallax layer: city with cranes (Harbor, Crit), snowy peaks (Summit),
+  forest (Pixel Park, Lakeside, Forest), cliffs (Quarry).
+- Roadside things far ahead use small drawn versions (Out Run style): sharp
+  instead of shrunk to noise, so they show up to the horizon again.
+
 ## [0.27.0] - 2026-12-20
 
 ### Added
