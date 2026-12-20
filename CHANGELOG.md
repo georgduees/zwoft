@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-20
+
 ### Changed
 - Race look: red/white curbs and grass bands every 4 m (dithered, so they
   fit every light mood) give a sense of speed; riders cast a shadow.
