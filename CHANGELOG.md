@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Races: item boxes are sprites that bob above the road, and a crowd
+  stands on both sides of the finish line.
+
 ## [0.18.0] - 2026-12-20
 
 ### Added
