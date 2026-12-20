@@ -443,7 +443,11 @@ export class Host {
         this.wantCompanions = payload[0] === CartId.RIDE && this.options.companions !== false;
         this.rideHelloAt = this.now();
         if (payload[0] === CartId.RIDE || payload[0] === CartId.RACE) this.resetStats();
-        if (payload[0] === CartId.SUMMARY) this.mailbox.send(H2C.CHART, this.stats.chart());
+        if (payload[0] === CartId.SUMMARY) {
+          this.mailbox.send(H2C.CHART, this.stats.chart());
+          // a race against bots: who stood on the podium
+          if (this.crit.podium.length) this.mailbox.send(H2C.PODIUM, encodeText(this.crit.podium.join(','), 40));
+        }
         this.companions.stop();
         this.crit.stop();
         break;

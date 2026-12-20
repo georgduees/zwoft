@@ -61,6 +61,8 @@ export class CritSession {
   /** seconds since the cup race ended (null: racing) */
   private cupT: number | null = null;
   private standingsShown = false;
+  /** the last finished race's top three, '' for you (the summary's podium) */
+  podium: string[] = [];
 
   constructor(
     private readonly gpio: Gpio,
@@ -80,6 +82,7 @@ export class CritSession {
     this.skill = skill;
     this.cup = cup ? new Cup({ me: ME }) : null;
     this.cupPrimes = new PrimeTally();
+    this.podium = [];
     this.newRace();
   }
 
@@ -140,6 +143,7 @@ export class CritSession {
       this.report(events);
       if (result) {
         const ids = result.slice(0, 26);
+        this.podium = result.slice(0, 3).map((id) => (id === ME ? '' : this.race?.riders.get(id)?.name ?? '?'));
         this.mailbox.send(H2C.RESULT, [ids.length, ...ids]);
         const lines = [...(this.cup ? this.cupResult(result) : resultLines(result, ME, (id) => this.nameOf(id))), ...this.primeLines()];
         this.mailbox.send(H2C.PANEL, panelPayload(lines, this.cup ? 30 : 42));
