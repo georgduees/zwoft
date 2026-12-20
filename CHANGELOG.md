@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The cart export also drops unused `local function`s and field functions
+  only named under another table (`br.on` keeps no `ui.on`): the race cart
+  has 381 tokens free instead of 173. A test checks that no cart calls a
+  function the export dropped.
+
+### Changed
 - Other riders wear helmets in different colours, not all white.
 
 ## [0.19.0] - 2026-12-20
