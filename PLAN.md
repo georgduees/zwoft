@@ -316,13 +316,15 @@ Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
    (0.19.0). Im Renn-Cart sind 182 Tokens frei, Schritt 2 kommt zuerst.
 4. Benutzerführung wie Zwift: erledigt sind Ersteinrichtung (YOUR RIDER,
    0.18.0), Hinweis bei Verbindungsverlust (0.18.0) und FTP aus dem
-   Rampentest (0.19.0). Offen: Zusammenfassung mit Upload vorn,
-   Settings gruppiert.
+   Rampentest (0.19.0), Zusammenfassung mit FIT/STRAVA/DONE (0.22.0),
+   Settings gruppiert in PROFILE/RIDE/DISPLAY (0.22.0). Schritt erledigt.
 5. Realismus: erledigt in 0.21.0 sind Rollwiderstand je Untergrund, Wind je
    Abschnitt (Physik und Trainer per FTMS) und weichere Steigung an Kuppen
    (höchstens 1,5 %/s). Echte NP und W'bal nach Skiba kamen mit 0.20.0, die
-   Logik liegt im Browser (STATS, CHART, Demo-Fahrer). Offen: Bremsen in
-   Kurven und auf Abfahrten.
+   Logik liegt im Browser (STATS, CHART, Demo-Fahrer). Bewusst gestrichen:
+   Bremsen in Kurven und auf Abfahrten (Zwift bremst auch nicht, der Host
+   kennt die Kurven nicht, auf dem Trainer fühlte es sich wie Tempoverlust
+   ohne Grund an).
 6. Zum Schluss: Tests mit echter Hardware, Upload bei Garmin Connect,
    dann 1.0.0.
 

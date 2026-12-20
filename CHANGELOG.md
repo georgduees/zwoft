@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-20
+
+### Changed
+- A far, hazy ridge behind the hills gives the horizon depth.
+
+### Fixed
+- Roadside things far ahead no longer show as pixel noise at the horizon.
+
 ## [0.22.0] - 2026-12-20
 
 ### Changed
