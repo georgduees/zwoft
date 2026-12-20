@@ -90,12 +90,15 @@ X={
      rectfill(cx+wd,y-h,cx+wd+2,y,SUB2)
      rectfill(cx-wd,y-h,cx+wd,y-h+p*6,ACC)
      for x=cx-wd,cx+wd,max(p*6,2) do rectfill(x,y-1,x+max(p*3,1),y,TXT) end
+     -- a crowd on both sides of the line
+     local cw=p*32
+     sspr(40,8,16,8,cx-wd-4-cw,y-cw/2,cw,cw/2)
+     sspr(40,8,16,8,cx+wd+4,y-cw/2,cw,cw/2,true)
     else
-     local r=p*4+1
+     -- item boxes (sprite 23), bobbing
+     local r=p*8+2
      for k=-1,1 do
-      local x=cx+k*wd*.55
-      rectfill(x-r,y-2*r,x+r,y,ACC)
-      if r>3 then print("?",x-1,y-r-2,TXT) end
+      sspr(56,8,8,8,cx+k*wd*.55-r/2,y-r-(sin(t()+k/3)+1)*p*3,r,r)
      end
     end
    end
