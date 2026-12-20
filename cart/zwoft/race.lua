@@ -63,6 +63,13 @@ X={
    s.ln=mid(0,s.ln+((btnp(1) or br.key(3)) and 1 or (btnp(0) or br.key(4)) and -1 or 0),2)
   end
   poke(0x5f97,s.ln+1)
+  -- a new effect or item: jolt + hitstop
+  local rc=br[8]
+  if rc then
+   local f=rc[8]|rc[7]<<8
+   if f&~(s.lf or 0)>0 then s.sk=6 s.hs=2 end
+   s.lf=f
+  end
   s.lx+=((s.ln-1)*21-s.lx)*.2
   -- down: tap = act, hold .5 s = push
   -- the rider alongside (on/off); click z

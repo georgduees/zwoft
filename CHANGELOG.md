@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-20
+
+### Added
+- Sun by the time of day (high at noon, low and gold in the evening, red at
+  dusk), a crescent moon at night, and a lens flare when the road runs into
+  the sun.
+- Dust off your wheels when you fly, sparks in the slipstream, confetti on
+  the summary after a ride of 1 km or more.
+- Race hits (a new item or effect) jolt the road and hold the frame a moment.
+- Menu pages slide in; buttons give under the press; the watts readout runs
+  to its new value.
+
 ## [0.23.0] - 2026-12-20
 
 ### Added

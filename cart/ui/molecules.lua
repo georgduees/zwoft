@@ -6,6 +6,7 @@ function M.card(x,y,w,h,f)
 end
 function M.button(s,x,y,w,h,f,i)
  local c=f and ONACC or SUB2
+ if f and btn(5) then y+=1 end
  A.box(x,y,w,h,f and ACC or SEL)
  A.text(s,x+w/2+(i and 5 or 0),y+flr((h-5)/2),c,1)
  if i then A.icon(i,x+w/2-#s*2-4,y+flr((h-8)/2),f and ONACC or SUB) end
