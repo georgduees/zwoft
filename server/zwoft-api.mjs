@@ -40,7 +40,7 @@ import { CARD_GRID, cardSummary, decodeRideCard, drawRideCard } from './ride-car
 import { paintPng } from './png.mjs';
 import { acceptWebSocket } from './websocket.mjs';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 /** ping interval; connections silent for 3 intervals are dropped */
 export const PING_MS = 20_000;
 const MAX_UPLOAD = 25 * 1024 * 1024;
@@ -62,13 +62,13 @@ export function loadConfig(env = process.env) {
   return {
     port: Number(merged.PORT ?? 3210),
     publicUrl: (merged.PUBLIC_URL ?? 'https://andor.uber.space/zwoft-api').replace(/\/$/, ''),
-    siteUrl: merged.SITE_URL ?? 'https://www.duees.de/zwoft/',
+    siteUrl: merged.SITE_URL ?? 'https://zwoft.startlist.eu/',
     clientId: merged.STRAVA_CLIENT_ID ?? '',
     clientSecret: merged.STRAVA_CLIENT_SECRET ?? '',
     stravaBase: (merged.STRAVA_BASE ?? 'https://www.strava.com').replace(/\/$/, ''),
     eventsFile: merged.EVENTS_FILE ?? path.join(path.dirname(new URL(import.meta.url).pathname), 'events.json'),
     resultsFile: merged.RESULTS_FILE ?? path.join(os.homedir(), 'zwoft-api', 'results.json'),
-    allowedOrigins: (merged.ALLOWED_ORIGINS ?? 'https://www.duees.de,http://localhost:5173,http://localhost:4173')
+    allowedOrigins: (merged.ALLOWED_ORIGINS ?? 'https://zwoft.startlist.eu,https://www.duees.de,http://localhost:5173,http://localhost:4173')
       .split(',').map((s) => s.trim()).filter(Boolean),
   };
 }
@@ -220,7 +220,7 @@ const tokens = (t) => ({
 });
 
 export function createServer(config = loadConfig()) {
-  config = { siteUrl: 'https://www.duees.de/zwoft/', ...config };
+  config = { siteUrl: 'https://zwoft.startlist.eu/', ...config };
   const configured = Boolean(config.clientId && config.clientSecret);
 
   async function strava(pathname, init) {

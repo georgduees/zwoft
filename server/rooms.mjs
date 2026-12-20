@@ -31,6 +31,11 @@ export const MAX_WATCHERS = 100;
 
 const validCode = (code) => code.length >= 5 && code.length <= 6 && [...code].every((c) => ROOM_ALPHABET.includes(c));
 
+/** a rider whose connection dropped in a race rides on this long (s) and can resume */
+export const AWAY_S = 60;
+/** where an away rider's messages go */
+const OFFLINE = { send() {}, close() {} };
+
 export class Rooms {
   /** `schedule()`: the event schedule (or null); `onResult(record)`: an event race ended. */
   constructor({ maxRiders = 50, now = () => Date.now(), schedule = () => null, onResult = () => {} } = {}) {
@@ -46,7 +51,7 @@ export class Rooms {
   attach(conn) {
     const rider = { conn, room: null, id: 0, jersey: 0, name: '', state: null, lastFar: new Map() };
     conn.on('message', (bytes) => this.receive(rider, bytes));
-    conn.on('close', () => this.leave(rider));
+    conn.on('close', () => this.drop(rider));
     return rider;
   }
 
@@ -73,6 +78,7 @@ export class Rooms {
       return;
     }
     this.leave(rider);
+    if (msg.resume && this.resume(rider, msg)) return;
     if (msg.watch) {
       this.watch(rider, msg.code);
       return;
@@ -170,6 +176,9 @@ export class Rooms {
       const dt = Math.min(Math.max((now - c.last) / 1000, 0), 0.5);
       c.last = now;
       const { race, bots } = c;
+      // riders whose connection dropped ride on (or leave, and the room may end)
+      this.stepAway(room, dt, now);
+      if (!this.rooms.has(room.code)) continue;
       const humans = [...room.riders.values()];
       // the field is refilled between races
       const { added, removed } = c.refill(humans.length);
@@ -271,6 +280,57 @@ export class Rooms {
       other.conn.send(bytes);
     }
     for (const w of rider.room.watchers) w.conn.send(bytes);
+  }
+
+  /** A connection closed. In a race the rider stays AWAY_S as if still riding (a bot at the
+   * last speed, nobody sees them go) and can resume; otherwise they leave. */
+  drop(rider) {
+    const room = rider.room;
+    const r = room?.crit?.race.riders.get(rider.id);
+    if (!room || rider.watch || !r || room.crit.race.phase !== Phase.RACE || !r.racing || r.finished !== null) {
+      this.leave(rider);
+      return;
+    }
+    rider.away = { since: this.now(), v: Math.max(0, (rider.state?.speedKmh ?? 0) / 3.6) };
+    rider.conn = OFFLINE;
+  }
+
+  /** A page reconnecting (JOIN RESUME): its seat back if it is still away in that room. */
+  resume(rider, msg) {
+    const room = this.rooms.get(msg.code);
+    const old = room && [...room.riders.values()].find((o) => o.away && o.name === msg.name && o.jersey === msg.jersey);
+    if (!old) return false;
+    Object.assign(rider, { room, id: old.id, jersey: old.jersey, name: old.name, state: old.state, lastFar: old.lastFar, away: null });
+    room.riders.set(rider.id, rider);
+    rider.conn.send(encode({ type: MsgType.WELCOME, id: rider.id, route: room.route, code: room.code }));
+    for (const other of room.riders.values()) {
+      if (other === rider) continue;
+      rider.conn.send(encode({ type: MsgType.PEER, id: other.id, jersey: other.jersey, name: other.name }));
+      if (other.state) rider.conn.send(encode({ type: MsgType.PEER_STATE, id: other.id, state: other.state }));
+    }
+    const c = room.crit;
+    if (c) {
+      rider.conn.send(encode({ type: MsgType.RULES, real: c.real, cup: !!room.cup }));
+      if (c.race.tacks.length) rider.conn.send(encode({ type: MsgType.TACKS, at: c.race.tacks }));
+      for (const b of c.bots.list) {
+        rider.conn.send(encode({ type: MsgType.PEER, id: b.id, jersey: b.jersey, name: b.name }));
+        rider.conn.send(encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b) }));
+      }
+    }
+    return true;
+  }
+
+  /** Away riders ride on at their last speed; after AWAY_S (or once their race is over) they leave. */
+  stepAway(room, dt, now) {
+    for (const r of [...room.riders.values()]) {
+      if (!r.away) continue;
+      const racer = room.crit?.race.riders.get(r.id);
+      if (now - r.away.since > AWAY_S * 1000 || !racer || racer.finished !== null || room.crit.race.phase !== Phase.RACE) {
+        this.leave(r);
+        continue;
+      }
+      if (r.state) this.relay(r, { ...r.state, distanceM: r.state.distanceM + r.away.v * dt });
+    }
   }
 
   leave(rider) {

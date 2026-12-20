@@ -18,6 +18,8 @@ export interface JoinRequest {
   real?: boolean;
   /** spectator: see the room without riding in it */
   watch?: boolean;
+  /** reconnecting after a drop: the server gives back your seat (same id, still in the race) */
+  resume?: boolean;
   /** CRIT room you open: race the cup */
   cup?: boolean;
 }
@@ -76,6 +78,8 @@ export class RoomClient {
   cup = false;
   private transport: Transport | null = null;
   private request: JoinRequest | null = null;
+  /** this request was welcomed once: reconnects resume */
+  private joined = false;
   private attempt = 0;
   private retry: ReturnType<typeof setTimeout> | null = null;
 
@@ -89,6 +93,7 @@ export class RoomClient {
     if (this.request && this.request.code === request.code && this.status !== NetStatus.ERROR) return;
     this.leave();
     this.request = request;
+    this.joined = false;
     this.connect();
   }
 
@@ -135,7 +140,8 @@ export class RoomClient {
     this.transport = t;
     t.onopen = () => {
       if (this.transport !== t) return;
-      t.send(encode({ type: MsgType.JOIN, ...request }));
+      // a reconnect of this page (not the first join) asks for its seat back
+      t.send(encode({ type: MsgType.JOIN, ...request, resume: this.joined }));
     };
     t.onmessage = (bytes) => { if (this.transport === t) this.receive(bytes); };
     t.onclose = () => {
@@ -154,6 +160,7 @@ export class RoomClient {
     if (!msg) return;
     switch (msg.type) {
       case MsgType.WELCOME:
+        this.joined = true;
         this.id = msg.id;
         this.route = msg.route;
         this.code = msg.code;

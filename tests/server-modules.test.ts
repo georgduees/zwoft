@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// scripts/deploy-api.sh copies server/*.mjs and server/rules/*.mjs: the
-// server may only import node built-ins and those files.
+// The deploy runs server/*.mjs without node_modules (deploy/zwoft-deploy.sh):
+// the server may only import node built-ins and those files.
 describe('server modules', () => {
   it('import only node built-ins and each other (what the deploy copies)', () => {
     const root = new URL('../server/', import.meta.url).pathname;

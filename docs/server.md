@@ -51,6 +51,13 @@ while somebody is in it.
   cup room. No lives with people.
 - **Primes**: PRIME (sprint/climb, rider id, place, points) to everybody,
   spectators too, when someone crosses a sprint or climb in the points.
+- **Dropped connections** (since zwoft-api 0.11.0): if a rider's
+  connection closes during a race they are still racing in, they stay
+  60 s (`AWAY_S`), riding on at their last speed; nobody sees them go.
+  The same page reconnecting sends JOIN with the RESUME flag (bit 4) and
+  gets its seat back (same id, matched by name and jersey), still in the
+  race. Without a return, or outside a race, they leave as before (GONE).
+  A reloaded page joins anew.
 - **Events** ([events.md](events.md)): a room code of a scheduled start
   makes an event room (route, fairness and start from the schedule; a
   crit races once). Results go to RESULTS_FILE, served at /events/results
@@ -68,17 +75,16 @@ while somebody is in it.
   browser (`src/net/transport.ts`), with this WebSocket as signaling and
   fallback.
 
-Return URLs and CORS are limited to `https://www.duees.de` and the local
+Return URLs and CORS are limited to `https://zwoft.startlist.eu`, the old `https://www.duees.de` and the local
 dev/preview ports (`ALLOWED_ORIGINS`).
 
 ## Deploy
 
-    scripts/deploy-api.sh            # andor@kale.uberspace.de by default
-
-Copies the file to `~/zwoft-api/`, creates the systemd user service
-`zwoft-api` (port 3210) and the web backend `/zwoft-api` (prefix removed)
-on the first run, restarts the service afterwards. It touches nothing else
-on the asteroid.
+A push to `main` deploys the server together with the site: see
+[deploy.md](deploy.md). The systemd user service `zwoft-api` (port 3210)
+runs `~/deploy/zwoft/current/server/zwoft-api.mjs`; the web backend
+`/zwoft-api` (prefix removed) sends requests to it on every domain of the
+asteroid. Its state stays in `~/zwoft-api/`.
 
 ## Connect the Strava app (once)
 
