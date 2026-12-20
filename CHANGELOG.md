@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-20
+
+### Fixed
+- Release worker: a browser test gets one retry, so a slow cart boot on
+  the shared ARM cores does not stop a release (0.15.0 was held back by it).
+
 ## [0.15.0] - 2026-12-20
 
 ### Changed
