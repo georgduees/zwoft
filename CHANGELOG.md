@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-20
+
 ### Changed
 - The summary's power and heart rate charts come from the browser (new
   message CHART: the ride in 64 means); the ride and race carts no longer
