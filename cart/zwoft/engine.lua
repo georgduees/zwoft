@@ -351,12 +351,12 @@ ui.use{p={
    local nm=Z.wk>0 and wks[Z.wk][1] or s.r.n
    for i=1,min(#nm,21) do add(pf,ord(nm,i)) end
    br.send(5,pf)
-   s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
+   s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1} s.np=0
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
    s.rw={} s.rh={} s.iv=1 s.nx=0 s.lx=0 s.hd=0 s.lu=0 s.bf=0
    -- no lane unless the race cart sets one
    poke(0x5f97,0)
-   s.bl=100 s.av=0 s.wn=0 s.kj=0 s.el=0 s.mx=0
+   s.bl=100 s.av=0 s.kj=0 s.el=0 s.mx=0 br.st=nil
    X.init(s) mood(s)
   end,
   update=function(s)
@@ -410,10 +410,18 @@ ui.use{p={
    -- readouts refresh once per second
    if flr(s.et)!=s.dq then
     s.dq=flr(s.et) mood(s)
+    -- the ride's numbers from the host (H2C.STATS):
+    -- avg, max, np, kj, climb, w'bal, best minute
+    -- (u16 le), zone shares
+    local b=br.st
+    if b then
+     local function u(i) return b[i]+b[i+1]*256 end
+     s.av,s.mx,s.np,s.kj,s.el,s.bl,s.bm,s.zt=u(1),u(3),u(5),u(7),u(9),b[11],u(12),{unpack(b,14)}
+    end
     s.dw=flr(s.sw) s.dv=flr(dk(s.v)) s.dh=flr(s.hr) s.de=flr(s.el)
     s.lb=board(s)
     s.da={s.dh,flr(s.av),flr(s.bl)}
-    s.db={s.de.."M",flr(s.av*1.06),flr(s.kj)}
+    s.db={s.de.."M",flr(s.np),flr(s.kj)}
    end
    s.hr+=(min(ZK.hr0+s.w/ftp()*(ZK.hrm-ZK.hr0)*.8,ZK.hrm)-s.hr)*.01
    if br.has(8) then s.hr=br.hr() end
@@ -428,12 +436,7 @@ ui.use{p={
    s.v=v
    s.d+=v/3600/60
    if X.hold and X.hold(s) then s.d=0 end
-   if gr>0 then s.el+=gr/100*v/3.6/60 end
-   s.av+=(s.w-s.av)/(s.wn+1) s.wn=min(s.wn+1,30000) s.mx=max(s.mx,s.w) s.kj+=s.w/60/1000
-   -- w'bal: drains above ftp, recovers below
-   s.bl=mid(s.bl-(s.w-ftp())/ftp()*.4,0,100)
    local z=zr(s.w/ftp())
-   s.zt[z]+=1/60
    -- zone change: bounce the power number
    if s.zl and z!=s.zl then s.zb=8 end
    s.zl=z s.zb=max((s.zb or 0)-1,0)

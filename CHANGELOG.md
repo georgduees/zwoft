@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The browser computes the ride's numbers (new message STATS, once a ridden
+  second): average, max, real normalized power (it was the average x 1.06),
+  energy, climbing, W'bal after Skiba (W' 20 kJ, CP = FTP), zone shares and
+  the best minute, which the ramp test now takes for its FTP.
+
+### Changed
 - The cart export also drops unused `local function`s and field functions
   only named under another table (`br.on` keeps no `ui.on`): the race cart
   has 381 tokens free instead of 173. A test checks that no cart calls a
