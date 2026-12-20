@@ -3,6 +3,8 @@
 // O.tabbar -> M.tab) and the top-level locals only they used, and strips
 // comments (they count towards PICO-8's compressed size). The sources stay
 // shared and complete; each exported cart carries only what it uses.
+// Then packs for tokens (pack): f(1,2,3,4) -> f(unpack(split"1,2,3,4"))
+// and a=1 b=2 -> a,b=1,2, so the sources stay plain.
 //   bundle(cart)        the cart's Lua as exported
 //   writeBundles(out)   cart/*.p8 -> out/*.p8 with the bundled Lua inline
 import fs from 'node:fs';
@@ -115,9 +117,47 @@ export function unshaken(cart) {
   return stripComments(source(cart));
 }
 
+const NUM = String.raw`-?(?:\d+\.?\d*|\.\d+)`;
+const LIT = String.raw`${NUM}|0x[\da-f.]+|"[^"\\]*"|true|false|\{\}`;
+const LHS = String.raw`[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*`;
+// outside a string: an even number of quotes before
+const free = (line, i) => (line.slice(0, i).match(/"/g) ?? []).length % 2 === 0;
+
+/**
+ * Token packing, each step saves tokens and keeps the meaning:
+ * a call with 4+ plain numbers takes them from one string (f + n tokens ->
+ * f + 3), and a line of only `name=literal` statements becomes one
+ * assignment (1 token per statement after the first; literals only, so
+ * the order cannot matter).
+ */
+export function pack(lua) {
+  const call = new RegExp(String.raw`\b([A-Za-z_][\w.:]*)\((${NUM}(?:,${NUM}){3,})\)`, 'g');
+  const row = new RegExp(String.raw`^(\s*)((?:(?:${LHS})=(?:${LIT})\s+)*(?:${LHS})=(?:${LIT}))$`);
+  const one = new RegExp(String.raw`(${LHS})=(${LIT})(?=\s|$)`, 'g');
+  // neighbouring rows at one indent first become one line
+  const lines = [];
+  for (const l of lua.split('\n')) {
+    const p = lines.at(-1);
+    const ind = (x) => x.match(/^\s*/)[0];
+    if (p !== undefined && row.test(l) && row.test(p) && !/^\s*local\b/.test(l + p) && ind(l) === ind(p)) lines[lines.length - 1] = `${p} ${l.trim()}`;
+    else lines.push(l);
+  }
+  return lines.map((line) => {
+    line = line.replace(call, (m, f, args, i) => (free(line, i) && !/^function$/.test(f) ? `${f}(unpack(split"${args}"))` : m));
+    const r = line.match(row);
+    if (!r || /^\s*local\b/.test(line)) return line;
+    const parts = [...r[2].matchAll(one)].map((m) => [m[1], m[2]]);
+    const names = parts.map((p) => p[0]);
+    const clash = names.some((a, i) => names.some((b, j) => i !== j && (a === b || b.startsWith(`${a}.`))));
+    // a string holding ` x=1` would split wrong: the parts must give the line back
+    const same = parts.map((p) => p.join('=')).join(' ') === r[2].replace(/\s+/g, ' ');
+    return clash || !same || parts.length < 2 ? line : `${r[1]}${names.join(',')}=${parts.map((p) => p[1]).join(',')}`;
+  }).join('\n');
+}
+
 /** The cart's Lua as exported. */
 export function bundle(cart) {
-  return shake(unshaken(cart));
+  return pack(shake(unshaken(cart)));
 }
 
 /** Writes every cart with its bundled Lua inline into `out`. */
