@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-20
+
+### Changed
+- The summary's power and heart rate charts come from the browser (new
+  message CHART: the ride in 64 means); the ride and race carts no longer
+  log the ride themselves. The race cart has 578 tokens free (173 before
+  0.20.0).
+
+### Changed
+- The browser computes the ride's numbers (new message STATS, once a ridden
+  second): average, max, real normalized power (it was the average x 1.06),
+  energy, climbing, W'bal after Skiba (W' 20 kJ, CP = FTP), zone shares and
+  the best minute, which the ramp test now takes for its FTP.
+
+### Changed
+- The cart export also drops unused `local function`s and field functions
+  only named under another table (`br.on` keeps no `ui.on`): the race cart
+  has 381 tokens free instead of 173. A test checks that no cart calls a
+  function the export dropped.
+
+### Changed
+- Other riders wear helmets in different colours, not all white.
+
 ## [0.19.0] - 2026-12-20
 
 ### Added

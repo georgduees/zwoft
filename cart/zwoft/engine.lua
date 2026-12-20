@@ -31,26 +31,14 @@ local function grade(s)
  local p=s.d/r.k%1
  return (prof(r,p+.01)-prof(r,p))*300*r.a
 end
--- 0..1 -> two digits
-local function q(v)
- v=flr(mid(v,0,.99)*100)
- return (v<10 and "0" or "")..v
-end
--- result string: route,stats,zone secs,
--- then 64 power + 64 hr samples (2 digits each)
+-- result string for the summary cart: route,
+-- km, seconds, ramp test watts, then the host's
+-- STATS bytes (the charts come from the host)
 function fin(s)
- local n,w,h=#s.rw,"w","h"
- if n>1 then
-  for i=0,63 do
-   local k=flr(i/64*n)+1
-   w..=q(s.rw[k]/(ftp()*1.5))
-   h..=q((s.rh[k]-60)/(ZK.hrm-60))
-  end
- end
- local p=Z.rs
- for v in all{s.d,s.et,s.av,s.mx,s.kj,s.el,unpack(s.zt)} do p..=","..v end
+ local p=Z.rs..","..s.d..","..s.et..","..(s.rf or 0)
+ for v in all(br.st) do p..=","..v end
  br.ride(0,0,0,3)
- ui.load("zwoft-sum.p8",p..","..w..","..h..","..(s.rf or 0))
+ ui.load("zwoft-sum.p8",p)
 end
 -- zwift-style hud (pico_8 hud spec, pzwift):
 -- route bar, power / climb / ride tiles on
@@ -296,10 +284,11 @@ local function road(s)
    s.op[o.id]=q%1
    -- shadow under the wheels
    ovalfill(x-z/3,y-z/16,x+z/3,y+z/16,DARK)
-   pal(9,jc[o.j%7+1])
+   -- jersey from the rider, helmet by id
+   pal(9,jc[o.j%7+1]) pal(7,jc[o.id%7+1])
    sspr(0,16,16,16,x-z/2,y-z,z,z)
+   pal(9,9) pal(7,7)
    legs(x-z/2,y-z,z/16,q)
-   pal(9,9)
    -- names for riders just ahead
    if r>2 and r<15 then add(nl,{br.nm[o.id] or "",x,y-z-6}) end
   end
@@ -350,12 +339,12 @@ ui.use{p={
    local nm=Z.wk>0 and wks[Z.wk][1] or s.r.n
    for i=1,min(#nm,21) do add(pf,ord(nm,i)) end
    br.send(5,pf)
-   s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1}
+   s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1} s.np=0
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
-   s.rw={} s.rh={} s.iv=1 s.nx=0 s.lx=0 s.hd=0 s.lu=0 s.bf=0
+   s.lx=0 s.hd=0 s.lu=0 s.bf=0
    -- no lane unless the race cart sets one
    poke(0x5f97,0)
-   s.bl=100 s.av=0 s.wn=0 s.kj=0 s.el=0 s.mx=0
+   s.bl=100 s.av=0 s.kj=0 s.el=0 s.mx=0 br.st=nil
    X.init(s) mood(s)
   end,
   update=function(s)
@@ -397,22 +386,21 @@ ui.use{p={
    if rl then s.w=br.pw() else s.w=max(0,s.w+(tw-s.w)*.05+rnd(4)-2) end
    -- smoothed watts for the readout
    s.sw=s.sw or s.w s.sw+=(s.w-s.sw)*.1
-   -- ride log: <128 samples, halved in resolution when full
-   if s.et>=s.nx then
-    add(s.rw,s.sw) add(s.rh,s.hr) s.nx+=s.iv
-    if #s.rw>127 then
-     local a,b={},{}
-     for i=1,#s.rw,2 do add(a,s.rw[i]) add(b,s.rh[i]) end
-     s.rw=a s.rh=b s.iv*=2
-    end
-   end
    -- readouts refresh once per second
    if flr(s.et)!=s.dq then
     s.dq=flr(s.et) mood(s)
+    -- the ride's numbers from the host (H2C.STATS):
+    -- avg, max, np, kj, climb, w'bal, best minute
+    -- (u16 le), zone shares
+    local b=br.st
+    if b then
+     local function u(i) return b[i]+b[i+1]*256 end
+     s.av,s.mx,s.np,s.kj,s.el,s.bl,s.bm,s.zt=u(1),u(3),u(5),u(7),u(9),b[11],u(12),{unpack(b,14)}
+    end
     s.dw=flr(s.sw) s.dv=flr(dk(s.v)) s.dh=flr(s.hr) s.de=flr(s.el)
     s.lb=board(s)
     s.da={s.dh,flr(s.av),flr(s.bl)}
-    s.db={s.de.."M",flr(s.av*1.06),flr(s.kj)}
+    s.db={s.de.."M",flr(s.np),flr(s.kj)}
    end
    s.hr+=(min(ZK.hr0+s.w/ftp()*(ZK.hrm-ZK.hr0)*.8,ZK.hrm)-s.hr)*.01
    if br.has(8) then s.hr=br.hr() end
@@ -427,12 +415,7 @@ ui.use{p={
    s.v=v
    s.d+=v/3600/60
    if X.hold and X.hold(s) then s.d=0 end
-   if gr>0 then s.el+=gr/100*v/3.6/60 end
-   s.av+=(s.w-s.av)/(s.wn+1) s.wn=min(s.wn+1,30000) s.mx=max(s.mx,s.w) s.kj+=s.w/60/1000
-   -- w'bal: drains above ftp, recovers below
-   s.bl=mid(s.bl-(s.w-ftp())/ftp()*.4,0,100)
    local z=zr(s.w/ftp())
-   s.zt[z]+=1/60
    -- zone change: bounce the power number
    if s.zl and z!=s.zl then s.zb=8 end
    s.zl=z s.zb=max((s.zb or 0)-1,0)

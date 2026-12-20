@@ -88,6 +88,7 @@ function br.msg(t,b)
   if b[1]==4 then br.inv=txt(b,4) else br.net={b[1],b[2],txt(b,4)} end
  elseif t==7 then br.nm[b[1]]=sub(txt(b,3),1,7)
  elseif t==17 then br.dbg=b[1]>0
+ elseif t==18 then br.st=b
  elseif br.h then br.h(t,b)
  end
 end

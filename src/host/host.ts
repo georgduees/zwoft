@@ -19,6 +19,7 @@ import { SensorHub } from './sensors';
 import { TrainerControl } from './trainer-control';
 import { gearRatio } from './gears';
 import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride';
+import { LiveStats } from '../record/live-stats';
 import { Recorder, SNAP_EVERY_S } from '../record/recorder';
 import { GroupRide, readDistanceM, type GroupOptions } from './group';
 import { FeedZone } from './feed';
@@ -103,6 +104,10 @@ export class Host {
   profile: RiderProfile = { ...DEFAULT_PROFILE };
   private lastTick: number | null = null;
   readonly recorder: Recorder | null;
+  /** this ride's numbers for the HUD (H2C.STATS once a ridden second) */
+  stats = new LiveStats();
+  private statsDue = 0;
+  private statsUpM = 0;
   readonly group: GroupRide | null;
   readonly companions: Companions;
   readonly crit: CritSession;
@@ -369,6 +374,8 @@ export class Host {
         // companions join a new solo ride once it rolls
         this.wantCompanions = payload[0] === CartId.RIDE && this.options.companions !== false;
         this.rideHelloAt = this.now();
+        if (payload[0] === CartId.RIDE || payload[0] === CartId.RACE) this.resetStats();
+        if (payload[0] === CartId.SUMMARY) this.mailbox.send(H2C.CHART, this.stats.chart());
         this.companions.stop();
         this.crit.stop();
         break;
@@ -484,6 +491,7 @@ export class Host {
       }
     }
     writeU16(this.gpio, PIN.RIDE_SPEED, Math.round(this.physics.speedMps * 3.6 * 100));
+    if (state.scene === Scene.RIDING) this.stepStats(dt, state.gradePct, now);
     this.stepEnergy(dt, state.scene);
     this.group?.tick(now, {
       scene: state.scene,
@@ -523,6 +531,23 @@ export class Host {
       }, this.profile);
       if (recorder.last !== finished) this.toast('ride saved: up = export fit');
     }
+  }
+
+  private resetStats(): void {
+    this.stats = new LiveStats();
+    this.statsDue = 0;
+    this.statsUpM = 0;
+  }
+
+  /** One sample a ridden second into the stats, then H2C.STATS to the cart. */
+  private stepStats(dt: number, gradePct: number, now: number): void {
+    this.statsUpM += this.physics.speedMps * dt * gradePct / 100;
+    this.statsDue += dt;
+    if (this.statsDue < 1) return;
+    this.statsDue -= 1;
+    this.stats.add(readU16(this.gpio, PIN.RIDER_POWER), this.profile.ftpW, this.statsUpM, this.hub.current('heartRate', now) ?? 0);
+    this.statsUpM = 0;
+    this.mailbox.send(H2C.STATS, this.stats.payload());
   }
 
   /** ENERGY: full with fresh kit at every countdown, drains in the race, to the cart on change. */
