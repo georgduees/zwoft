@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-20
+
 ### Added
 - Surface and wind per route in solo and group rides: rolling resistance
   (gravel on QUARRY HILL, rough forest road) and a wind that turns between
