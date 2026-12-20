@@ -308,9 +308,8 @@ Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
 
 1. Optik-Fehler: Namen der Bots überlagern sich, „X RIDES“ überdeckt die
    Tab-Leiste; Debug-Overlay für `stat(1)`/`stat(0)` zum Messen.
-2. Tokens freimachen (Renn-Cart 8082/8192): Daten als Strings mit `split()`,
-   Panels außerhalb der Fahrt ins Zusammenfassungs-Cart, schlanke UI im
-   Renn-Cart.
+2. Tokens freimachen: erledigt (0.20.0–0.21.0), Renn-Cart mit 738 freien
+   Tokens statt 173 (Tree-Shaker, Logik in den Browser).
 3. Grafik: Spritesheets pro Strecke/Thema aus Daten-Carts (`reload()`),
    Trikotfarben und Tretphasen für Bots, Schatten, Banner, Zuschauer,
    Parallaxe, Wetter. Erledigt: Itemboxen und Zuschauer als Sprites
@@ -319,8 +318,11 @@ Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
    0.18.0), Hinweis bei Verbindungsverlust (0.18.0) und FTP aus dem
    Rampentest (0.19.0). Offen: Zusammenfassung mit Upload vorn,
    Settings gruppiert.
-5. Realismus: Rollwiderstand je Untergrund, Wind je Abschnitt, Kurven und
-   Abfahrten, weichere Steigung an Kuppen.
+5. Realismus: erledigt in 0.21.0 sind Rollwiderstand je Untergrund, Wind je
+   Abschnitt (Physik und Trainer per FTMS) und weichere Steigung an Kuppen
+   (höchstens 1,5 %/s). Echte NP und W'bal nach Skiba kamen mit 0.20.0, die
+   Logik liegt im Browser (STATS, CHART, Demo-Fahrer). Offen: Bremsen in
+   Kurven und auf Abfahrten.
 6. Zum Schluss: Tests mit echter Hardware, Upload bei Garmin Connect,
    dann 1.0.0.
 
