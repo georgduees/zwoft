@@ -99,6 +99,7 @@ after a user gesture. Keyboard keys count, gamepad buttons do not.
 | 12 | PULL | bank % (0-100), riders on your wheel | on change in a race (PULL/BOOST) |
 | 13 | REPAIR | flat % (255 = no flat), spare tubes, 1 = you can throw a tube now (2 = the feed zone: the musette is in reach; the throw press grabs it) | on change in a race |
 | 16 | ENERGY | your ENERGY % (0-100), bottles, bars, flags (1 cracked, 2 eating) | on change in races |
+| 17 | DEBUG | 1 = print CPU load (`stat(1)` in %) and Lua memory (`stat(0)` in KB) bottom left | after HELLO when the page has `?debug=1` |
 | 15 | TRACK | route (0 = the cup is over: the cart ends the ride) | a cup's next race; the race cart changes the road |
 
 ## Controllers (Zwift Click)

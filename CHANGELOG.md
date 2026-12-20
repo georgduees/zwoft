@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-20
+
+### Fixed
+- Rider names on the road no longer pile up into unreadable text: only the
+  two nearest riders ahead are named, with a shadow, never on top of each
+  other.
+- GROUP and ME tabs: the hint text no longer runs into the tab bar (ME
+  says V RECENT RIDES above it).
+
+### Added
+- `?debug=1`: every cart prints its CPU load and Lua memory bottom left
+  (DEBUG message 17), to measure before optimising.
+
+### Changed
+- The race cart has no settings page any more (its pause menu is RESUME,
+  FINISH, DISCARD): that frees about 400 of its 8192 tokens for the next
+  graphics work.
+
 ## [0.16.0] - 2026-12-20
 
 ### Added

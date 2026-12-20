@@ -275,7 +275,7 @@ local function road(s)
  -- the mode's things on the road
  if X.road then X.road(s,d) end
  -- other riders ahead, far ones first
- local l=br.riders()
+ local l,nl=br.riders(),{}
  for i=1,#l do for j=i+1,#l do
   if l[j].r>l[i].r then l[i],l[j]=l[j],l[i] end
  end end
@@ -295,10 +295,17 @@ local function road(s)
    legs(x-z/2,y-z,z/16,q)
    pal(9,9)
    -- names for riders just ahead
-   if r>2 and r<15 then
-    local n=br.nm[o.id] or ""
-    print(n,x-#n*2,y-z-6,TXT)
-   end
+   if r>2 and r<15 then add(nl,{br.nm[o.id] or "",x,y-z-6}) end
+  end
+ end
+ -- only the two nearest names, never on top of each other
+ local lx,ly=-99,-99
+ for i=#nl,max(1,#nl-1),-1 do
+  local n,x,y=unpack(nl[i])
+  x-=#n*2
+  if abs(y-ly)>6 or abs(x-lx)>#n*4 then
+   print(n,x+1,y+1,BG) print(n,x,y,TXT)
+   lx,ly=x,y
   end
  end
  clip()
@@ -443,20 +450,24 @@ ui.use{p={
   end},
  pause={
   modal=true,dark=true,
-  init=function(s,a) s.m=ui.menu(4) s.ride=a poke(0x5f5f,0) end,
+  init=function(s,a)
+   -- the race cart has no settings page
+   s.l=split(ui.p.settings and "RESUME,SETTINGS,FINISH,DISCARD" or "RESUME,FINISH,DISCARD")
+   s.m=ui.menu(#s.l) s.ride=a poke(0x5f5f,0)
+  end,
   update=function(s)
    ui.nav(s.m)
    br.ride(0,1,0,2)
    if btnp(4) then ui.back() end
    if btnp(5) then
-    local c=s.m.s
-    if c==1 then ui.back()
-    elseif c==2 then ui.open("settings")
-    elseif c==3 then fin(s.ride)
+    local c=s.l[s.m.s]
+    if c=="RESUME" then ui.back()
+    elseif c=="SETTINGS" then ui.open("settings")
+    elseif c=="FINISH" then fin(s.ride)
     else ui.load"zwoft.p8" end
    end
   end,
   draw=function(s)
    T.dialog(22,26,84,80,"PAUSED")
-   O.buttons({"RESUME","SETTINGS","FINISH","DISCARD"},s.m,28,42,72,12,3)
+   O.buttons(s.l,s.m,28,42,72,12,3)
   end}}}

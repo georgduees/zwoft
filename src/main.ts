@@ -283,6 +283,7 @@ const group = {
 
 const host = new Host(gpio, bluetooth, {
   mock,
+  debug: params.has('debug'),
   onDevices: renderDevices,
   onScreenshot: screenshot,
   buttons: window.pico8_buttons,
