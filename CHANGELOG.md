@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-20
+
+### Added
+- Calculated effort (src/record/effort.ts): RPE 1-10 from heart rate (share
+  of the max), 30 s power (share of FTP) and W'bal, smoothed over about
+  10 s; power and W'bal alone without a heart rate. HUD page 1 shows HR and
+  RPE (green to 4, yellow to 7, then red); the summary shows EFFORT: the
+  ride's mean RPE and its load (RPE-minutes, Foster's sRPE).
+- The max heart rate is learned: the highest 10 s mean of all rides (from a
+  sensor, kept in the browser), 185 until one is known, never below 170.
+
+### Changed
+- HUD pages: HR/RPE, AVG/NP, W'BAL/UP (KCAL left: the summary has ENERGY).
+- STATS carries RPE and load (22 bytes); the summary EFFORT card replaces
+  MAX POWER.
+
 ## [0.32.0] - 2026-12-20
 
 ### Changed

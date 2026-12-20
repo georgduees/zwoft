@@ -50,11 +50,13 @@ describe('live stats', () => {
     expect(new LiveStats().chart().every((v) => v === 0)).toBe(true);
   });
 
-  it('a payload of 19 bytes with zone shares', () => {
+  it('a payload of 22 bytes with zone shares, RPE and load', () => {
     const s = ride([...Array(50).fill(100), ...Array(50).fill(300)], 200);
     const p = s.payload();
-    expect(p).toHaveLength(19);
+    expect(p).toHaveLength(22);
     expect(p[0]! + p[1]! * 256).toBe(200);
-    expect(p.slice(13)).toEqual([50, 0, 0, 0, 0, 50]);
+    expect(p.slice(13, 19)).toEqual([50, 0, 0, 0, 0, 50]);
+    expect(p[19]).toBeGreaterThanOrEqual(1);
+    expect(p[20]! + p[21]! * 256).toBe(Math.round(s.effort.load));
   });
 });
