@@ -285,8 +285,9 @@ but on HARD the bunch is still there for the sprint; the sprinter or the puncheu
 
 ## Items
 
-Item boxes at 200, 600, 1000 and 1400 m of every lap; you get one if
-your slot is empty. Odds depend on your place (front third, middle, back):
+Item boxes at 1/8, 3/8, 5/8 and 7/8 of every lap; you get one if your
+slot is empty, and the first three times per visit a toast says what it
+does (`tacks: v = spikes behind you`). Odds depend on your place (front third, middle, back):
 
 | Item | front | middle | back | Effect |
 |---|---:|---:|---:|---|
@@ -307,7 +308,10 @@ your slot is empty. Odds depend on your place (front third, middle, back):
 
 The trainer offset is capped at ±3 %, only applies during the race,
 expires with the effect and is off with the setting **ITEM FX = OFF**.
-Fire your item with ⬇️ or the Click's Z button.
+**One action key** (⬇️ or the Click's Z) does what is due, and the screen
+shows only that one prompt: with a flat it pumps, passing a rider with a
+flat it throws your tube, else it fires your item, else BOOST from the
+pull bank. Held ½ s it pushes the rider alongside.
 
 Tacks show on their lane as a dark strip of spikes until someone rides
 over them (or 60 s). Bots wait 1–5 s before using an item, drop tacks only with someone 3–25 m

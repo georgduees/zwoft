@@ -160,9 +160,12 @@ X={
     A.text(e[2].."BTL "..e[3].."BAR",2,43,SUB)
    end
    -- flat: pump timing; passing one: tube throw
-   local rp=br[13]
+   -- one action key, one prompt: pump or
+   -- tube first, then the item, then BOOST
+   local rp,pv=br[13]
    s.tq=0
    if ph==3 and rp and (rp[1]<101 or rp[3]>0) then
+    pv=1
     local x,f=64+sin(t()*.6)*28,rp[1]<101
     tile(32,44,64,20)
     rectfill(36,55,92,59,SUB2) rectfill(57,55,71,59,GRN) rectfill(62,55,66,59,ACC)
@@ -171,7 +174,8 @@ X={
     s.tq=abs(x-64)<3 and 2 or abs(x-64)<7 and 1 or 0
    end
    if s.tw and t()%.4<.25 then A.text("TACKS! \139\145",64,56,RED,1) end
-   if rc[7]>0 then A.chip(inm[rc[7]].." V",2,99,ACC)
+   if pv then
+   elseif rc[7]>0 then A.chip(inm[rc[7]].." V",2,99,ACC)
    elseif pl and pl[1]>16 and ph==3 then A.chip("BOOST V",2,99,GRN) end
    local y=64
    for i=1,16,2 do

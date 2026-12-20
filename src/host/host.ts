@@ -81,6 +81,17 @@ const PAIRED_KEY = 'zwoft.paired';
 
 const NONE: DeviceInfo = { state: DeviceState.NONE, name: '' };
 
+/** What V (or the Click's Z) does with an item (by Item), as a toast of at most 31 characters. */
+export const ITEM_HINTS: Record<number, string> = {
+  1: 'turbo: v = 5 s +30% power',
+  2: 'tacks: v = spikes behind you',
+  3: 'shield: v = 8 s safe + repair',
+  4: 'draft: v = 6 s slipstream',
+  5: 'wind: v = headwind to leader',
+};
+/** each item's hint shows this often per visit */
+export const ITEM_HINT_TIMES = 3;
+
 export class Host {
   readonly hub = new SensorHub();
   readonly devices: Record<SensorKind, DeviceInfo> = { trainer: NONE, power: NONE, cadence: NONE, hr: NONE };
@@ -97,6 +108,7 @@ export class Host {
   /** what the race (against bots or the room) sends the cart passes here */
   private readonly raceBox: Sender = {
     send: (type, payload) => {
+      if (type === H2C.RACE) this.itemHint(payload?.[6] ?? 0);
       if (type === H2C.REPAIR) {
         this.lastRepair = payload ?? [];
         if (this.feed.active) return;
@@ -196,6 +208,18 @@ export class Host {
     buttons[0] = ((buttons[0] ?? 0) & ~this.appliedBits) | bits;
     this.appliedBits = bits;
   }
+
+  /** A new item in hand: what V does with it, the first times each (races against bots and rooms). */
+  private itemHint(item: number): void {
+    if (item && item !== this.heldItem) {
+      const seen = this.itemHints.get(item) ?? 0;
+      if (seen < ITEM_HINT_TIMES && ITEM_HINTS[item]) this.toast(ITEM_HINTS[item]!);
+      this.itemHints.set(item, seen + 1);
+    }
+    this.heldItem = item;
+  }
+  private heldItem = 0;
+  private readonly itemHints = new Map<number, number>();
 
   toast(text: string): void {
     this.mailbox.send(H2C.TOAST, encodeText(text, 31));
