@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-20
+
 ### Fixed
 - Rider names on the road no longer pile up into unreadable text: only the
   two nearest riders ahead are named, with a shadow, never on top of each
