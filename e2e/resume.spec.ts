@@ -16,7 +16,7 @@ const client = (page: Page) => page.evaluate(() => {
   return { id: c.id, status: c.status, phase: c.race?.[0] ?? 0, place: c.race?.[4] ?? 0, peers: c.peers.size };
 });
 
-test('a dropped connection mid-race reconnects into the same seat', async ({ page }) => {
+test('QUICK RACE, and a dropped connection mid-race reconnects into the same seat', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('./?mock=1');
   await page.keyboard.press('Enter');
@@ -25,7 +25,7 @@ test('a dropped connection mid-race reconnects into the same seat', async ({ pag
   await press(page, 'ArrowDown', 6); // DONE on the auto-opened device page
   await press(page, 'x');
   await press(page, 'ArrowRight', 2); // GROUP
-  await press(page, 'ArrowDown', 3); // NEW CRIT RACE
+  // QUICK RACE (the first row): the server opens a race, bots fill it
   await press(page, 'x');
   await press(page, 'ArrowDown', 6);
   await press(page, 'x'); // CONTINUE -> route

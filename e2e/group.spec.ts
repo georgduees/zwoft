@@ -23,6 +23,7 @@ test('group ride from the GROUP tab with simulated riders around you', async ({ 
   await press(page, 'z');
   await press(page, 'ArrowRight', 2); // HOME -> TRAIN -> GROUP
   await page.waitForTimeout(300);
+  await press(page, 'ArrowDown'); // past QUICK RACE
   await press(page, 'x'); // NEW PUBLIC RIDE -> devices
   await press(page, 'ArrowDown', 6);
   await press(page, 'x'); // CONTINUE -> route

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-20
+
+### Added
+- QUICK RACE (GROUP tab, first row): one press, and you race. The server
+  puts you into an open public crit race (one about to start first) or
+  opens a new one that bots fill until people come (zwoft-api 0.12.0).
+
+### Fixed
+- On group rides a short connection drop keeps your seat too; the others
+  no longer see you leave and join again (zwoft-api 0.11.1).
+- A connection that dies silently (Wi-Fi gone, no close) is noticed in
+  seconds instead of after a minute or more: the page reconnects after
+  5 s without a word from a race room, the server lets go after 8 s
+  (zwoft-api 0.12.0).
+
 ## [0.15.1] - 2026-12-20
 
 ### Fixed

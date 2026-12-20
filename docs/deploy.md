@@ -25,7 +25,8 @@ zwoft-release.timer ──┘ every 2 min             ~/bin/zwoft-deploy (forced
   `~/html`; a block between `# BEGIN zwoft` and `# END zwoft` in
   `~/html/.htaccess` sends only this host into `~/html/zwoft/`. The DNS
   wildcard `*.startlist.eu` at INWX already points to the asteroid.
-- **zwoft-api:** the systemd user service starts
+- **zwoft-api:** the systemd user service starts (with `--preserve-symlinks-main`,
+  else the module's main check fails through the symlink and it exits at once)
   `~/deploy/zwoft/current/server/zwoft-api.mjs`; its state stays in
   `~/zwoft-api/` (`strava.env`, `results.json`). The event schedule
   `public/events.json` is copied next to the server modules.

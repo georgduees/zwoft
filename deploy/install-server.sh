@@ -28,9 +28,9 @@ if [ ! -f ~/deploy/zwoft/notify.env ]; then
 fi
 
 unit=~/.config/systemd/user/zwoft-api.service
-if ! grep -q 'deploy/zwoft/current/server/zwoft-api.mjs' "$unit"; then
+if ! grep -q "preserve-symlinks-main /home/$USER/deploy/zwoft/current/server/zwoft-api.mjs" "$unit"; then
   cp "$unit" "$unit.bak-$(date +%Y%m%d)"
-  sed -i "s#^ExecStart=.*#ExecStart=/usr/bin/node /home/$USER/deploy/zwoft/current/server/zwoft-api.mjs#" "$unit"
+  sed -i "s#^ExecStart=.*#ExecStart=/usr/bin/node --preserve-symlinks-main /home/$USER/deploy/zwoft/current/server/zwoft-api.mjs#" "$unit"
   echo "zwoft-api unit now starts from deploy/zwoft/current (restart happens with the first deploy)"
   systemctl --user daemon-reload
 fi
