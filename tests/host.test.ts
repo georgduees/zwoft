@@ -140,6 +140,20 @@ describe('Host with a simulated cart', () => {
     expect(host.stats.seconds).toBe(0);
   });
 
+  it('says what an item does when you pick it up, the first three times', () => {
+    const { host, received, frames } = setup();
+    const race = (item: number) => (host as unknown as { raceBox: { send: (t: number, p: number[]) => void } }).raceBox.send(H2C.RACE, [3, 0, 1, 2, 1, 8, item, 0]);
+    const hints = () => received.filter((m) => m.type === H2C.TOAST).map((m) => decodeText(m.payload)).filter((t) => t.startsWith('tacks'));
+    for (let i = 0; i < 5; i++) {
+      race(2);
+      frames(2);
+      race(2); // still held: no second toast
+      race(0); // used
+      frames(2);
+    }
+    expect(hints()).toEqual(Array(3).fill('tacks: v = spikes behind you'));
+  });
+
   it('names the podium of the last race against bots to the summary, nothing after a plain ride', () => {
     const { host, cart, received, frames } = setup();
     cart.send(C2H.HELLO, [3]);
