@@ -66,6 +66,8 @@ X={
   -- a new effect or item: jolt + hitstop
   local rc=br[8]
   if rc then
+   -- the place for the podium (summary)
+   if rc[1]>2 then s.pl=rc[5]*256+rc[6] end
    local f=rc[8]|rc[7]<<8
    if f&~(s.lf or 0)>0 then s.sk=6 s.hs=2 end
    s.lf=f
@@ -92,10 +94,8 @@ X={
    if z<150 then
     local y,p,cx,wd=at(d,z)
     if b==0 then
-     local h=p*40
-     rectfill(cx-wd-2,y-h,cx-wd,y,SUB2)
-     rectfill(cx+wd,y-h,cx+wd+2,y,SUB2)
-     rectfill(cx-wd,y-h,cx+wd,y-h+p*6,ACC)
+     -- the gantry: roadside sprite 4
+     sspr(72,32,18,18,cx-wd-2,y-p*40,wd*2+4,p*40)
      for x=cx-wd,cx+wd,max(p*6,2) do rectfill(x,y-1,x+max(p*3,1),y,TXT) end
      -- a crowd on both sides of the line
      local cw=p*32
@@ -119,13 +119,9 @@ X={
    local l,z=tk[i+1]\64,tk[i]+(tk[i+1]&63)*256-d*1000
    if z>0 and z<60 then
     local y,p,cx,wd=at(d,z)
-    local h,c=max(1,p*5),cx+(l-1)*wd*.55
     if l==s.ln and z<40 then s.tw=true end
-    rectfill(c-wd*.27,y,c+wd*.27,y+h/2,0)
-    for x=-.24,.24,.12 do
-     local sx=c+x*wd
-     line(sx-h/2,y,sx,y-h,TXT) line(sx,y-h,sx+h/2,y,TXT)
-    end
+    -- a strip of spikes (sprite)
+    sspr(64,50,16,4,cx+(l-1)*wd*.55-wd*.27,y-p*5,wd*.54,max(2,p*8))
    end
   end
  end,
