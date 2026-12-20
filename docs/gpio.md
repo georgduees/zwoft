@@ -120,7 +120,11 @@ still need a key press, click or tap.
 Dropped links (a pod falls asleep, a strap leaves range) are reconnected by
 the host in the background without a new chooser (retries after 1, 2, 3,
 then every 5 s); meanwhile the device state is "connecting" and its held
-buttons are released. After a chooser closes the host hands the keyboard
+buttons are released. Sensors (not the Click pods) are remembered in
+localStorage (`zwoft.paired`); after a reload the host reconnects them
+through Chrome's `navigator.bluetooth.getDevices()`, once each advertises
+(at most 10 s), without a chooser. One that does not answer goes back to
+unpaired without a toast. After a chooser closes the host hands the keyboard
 focus back to the cart, because the PICO-8 player ignores input once
 something outside the canvas had focus.
 

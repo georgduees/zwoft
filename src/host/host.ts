@@ -5,7 +5,7 @@
 // tests.
 
 import {
-  openSensor, pickDevice, type BluetoothLike, type Connection, type SensorKind, type TrainerConnection,
+  inRange, openSensor, pickDevice, type BluetoothLike, type Connection, type SensorKind, type TrainerConnection,
 } from '../ble/devices';
 import { openClick, pickClick, type ClickConnection } from '../ble/zwift-click';
 import {
@@ -73,7 +73,11 @@ export interface HostOptions {
   group?: GroupOptions;
   /** simulated companions in solo rides (default on) */
   companions?: boolean;
+  /** remembers paired sensors so restore() reconnects them after a reload */
+  paired?: Pick<Storage, 'getItem' | 'setItem'>;
 }
+
+const PAIRED_KEY = 'zwoft.paired';
 
 const NONE: DeviceInfo = { state: DeviceState.NONE, name: '' };
 
@@ -199,16 +203,61 @@ export class Host {
 
   // ---- sensors ----
 
-  /** Opens the chooser for a sensor (needs a user gesture) and keeps it connected. */
-  async connect(kind: SensorKind): Promise<void> {
+  /**
+   * Reconnects the sensors paired before the last reload, without the
+   * chooser (Chrome's getDevices). Sensors out of range stay unpaired,
+   * silently: the rider pairs them by hand.
+   */
+  async restore(): Promise<void> {
+    const ids = this.paired();
+    const getDevices = this.bluetooth?.getDevices;
+    if (!getDevices || Object.keys(ids).length === 0) return;
+    let known: BluetoothDevice[];
+    try {
+      known = await getDevices.call(this.bluetooth);
+    } catch (error) {
+      this.options.log?.('getDevices failed', error);
+      return;
+    }
+    await Promise.all(SENSOR_KINDS.map(async (kind) => {
+      const device = known.find((d) => d.id === ids[kind]);
+      if (!device || this.links[kind]) return;
+      this.setDevice(kind, DeviceState.CONNECTING, device.name ?? kind, device.id);
+      if (await inRange(device)) await this.connect(kind, device);
+      else if (!this.links[kind]) this.setDevice(kind, DeviceState.NONE, '');
+    }));
+  }
+
+  private paired(): Partial<Record<SensorKind, string>> {
+    try {
+      return JSON.parse(this.options.paired?.getItem(PAIRED_KEY) ?? '{}') as Partial<Record<SensorKind, string>>;
+    } catch {
+      return {};
+    }
+  }
+
+  private remember(kind: SensorKind, id: string | undefined): void {
+    const store = this.options.paired;
+    if (!store) return;
+    const ids = this.paired();
+    if (id) ids[kind] = id;
+    else delete ids[kind];
+    store.setItem(PAIRED_KEY, JSON.stringify(ids));
+  }
+
+  /**
+   * Connects a sensor and keeps it connected. Without `known` it opens the
+   * chooser (needs a user gesture).
+   */
+  async connect(kind: SensorKind, known?: BluetoothDevice): Promise<void> {
     const bluetooth = this.bluetooth;
     if (!bluetooth) {
       this.toast('no web bluetooth here');
       return;
     }
     this.stopSensor(kind);
-    this.setDevice(kind, DeviceState.CONNECTING, '');
-    const device = await this.choose(() => pickDevice(kind, bluetooth), (state) => this.setDevice(kind, state, ''));
+    this.setDevice(kind, DeviceState.CONNECTING, known?.name ?? '');
+    const device = known ?? await this.choose(() => pickDevice(kind, bluetooth), (state) => this.setDevice(kind, state, ''));
     if (!device) return;
     const link = new Link<Connection>(
       (onDrop) => openSensor(kind, device, (data) => this.hub.push(kind, data, this.now()), onDrop),
@@ -217,6 +266,7 @@ export class Host {
           if (kind === 'trainer') this.control.reset();
           this.setDevice(kind, DeviceState.CONNECTED, connection.name, connection.deviceId);
           if (again) this.toast(`${kind} back`);
+          else this.remember(kind, device.id);
         },
         down: () => {
           this.hub.drop(kind);
@@ -230,12 +280,19 @@ export class Host {
       await link.start();
     } catch (error) {
       if (this.links[kind] === link) delete this.links[kind];
+      // a remembered sensor that does not answer: back to unpaired, no alarm
+      if (known) {
+        this.options.log?.(`reconnecting ${kind} failed`, error);
+        this.setDevice(kind, DeviceState.NONE, '');
+        return;
+      }
       this.failed(`connecting ${kind} failed`, error, `${kind} failed`, (state) => this.setDevice(kind, state, ''));
     }
   }
 
   disconnect(kind: SensorKind): void {
     this.stopSensor(kind);
+    this.remember(kind, undefined);
     this.setDevice(kind, DeviceState.NONE, '');
   }
 

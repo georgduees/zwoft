@@ -313,7 +313,8 @@ Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
 3. Grafik: Spritesheets pro Strecke/Thema aus Daten-Carts (`reload()`),
    Trikotfarben und Tretphasen für Bots, Schatten, Banner, Zuschauer,
    Parallaxe, Wetter. Erledigt: Itemboxen und Zuschauer als Sprites
-   (0.19.0). Im Renn-Cart sind 182 Tokens frei, Schritt 2 kommt zuerst.
+   (0.19.0), ferner Dunst-Bergkamm, kein Sprite-Rauschen am Horizont
+   (0.22.1). Tretphasen, Schatten, Helme je Bot waren schon da.
 4. Benutzerführung wie Zwift: erledigt sind Ersteinrichtung (YOUR RIDER,
    0.18.0), Hinweis bei Verbindungsverlust (0.18.0) und FTP aus dem
    Rampentest (0.19.0), Zusammenfassung mit FIT/STRAVA/DONE (0.22.0),
@@ -328,6 +329,6 @@ Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
 6. Zum Schluss: Tests mit echter Hardware, Upload bei Garmin Connect,
    dann 1.0.0.
 
-Noch zu prüfen: Chrome `navigator.bluetooth.getDevices()` (Wiederverbinden
-ohne Dialog); alte Adresse www.duees.de/zwoft zeigt noch 0.12.1 (GitHub
+Noch zu prüfen: Wiederverbinden nach Neuladen über `getDevices()` (0.23.0)
+mit echten Sensoren; alte Adresse www.duees.de/zwoft zeigt noch 0.12.1 (GitHub
 Pages) – umleiten oder abschalten.

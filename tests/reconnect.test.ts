@@ -107,3 +107,47 @@ describe('Host reconnects', () => {
     host.disconnectController(0);
   }, 10_000);
 });
+
+describe('Host.restore', () => {
+  const store = () => {
+    const data = new Map<string, string>();
+    return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); }, data };
+  };
+
+  it('reconnects sensors paired before a reload, without the chooser', async () => {
+    const bluetooth = createMockBluetooth();
+    const paired = store();
+    const first = new Host(new Array<number>(GPIO_SIZE).fill(0), bluetooth, { paired });
+    await first.connect('hr');
+    expect(JSON.parse(paired.data.get('zwoft.paired')!)).toEqual({ hr: 'mock-hr' });
+    bluetooth.radio.drop('mock-hr'); // the page goes away
+    // a new page: same browser grants, same storage
+    const requests = bluetooth.log.requests.length;
+    const second = new Host(new Array<number>(GPIO_SIZE).fill(0), bluetooth, { paired });
+    await second.restore();
+    expect(second.devices.hr.state).toBe(DeviceState.CONNECTED);
+    expect(second.devices.trainer.state).toBe(DeviceState.NONE);
+    expect(bluetooth.log.requests.length).toBe(requests);
+    second.disconnect('hr');
+    expect(JSON.parse(paired.data.get('zwoft.paired')!)).toEqual({});
+  });
+
+  it('leaves a remembered sensor unpaired and quiet when it does not answer', async () => {
+    const bluetooth = createMockBluetooth();
+    const paired = store();
+    paired.setItem('zwoft.paired', JSON.stringify({ hr: 'mock-hr' }));
+    await new Host(new Array<number>(GPIO_SIZE).fill(0), bluetooth, {}).connect('hr'); // grant
+    bluetooth.radio.setAvailable('mock-hr', false);
+    bluetooth.radio.drop('mock-hr');
+    const host = new Host(new Array<number>(GPIO_SIZE).fill(0), bluetooth, { paired });
+    await host.restore();
+    expect(host.devices.hr.state).toBe(DeviceState.NONE);
+  });
+
+  it('does nothing without getDevices or remembered sensors', async () => {
+    const { getDevices: _, ...bluetooth } = createMockBluetooth();
+    const host = new Host(new Array<number>(GPIO_SIZE).fill(0), bluetooth, { paired: store() });
+    await host.restore();
+    expect(host.devices.hr.state).toBe(DeviceState.NONE);
+  });
+});
