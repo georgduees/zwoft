@@ -140,6 +140,18 @@ describe('Host with a simulated cart', () => {
     expect(host.stats.seconds).toBe(0);
   });
 
+  it('names the podium of the last race against bots to the summary, nothing after a plain ride', () => {
+    const { host, cart, received, frames } = setup();
+    cart.send(C2H.HELLO, [3]);
+    frames(20);
+    expect(received.some((m) => m.type === H2C.PODIUM)).toBe(false);
+    host.crit.podium = ['MOSS', '', 'PIXIE'];
+    cart.send(C2H.HELLO, [3]);
+    frames(20);
+    const podium = received.find((m) => m.type === H2C.PODIUM);
+    expect(decodeText(podium?.payload ?? [])).toBe('moss,,pixie');
+  });
+
   it('rides the demo rider without sensors: power, cadence and heart rate for the cart', () => {
     const gpio = new Array<number>(GPIO_SIZE).fill(0);
     const host = new Host(gpio, createMockBluetooth(), {});

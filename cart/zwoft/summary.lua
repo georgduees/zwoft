@@ -44,14 +44,18 @@ ui.use{p={
    local function u(i) return p[i]+p[i+1]*256 end
    local a={rt=routes[p[1]],d=p[2],t=p[3],aw=u(6),mx=u(8),kj=u(12),el=u(14),
     zt={unpack(p,19)},rw={},rh={}}
-   -- a race: the podium comes first
+   -- a race: the podium comes first, with a
+   -- fanfare when you are on it (sound on)
    s.pl,s.fd=p[5]\256,p[5]%256
+   if s.pl>0 and s.pl<4 and ui.get"music"==1 then sfx(0) end
    -- the charts: 64 power (/4) + 64 hr bytes
    -- from the host (H2C.CHART)
    function br.h(t,b)
     if t==19 then
      for i=1,64 do a.rw[i]=b[i]*4 a.rh[i]=b[i+64] end
     end
+    -- 20: the podium's names (a race)
+    if t==20 then a.nm=split(txt(b,1),",",false) end
    end
    -- ramp test: ftp suggestion (5 w steps)
    s.nf=p[4]>0 and mid(50,flr(p[4]*.75/5+.5)*5,600)
@@ -115,7 +119,7 @@ ui.use{p={
      pal(9,me and split"9,12,8,11,10,14,7"[ui.get"jer"+1] or split"12,8,11"[q])
      spr(32,x+8,84-h-(me and abs(sin(t()))*6 or 0),2,2)
      pal(9,9)
-     if me then A.text("YOU",x+16,72-h,YEL,1) end
+     A.text(me and "YOU" or (r.nm or {})[q] or "",x+16,72-h,me and YEL or SUB2,1)
     end
     A.text("P"..s.pl.." OF "..s.fd,64,106,s.pl<4 and YEL or TXT,1)
     A.text("\142/\151 CONTINUE",64,118,SUB,1)

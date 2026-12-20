@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-20
+
+### Added
+- The podium names the bots on the steps (H2C.PODIUM 0x14 from the host)
+  and a short fanfare plays when you are on it (sound on).
+
 ## [0.26.0] - 2026-12-20
 
 ### Added

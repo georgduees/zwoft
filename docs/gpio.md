@@ -102,6 +102,7 @@ after a user gesture. Keyboard keys count, gamepad buttons do not.
 | 17 | DEBUG | 1 = print CPU load (`stat(1)` in %) and Lua memory (`stat(0)` in KB) bottom left | after HELLO when the page has `?debug=1` |
 | 18 | STATS | avg, max, NP, kJ, climb m (u16 LE each), W'bal %, best minute (u16), 6 zone shares % | once a ridden second (ride and race cart); reset by HELLO of either |
 | 19 | CHART | 64 × watts / 4, then 64 × heart rate (0 = none): the ride in 64 means | to the summary cart after its HELLO |
+| 20 | PODIUM | text: the names of the top three of the last race against bots, comma separated, empty for you | to the summary cart after its HELLO |
 | 15 | TRACK | route (0 = the cup is over: the cart ends the ride) | a cup's next race; the race cart changes the road |
 
 ## Controllers (Zwift Click)
