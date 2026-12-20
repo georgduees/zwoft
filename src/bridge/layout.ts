@@ -89,7 +89,7 @@ export const C2H = {
   CONNECT: 0x02, // [kind]  opens the browser device chooser (kind 4 = controller)
   DISCONNECT: 0x03, // [kind]
   SCREENSHOT: 0x04, // []  save the current frame as PNG
-  PROFILE: 0x05, // [riderKg, heightCm - 100, bikeKg, difficultyPct, ftpW / 5, snapshot, companions, ...ride title text]
+  PROFILE: 0x05, // [riderKg, heightCm - 100, bikeKg, difficultyPct, ftpW / 5, snapshot, companions, route, ...ride title text]
   EXPORT: 0x06, // [format]  0 = TCX, 1 = FIT: download the last finished ride
   ROOM: 0x07, // [RoomAction.JOIN, route, public, jersey, ...code] | [LEAVE] | [LOBBY]
   CRIT: 0x08, // [CritAction.START or CUP, itemFx 0/1, real 0/1, bot level 0-2] | [USE] | [STOP] | [FX, itemFx 0/1] | [PUMP, q] | [THROW, q] | [EAT, 0 bottle / 1 bar]

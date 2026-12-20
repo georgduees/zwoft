@@ -34,20 +34,43 @@ describe('TrainerControl', () => {
     gradePct: 0, trainerMode: TrainerMode.SIM, targetPowerW: 0, scene: Scene.RIDING, gear: 0, ...over,
   });
 
+  const grade = (gradePct: number, windMps = 0, crr = 0.004) => ({ kind: 'grade', gradePct, crr, windMps });
+
   it('sends grade changes at most once per second and skips tiny changes', () => {
     const c = new TrainerControl();
-    expect(c.next(ride({ gradePct: 3.04 }), 0)).toEqual({ kind: 'grade', gradePct: 3 });
-    expect(c.next(ride({ gradePct: 5 }), 500)).toBeNull();
+    expect(c.next(ride({ gradePct: 3.04 }), 0)).toEqual(grade(3));
+    expect(c.next(ride({ gradePct: 4 }), 500)).toBeNull();
     expect(c.next(ride({ gradePct: 3.1 }), 1500)).toBeNull();
-    expect(c.next(ride({ gradePct: 5 }), 1500)).toEqual({ kind: 'grade', gradePct: 5 });
-    expect(c.next(ride({ gradePct: 5 }), 1500 + KEEPALIVE_MS)).toEqual({ kind: 'grade', gradePct: 5 });
+    expect(c.next(ride({ gradePct: 4 }), 1500)).toEqual(grade(4));
+    expect(c.next(ride({ gradePct: 4 }), 1500 + KEEPALIVE_MS)).toEqual(grade(4));
+  });
+
+  it('ramps a sudden grade change in, at most 1.5 % a command', () => {
+    const c = new TrainerControl();
+    expect(c.next(ride({ gradePct: 0 }), 0)).toEqual(grade(0));
+    expect(c.next(ride({ gradePct: 8 }), 1000)).toEqual(grade(1.5));
+    expect(c.next(ride({ gradePct: 8 }), 2000)).toEqual(grade(3));
+    expect(c.next(ride({ gradePct: -2 }), 3000)).toEqual(grade(1.5));
+  });
+
+  it("sends the route's surface and wind, scaled like the grade", () => {
+    const c = new TrainerControl();
+    c.difficultyPct = 50;
+    c.crr = 0.007;
+    c.windMps = 4;
+    expect(c.next(ride({ gradePct: 2 }), 0)).toEqual(grade(1, 2, 0.007));
+    c.windMps = 4.4;
+    expect(c.next(ride({ gradePct: 2 }), 1500)).toBeNull(); // 0.2 m/s more for the trainer
+    c.windMps = -2;
+    expect(c.next(ride({ gradePct: 2 }), 3000)).toEqual(grade(1, -1, 0.007));
+    expect(c.next(ride({ scene: Scene.PAUSED }), 5000)).toEqual(grade(0));
   });
 
   it('switches to ERG target power and back to a flat road when paused', () => {
     const c = new TrainerControl();
     expect(c.next(ride({ trainerMode: TrainerMode.ERG, targetPowerW: 250 }), 0)).toEqual({ kind: 'power', watts: 250 });
     expect(c.next(ride({ trainerMode: TrainerMode.ERG, targetPowerW: 251 }), 2000)).toBeNull();
-    expect(c.next(ride({ scene: Scene.PAUSED, gradePct: 4 }), 3000)).toEqual({ kind: 'grade', gradePct: 0 });
+    expect(c.next(ride({ scene: Scene.PAUSED, gradePct: 4 }), 3000)).toEqual(grade(0));
     expect(c.next(ride({ scene: Scene.PAUSED }), 20_000)).toBeNull();
   });
 });
@@ -135,6 +158,21 @@ describe('Host with a simulated cart', () => {
     gpio[PIN.SCENE] = Scene.MENU;
     host.tick(10_000);
     expect(gpio[PIN.HEART_RATE]).toBe(0);
+  });
+
+  it("rides the route's surface and wind (PROFILE), and calm races", () => {
+    const { gpio, host, cart, frames } = setup();
+    cart.send(C2H.PROFILE, [75, 78, 8, 50, 50, 0, 0, 7]); // QUARRY HILL: gravel
+    frames(10);
+    gpio[PIN.SCENE] = Scene.RIDING;
+    gpio[PIN.DISTANCE + 1] = 0x40; // 0.25 km
+    frames(5);
+    expect(host.control.crr).toBe(0.007);
+    expect(Math.abs(host.control.windMps)).toBeGreaterThan(0);
+    cart.send(C2H.CRIT, [1, 1, 0, 1]); // a race against bots
+    frames(10);
+    expect(host.control.windMps).toBe(0);
+    expect(host.control.crr).toBe(0.004);
   });
 
   it('answers HELLO and connects a sensor on request', async () => {

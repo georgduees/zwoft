@@ -21,6 +21,7 @@ import { gearRatio } from './gears';
 import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride';
 import { LiveStats } from '../record/live-stats';
 import { DemoRider } from './demo-rider';
+import { routeEnv, windAt } from '../physics/route-env';
 import { Recorder, SNAP_EVERY_S } from '../record/recorder';
 import { GroupRide, readDistanceM, type GroupOptions } from './group';
 import { FeedZone } from './feed';
@@ -98,7 +99,8 @@ export class Host {
       this.mailbox.send(type, payload);
     },
   };
-  private readonly control = new TrainerControl();
+  /** what the trainer gets (grade, surface, wind); readable for tests and the debug page */
+  readonly control = new TrainerControl();
   private readonly now: () => number;
   private appliedBits = 0;
   readonly physics = new RidePhysics();
@@ -112,6 +114,10 @@ export class Host {
   /** fills in power, cadence and heart rate no sensor delivers while riding */
   readonly demo = new DemoRider();
   private demoAt: number | null = null;
+  /** the route ridden (PROFILE), for its surface and wind */
+  private route = 0;
+  /** wind direction last announced: 1 head, -1 tail, 0 none */
+  private windSign = 0;
   readonly group: GroupRide | null;
   readonly companions: Companions;
   readonly crit: CritSession;
@@ -416,14 +422,16 @@ export class Host {
         else if (payload[0] === CritAction.FX) this.itemFx = payload[1] !== 0;
         break;
       case C2H.PROFILE: {
-        const [kg, cm, bike, difficulty, ftp, snap, companions] = payload;
+        const [kg, cm, bike, difficulty, ftp, snap, companions, route] = payload;
+        this.route = route ?? 0;
+        this.windSign = 0;
         if (kg && cm !== undefined && bike && difficulty !== undefined) {
           this.setProfile({ riderKg: kg, heightCm: cm + 100, bikeKg: bike, difficultyPct: difficulty, ftpW: ftp ? ftp * 5 : this.profile.ftpW });
         }
         if (this.recorder) this.recorder.snapEveryS = SNAP_EVERY_S[snap ?? 0] ?? 0;
         this.companionsOn = companions !== 0;
         if (!this.companionsOn) this.companions.stop();
-        this.recorder?.setTitle(decodeText(payload.slice(7)).toUpperCase().trim());
+        this.recorder?.setTitle(decodeText(payload.slice(8)).toUpperCase().trim());
         break;
       }
       case C2H.EXPORT: {
@@ -475,6 +483,7 @@ export class Host {
       // CRIT countdown: everybody stands on the line; a flat: you stand and fix it
       this.physics.stop();
     } else {
+      this.stepWeather();
       const cadence = this.hub.current('cadenceRpm', now);
       const power = this.hub.current('powerW', now);
       if (power === undefined && cadence !== undefined && state.gear) {
@@ -490,7 +499,7 @@ export class Host {
           // CRIT fairness ARCADE: power relative to your FTP, reference body, item effects
           this.physics.step(racePower(watts, this.profile) * fxPower(this.raceFx), state.gradePct, dt, RACE_PROFILE(this.profile), this.draft);
         } else {
-          this.physics.step(watts, state.gradePct, dt, this.profile, this.draft);
+          this.physics.step(watts, state.gradePct, dt, this.profile, this.draft, this.control.crr, this.control.windMps);
         }
       }
     }
@@ -535,6 +544,22 @@ export class Host {
       }, this.profile);
       if (recorder.last !== finished) this.toast('ride saved: up = export fit');
     }
+  }
+
+  /**
+   * The route's surface and wind for the physics and the trainer, solo and
+   * in group rides (race bots ride without them); a toast when a long head-
+   * or tailwind section starts.
+   */
+  private stepWeather(): void {
+    const racing = !!this.racePhase || this.crit.active;
+    const env = routeEnv(racing ? 0 : this.route);
+    const wind = racing ? 0 : windAt(this.route, readDistanceM(this.gpio));
+    this.control.crr = env.crr;
+    this.control.windMps = wind;
+    const sign = Math.abs(wind) >= Math.max(2, env.windMps * 0.7) ? Math.sign(wind) : 0;
+    if (sign && sign !== this.windSign) this.toast(sign > 0 ? `headwind ${Math.round(wind * 3.6)} km/h` : `tailwind ${Math.round(-wind * 3.6)} km/h`);
+    if (sign) this.windSign = sign;
   }
 
   /** The sensors for the cart; while riding, the demo rider fills the gaps. */
@@ -622,7 +647,7 @@ export class Host {
     if (!trainer) return;
     const command = this.control.next(readRideState(this.gpio), now);
     if (!command) return;
-    const sent = command.kind === 'power' ? trainer.setTargetPower(command.watts) : trainer.setGrade(command.gradePct);
+    const sent = command.kind === 'power' ? trainer.setTargetPower(command.watts) : trainer.setGrade(command.gradePct, command.crr, command.windMps);
     sent.catch((error: unknown) => this.options.log?.('trainer command failed', error));
   }
 }
