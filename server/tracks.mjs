@@ -17,12 +17,21 @@ export const TRACKS = [
   { name: 'PIXEL PARK LOOP', km: 12.3, a: 1, f: 0.9 },
   { name: 'HARBOR FLATS', km: 20, a: 0.25, f: 0.5 },
   { name: 'SUMMIT STEPS', km: 6.5, a: 2.2, f: 0.35 },
-  { name: 'CRIT CIRCUIT', km: 1.6, a: 0.6, f: 2, crit: crit(1.6, 3) },
-  // the cup's other circuits: flat by the lake, rolling in the forest,
-  // steep at the quarry
-  { name: 'LAKESIDE LOOP', km: 1.2, a: 0.2, f: 1, crit: crit(1.2, 4) },
-  { name: 'FOREST RING', km: 2, a: 0.7, f: 1.5, crit: crit(2, 3) },
-  { name: 'QUARRY HILL', km: 1.4, a: 1.2, f: 1, crit: crit(1.4, 3) },
+  // the circuits: short laps, races of 2.4-3.2 km (about 5 minutes); max
+  // grade by the cup they belong to (cup.mjs CUPS): flat up to 2 %,
+  // rolling 3-4.5 %, hills up to about 6.5 %
+  { name: 'CRIT CIRCUIT', km: 1.6, a: 0.6, f: 2, crit: crit(1.6, 2) },
+  { name: 'LAKESIDE LOOP', km: 1.2, a: 0.2, f: 1, crit: crit(1.2, 2) },
+  { name: 'FOREST RING', km: 1.3, a: 0.56, f: 2, crit: crit(1.3, 2) },
+  { name: 'QUARRY HILL', km: 1.1, a: 1, f: 1, crit: crit(1.1, 2) },
+  { name: 'CANAL RING', km: 1.3, a: 0.2, f: 2, crit: crit(1.3, 2) },
+  { name: 'AIRFIELD LOOP', km: 1.4, a: 0.3, f: 1, crit: crit(1.4, 2) },
+  { name: 'BEACH ROAD', km: 0.9, a: 0.4, f: 1, crit: crit(0.9, 3) },
+  { name: 'VINEYARD LANES', km: 1.3, a: 0.35, f: 2, crit: crit(1.3, 2) },
+  { name: 'RIVER BEND', km: 1.2, a: 0.25, f: 3, crit: crit(1.2, 2) },
+  { name: 'PARK HILLS', km: 0.8, a: 0.7, f: 1, crit: crit(0.8, 3) },
+  { name: 'MILL ROAD', km: 1.25, a: 0.45, f: 2, crit: crit(1.25, 2) },
+  { name: 'CASTLE CLIMB', km: 1, a: 0.9, f: 1, crit: crit(1, 2) },
 ];
 
 /** Track by the cart's 1-based number. */

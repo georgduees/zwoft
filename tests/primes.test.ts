@@ -27,7 +27,7 @@ describe('primes', () => {
   });
 
   it('the first three across score 5, 3, 1; the leader is named', () => {
-    const race = new CritRace({ seed: 1 });
+    const race = new CritRace({ seed: 1, laps: 3 });
     for (const id of [1, 2, 3, 4]) race.join(id, { name: `R${id}` });
     let t = 0;
     race.tick((t += CRIT.warmupS), at([]));
@@ -98,12 +98,12 @@ describe('primes in rooms', () => {
     anna.say({ type: MsgType.JOIN, code: 'PRMZZ', route: 4, jersey: 0, public: false, name: 'ANNA' });
     const phase = () => (anna.got.filter((m) => m.type === MsgType.RACE).at(-1) as { race: number[] } | undefined)?.race[0];
     let m = 0;
-    for (let i = 0; i < 5 * 120 && !anna.got.some((x) => x.type === MsgType.PRIME && x.id === 1); i++) {
+    for (let i = 0; i < 5 * 120 && !anna.got.some((x) => x.type === MsgType.PRIME && x.id === 1 && x.prime === 'sprint'); i++) {
       now += 200;
       if (phase() === Phase.RACE) m += 30; // Anna is very fast
       anna.say({ type: MsgType.STATE, state: { distanceM: m, speedKmh: 40, powerW: 300, heartRate: 150, cadenceRpm: 90, wattsPerKg: 4, flags: 0 } });
       rooms.tick();
     }
-    expect(anna.got.find((x) => x.type === MsgType.PRIME && x.id === 1)).toEqual({ type: MsgType.PRIME, prime: 'sprint', id: 1, place: 1, points: 5 });
+    expect(anna.got.find((x) => x.type === MsgType.PRIME && x.id === 1 && x.prime === 'sprint')).toEqual({ type: MsgType.PRIME, prime: 'sprint', id: 1, place: 1, points: 5 });
   });
 });

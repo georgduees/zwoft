@@ -47,7 +47,9 @@ X={
   -- against bots: start the race (1) or
   -- the cup (2); a race room: just the
   -- item fx setting
-  br.send(8,{({1,8})[tonum(s.ar[5])] or 4,ui.get"ifx",ui.get"fair",ui.get"blv"})
+  -- (crit 1: the race, 2-4: cup 1-3)
+  local c=tonum(s.ar[5]) or 0
+  br.send(8,{c==1 and 1 or c>1 and 8 or 4,ui.get"ifx",ui.get"fair",ui.get"blv",c-2})
  end,
  update=function(s)
   -- the cup's next track: a new road; 0:

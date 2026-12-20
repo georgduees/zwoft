@@ -20,7 +20,7 @@ describe('feed zone', () => {
 
   it('opens once a lap from the second; a press grabs, passing by misses', () => {
     const f = new FeedZone();
-    const route = CRIT_TRACKS[0]!;
+    const route = 10; // BEACH ROAD: 3 laps
     const lapM = trackOf(route)!.km * 1000;
     const at = feedZoneM(trackOf(route)!);
     // lap 1: nothing

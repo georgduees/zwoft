@@ -94,9 +94,12 @@ local function glist(s)
  -- crit against bots on the circuit
  add(l,{"CRIT VS BOTS","8 RIDERS",0,nil,4,1})
  add(l,{"NEW CRIT RACE","PUBLIC",1,nil,4})
- -- the cup: the crit tracks in a row, from
- -- the circuit on (crit 2)
- add(l,{"CUP VS BOTS","4 RACES",0,nil,4,2})
+ -- the cups: 4 circuits each, about 20
+ -- min, harder from cup to cup (crit 2-4,
+ -- the first circuit; server cup.mjs CUPS)
+ for i,c in ipairs(split"FLAT CUP,ROLLING CUP,HILL CUP") do
+  add(l,{c,split"MAX 2%,MAX 5%,MAX 7%"[i],0,nil,split"5,11,15"[i],i+1})
+ end
  -- a cup race room (flags: 1 public + 8 cup)
  add(l,{"NEW CUP RACE","PUBLIC",9,nil,4})
  -- scheduled events: join from 30 min before
@@ -278,7 +281,7 @@ ui.use{p={
    end
   end,
   draw=function(s)
-   T.screen(Z.gc and "ROOM #"..Z.gc or Z.cr==2 and "CUP VS BOTS" or Z.cr and "CRIT VS BOTS" or "CHOOSE ROUTE",1,"O BACK")
+   T.screen(Z.gc and "ROOM #"..Z.gc or Z.cr and Z.cr>1 and split"FLAT CUP,ROLLING CUP,HILL CUP"[Z.cr-1] or Z.cr and "CRIT VS BOTS" or "CHOOSE ROUTE",1,"O BACK")
    -- 4 rows fit: scroll with the selection;
    -- crit tracks (races) with a bolt
    local o=mid(0,Z.rs-4,#routes-4)

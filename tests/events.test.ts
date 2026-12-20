@@ -123,7 +123,7 @@ describe('event rooms on the server', async () => {
     expect(rec.riders).toHaveLength(8);
     const anna = rec.riders.find((r) => r.name === 'ANNA')!;
     expect(anna.bot).toBe(false);
-    expect(anna.timeS).toBeGreaterThan(300);
+    expect(anna.timeS).toBeGreaterThan(200); // a race of about 3 km
   });
 
   it('a code outside its window is an ordinary room', () => {

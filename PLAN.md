@@ -329,6 +329,9 @@ Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
    Bremsen in Kurven und auf Abfahrten (Zwift bremst auch nicht, der Host
    kennt die Kurven nicht, auf dem Trainer fühlte es sich wie Tempoverlust
    ohne Grund an).
+5b. Cups wie im Kart-Racer (Wunsch 20.12.2026): drei Cups mit je vier
+   Rundkursen, Rennen etwa 5 Minuten, Cup 20-25 Minuten, flach / wellig /
+   hügelig mit höchstens 2 / 4,5 / 6,5 % (0.29.0).
 6. Zum Schluss: Tests mit echter Hardware, Upload bei Garmin Connect,
    dann 1.0.0.
 
