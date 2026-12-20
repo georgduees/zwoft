@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-20
+
 ### Fixed
 - A ride finished in its first second (or without the browser) no longer
   shows and saves the summary's demo ride (2.5 km, 15 min) as yours.
