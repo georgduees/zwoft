@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- First start, like Zwift's onboarding: a YOUR RIDER page (weight,
+  height, FTP, jersey, unit) comes before the devices page. O skips it;
+  it shows once (cart save slot 62), and not for riders who already set
+  their weight or FTP.
 - While a sensor or the room reconnects during a ride, a red banner says
   so (`TRAINER: CONNECTING...`) until it is back, instead of a 2 s toast.
 

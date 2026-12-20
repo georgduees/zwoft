@@ -138,6 +138,10 @@ ui.use{p={
    -- first boot of a visit with nothing paired: devices first
    if br.first then
     br.first=false
+    -- the very first start (weight and ftp still
+    -- default, slot 62 the done flag): rider profile
+    -- first, then devices, like zwift's onboarding
+    if dget(62)==0 and ftp()==250 and ui.get"kg"==75 then ui.open("profile",not br.has(79)) return end
     if not br.has(79) then ui.open("pairing",1) return end
    end
    if btnp(0) then Z.tab=(Z.tab-2)%4+1 end
@@ -178,6 +182,32 @@ ui.use{p={
   draw=function(s)
    T.tabs("ZWOFTER","LV"..lvl(),xpf(),tbs,Z.tab)
    tabs[Z.tab](s)
+  end},
+ profile={
+  -- a: the devices page follows
+  init=function(s,a) s.m=ui.menu(6) s.pa=a s.k=split"kg,cm,ftp,jer,unit" end,
+  update=function(s)
+   ui.nav(s.m)
+   local k=s.k[s.m.s]
+   if k then
+    local d,v=ui.cd[k],ui.get(k)
+    if btnp(0) then ui.set(k,max(d[4],v-d[6])) end
+    if btnp(1) then ui.set(k,min(d[5],v+d[6])) end
+   end
+   -- o anywhere skips, x on continue
+   if btnp(4) or btnp(5) and not k then
+    dset(62,1) ui.back()
+    if s.pa then ui.open("pairing",1) end
+   end
+  end,
+  draw=function(s)
+   T.screen("YOUR RIDER",1,"\139\145 CHANGE  X CONTINUE")
+   A.text("WEIGHT AND FTP SET YOUR SPEED",64,16,SUB,1)
+   for i,k in ipairs(s.k) do
+    local d=ui.cd[k]
+    M.row(3,12+i*13,122,11,s.m.s==i,d[9],d[2],"< "..ui.lbl(k).." >",ACC)
+   end
+   M.button("CONTINUE",3,94,122,14,s.m.s==6,"bolt")
   end},
  pairing={
   -- a: opened automatically, continue returns home

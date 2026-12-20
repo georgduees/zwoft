@@ -30,6 +30,7 @@ test('ride the hourly crit event and find its result', async ({ browser }) => {
   await a.locator('#zw-go').click();
   await expect.poll(() => pin(a, 2), { timeout: 30_000 }).toBe(1);
   await a.waitForTimeout(800);
+  await press(a, 'z'); // skip the rider profile of the very first start
   await press(a, 'z'); // devices page opened on the first visit
   await press(a, 'ArrowRight', 2); // GROUP
   await a.waitForTimeout(2000); // the events arrive with the lobby
