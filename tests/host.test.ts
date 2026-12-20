@@ -94,6 +94,24 @@ describe('Host with a simulated cart', () => {
     }
   });
 
+  it('sends the ride numbers once a ridden second, fresh for every ride', () => {
+    const { gpio, host, cart, received, frames } = setup();
+    cart.send(C2H.HELLO, [2]);
+    frames(4);
+    gpio[PIN.SCENE] = Scene.RIDING;
+    gpio[PIN.RIDER_POWER] = 200;
+    frames(200); // 3.2 s
+    const stats = received.filter((m) => m.type === H2C.STATS);
+    expect(stats.length).toBe(3);
+    expect(stats.at(-1)?.payload.slice(0, 2)).toEqual([200, 0]);
+    gpio[PIN.SCENE] = Scene.PAUSED;
+    frames(200);
+    expect(received.filter((m) => m.type === H2C.STATS).length).toBe(3);
+    cart.send(C2H.HELLO, [4]);
+    frames(4);
+    expect(host.stats.seconds).toBe(0);
+  });
+
   it('answers HELLO and connects a sensor on request', async () => {
     const { gpio, host, cart, received, frames } = setup();
     expect(gpio[PIN.VERSION]).toBe(1);
