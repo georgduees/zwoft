@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-20
+
+### Changed
+- The race HUD text comes from the browser (H2C.HUD 0x15,
+  src/host/racehud.ts): place, lap or countdown, bottles and bars, the
+  effects and the action chip; the race cart only draws the lines. 195
+  tokens free in the race cart (was 127).
+
 ## [0.31.1] - 2026-12-20
 
 ### Changed

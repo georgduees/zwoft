@@ -2,11 +2,6 @@
 -- race rooms on the engine (zwoft/engine.lua).
 -- the host referees; this cart shows the
 -- race, the panels and the timing games.
--- crit: items, effects {bit,text,colour}
-local inm=split"TURBO,TACKS,SHIELD,DRAFT,WIND"
--- (effect bit 2^n: text, colour role acc 9,
--- red 8, blu 12, grn 11, sub2 6)
-local fxn=split"TURBO!,9,FLAT!,8,SHIELD,12,DRAFT!,11,HEADWIND,6,BOOST!,11,PUSHING,6,PUSHED!,11"
 
 -- race messages, kept as br[type]: 8 race
 -- {phase,left,lap,
@@ -15,10 +10,20 @@ local fxn=split"TURBO!,9,FLAT!,8,SHIELD,12,DRAFT!,11,HEADWIND,6,BOOST!,11,PUSHIN
 -- (255 none),tubes,can throw; 2 feed zone}, 14 panel {top
 -- y,lines; '*' first = highlight}, 15 track
 -- {route; 0 = the cup is over}, 16 energy
--- {%,bottles,bars,flags: 1 cracked}
+-- {%,bottles,bars,flags: 1 cracked}, 21 hud:
+-- the host's text (src/host/racehud.ts),
+-- blocks tile|effects|chip
 function br.h(t,b)
  br[t]=b
  if t==14 then br.pn=#b>0 and {b[1],split(txt(b,2),"\n",false)} end
+ if t==21 then br.hu=split(txt(b,1),"|",false) end
+end
+-- hud lines from x,y down, 7 px apart; the
+-- first character is the colour (48+n)
+local function ls(t,x,y,a)
+ for l in all(split(t,"\n",false)) do
+  if #l>0 then A.text(sub(l,2),x,y,ord(l)-48,a) y+=7 end
+ end
 end
 
 -- a button tapped (1, on release) or held
@@ -130,18 +135,9 @@ X={
  -- place + lap (or warm-up), countdown, pull
  -- bank, timing games, item, effects; panels
  draw=function(s)
-  local rc=br[8]
+  local rc,h,pv=br[8],br.hu
   if rc then
    local ph,l=rc[1],rc[2]
-   -- third line in the race: bottles and bars
-   tile(0,27,40,ph==3 and 23 or 16)
-   if ph>2 then
-    A.text("P"..rc[5].."/"..rc[6],2,29,ACC)
-    A.text("LAP "..rc[3].."/"..rc[4],2,36)
-   else
-    A.text(ph==1 and "WARM-UP" or "START",2,29,SUB)
-    A.text(l>200 and l-200 .."M" or l.."S",2,36)
-   end
    if ph==2 then A.big(l,64,70,ACC) end
    -- race kit in one panel bottom left (tow,
    -- kit, pull and energy bars, item chip)
@@ -152,17 +148,13 @@ X={
     bar(94,pl[1],GRN)
     if pl[2]>0 then A.text("TOW "..pl[2],2,87,GRN) end
    end
-   -- energy (red: cracked), bottles B and
-   -- bars (food) F
+   -- energy (red: cracked)
    local e=br[16]
-   if ph==3 and e then
-    bar(97,e[1],e[4]&1>0 and RED or YEL)
-    A.text(e[2].."BTL "..e[3].."BAR",2,43,SUB)
-   end
+   if ph==3 and e then bar(97,e[1],e[4]&1>0 and RED or YEL) end
    -- flat: pump timing; passing one: tube throw
    -- one action key, one prompt: pump or
    -- tube first, then the item, then BOOST
-   local rp,pv=br[13]
+   local rp=br[13]
    s.tq=0
    if ph==3 and rp and (rp[1]<101 or rp[3]>0) then
     pv=1
@@ -174,13 +166,14 @@ X={
     s.tq=abs(x-64)<3 and 2 or abs(x-64)<7 and 1 or 0
    end
    if s.tw and t()%.4<.25 then A.text("TACKS! \139\145",64,56,RED,1) end
-   if pv then
-   elseif rc[7]>0 then A.chip(inm[rc[7]].." V",2,99,ACC)
-   elseif pl and pl[1]>16 and ph==3 then A.chip("BOOST V",2,99,GRN) end
-   local y=64
-   for i=1,16,2 do
-    if rc[8]&2^(i\2)>0 then A.text(fxn[i],64,y,fxn[i+1],1) y+=7 end
-   end
+  end
+  -- the host's text: place, lap or count-
+  -- down (+ kit), effects, the action chip
+  -- (not while the pump or tube asks)
+  if h then
+   tile(0,27,40,#split(h[1],"\n")*7+2)
+   ls(h[1],2,29) ls(h[2],64,64,1)
+   if not pv and #h[3]>0 then A.chip(sub(h[3],2),2,99,ord(h[3])-48) end
   end
   -- a text panel from the host (results,
   -- standings): '*' first = highlight
