@@ -17,7 +17,7 @@ export interface RiderState {
   flags: number;
 }
 export type NetMessage =
-  | { type: 1; version?: number; code: string; route: number; jersey: number; public: boolean; real?: boolean; watch?: boolean; cup?: boolean; resume?: boolean; name: string }
+  | { type: 1; version?: number; code: string; route: number; jersey: number; public: boolean; real?: boolean; watch?: boolean; cup?: boolean; resume?: boolean; quick?: boolean; name: string }
   | { type: 2; state: RiderState }
   | { type: 3 }
   | { type: 4; action?: number; q?: number }

@@ -18,6 +18,8 @@ export interface JoinRequest {
   real?: boolean;
   /** spectator: see the room without riding in it */
   watch?: boolean;
+  /** a public crit race to ride now: the server picks the room (`code` opens a new one) */
+  quick?: boolean;
   /** reconnecting after a drop: the server gives back your seat (same id, still in the race) */
   resume?: boolean;
   /** CRIT room you open: race the cup */
@@ -37,6 +39,8 @@ export interface Peer {
 }
 
 export const RETRY_MS = [1000, 2000, 5000, 10000];
+/** a CRIT room sends the race state every second: this long (ms) without a word, the connection is dead */
+export const SILENT_MS = 5000;
 /** how far a peer's position is extrapolated without news */
 export const EXTRAPOLATE_MAX_MS = 2000;
 
@@ -81,6 +85,8 @@ export class RoomClient {
   /** this request was welcomed once: reconnects resume */
   private joined = false;
   private attempt = 0;
+  /** when the server was last heard */
+  private heard = 0;
   private retry: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -121,7 +127,15 @@ export class RoomClient {
   }
 
   sendState(state: RiderState): void {
-    if (this.status === NetStatus.JOINED) this.transport?.send(encode({ type: MsgType.STATE, state }));
+    const t = this.transport;
+    if (this.status !== NetStatus.JOINED || !t) return;
+    // a race room gone quiet: the network died without a close; reconnect now (and resume)
+    if (this.race && this.now() - this.heard > SILENT_MS) {
+      t.close();
+      t.onclose();
+      return;
+    }
+    t.send(encode({ type: MsgType.STATE, state }));
   }
 
   /** A peer's distance now, extrapolated from its last state and speed. */
@@ -156,11 +170,14 @@ export class RoomClient {
   }
 
   private receive(bytes: Uint8Array): void {
+    this.heard = this.now();
     const msg = decode(bytes);
     if (!msg) return;
     switch (msg.type) {
       case MsgType.WELCOME:
         this.joined = true;
+        // reconnects go back to the room we got (QUICK: the one the server picked)
+        if (this.request) this.request = { ...this.request, code: msg.code, quick: false };
         this.id = msg.id;
         this.route = msg.route;
         this.code = msg.code;

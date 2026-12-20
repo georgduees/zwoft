@@ -208,7 +208,7 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
   await press(page, 'ArrowDown', 6); // DONE on the auto-opened device page
   await press(page, 'x');
   await press(page, 'ArrowRight', 2); // GROUP tab
-  await press(page, 'ArrowDown', 2); // CRIT VS BOTS
+  await press(page, 'ArrowDown', 3); // CRIT VS BOTS
   await press(page, 'x');
   await press(page, 'ArrowDown', 6);
   await press(page, 'x'); // CONTINUE -> route (locked to the circuit)
@@ -279,7 +279,7 @@ test('a CRIT race room: the server fills the field with bots', async ({ page }) 
   await press(page, 'ArrowDown', 6);
   await press(page, 'x');
   await press(page, 'ArrowRight', 2); // GROUP tab
-  await press(page, 'ArrowDown', 3); // NEW CRIT RACE
+  await press(page, 'ArrowDown', 4); // NEW CRIT RACE
   await press(page, 'x');
   await press(page, 'ArrowDown', 6);
   await press(page, 'x');

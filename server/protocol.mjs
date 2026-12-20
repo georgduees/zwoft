@@ -7,7 +7,9 @@
 //              flags u8 (bit 0 public, bit 1 CRIT fairness REAL, bit 3 CUP
 //              (a crit room races the cup); a new room takes them from its
 //              first rider; bit 2 WATCH: a spectator, the room must exist;
-//              bit 4 RESUME: the same page reconnecting, gets its seat back),
+//              bit 4 RESUME: the same page reconnecting, gets its seat back;
+//              bit 5 QUICK: a public crit race to ride now, the server picks
+//              the room (the code is used only when it opens a new one)),
 //              name ASCII (rest, <= 8)
 //   STATE 0x02 STATE_BODY
 //   LEAVE 0x03
@@ -102,7 +104,7 @@ export function encode(msg) {
   switch (msg.type) {
     case MsgType.JOIN: {
       const name = enc.encode(cleanName(msg.name));
-      return Uint8Array.from([MsgType.JOIN, msg.version ?? NET_VERSION, ...code6(msg.code), msg.route & 0xff, msg.jersey & 0xff, (msg.public ? 1 : 0) | (msg.real ? 2 : 0) | (msg.watch ? 4 : 0) | (msg.cup ? 8 : 0) | (msg.resume ? 16 : 0), ...name]);
+      return Uint8Array.from([MsgType.JOIN, msg.version ?? NET_VERSION, ...code6(msg.code), msg.route & 0xff, msg.jersey & 0xff, (msg.public ? 1 : 0) | (msg.real ? 2 : 0) | (msg.watch ? 4 : 0) | (msg.cup ? 8 : 0) | (msg.resume ? 16 : 0) | (msg.quick ? 32 : 0), ...name]);
     }
     case MsgType.STATE:
     case MsgType.PEER_STATE: {
@@ -151,7 +153,7 @@ export function decode(bytes) {
     switch (b[0]) {
       case MsgType.JOIN:
         if (b.length < 11) return null;
-        return { type: MsgType.JOIN, version: b[1], code: readCode(b, 2), route: b[8], jersey: b[9], public: (b[10] & 1) === 1, real: (b[10] & 2) === 2, watch: (b[10] & 4) === 4, cup: (b[10] & 8) === 8, resume: (b[10] & 16) === 16, name: cleanName(dec.decode(b.subarray(11))) };
+        return { type: MsgType.JOIN, version: b[1], code: readCode(b, 2), route: b[8], jersey: b[9], public: (b[10] & 1) === 1, real: (b[10] & 2) === 2, watch: (b[10] & 4) === 4, cup: (b[10] & 8) === 8, resume: (b[10] & 16) === 16, quick: (b[10] & 32) === 32, name: cleanName(dec.decode(b.subarray(11))) };
       case MsgType.STATE:
         return b.length === 1 + STATE_LEN ? { type: MsgType.STATE, state: readState(view, 1) } : null;
       case MsgType.LEAVE: return { type: MsgType.LEAVE };

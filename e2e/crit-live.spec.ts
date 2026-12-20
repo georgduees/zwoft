@@ -49,7 +49,7 @@ test('two browsers race a CRIT room through the live server', async ({ browser }
   for (const p of [a, b]) p.on('pageerror', (e) => errors.push(e.message));
   await start(a, './', 'Anna');
   await press(a, 'ArrowRight', 2); // GROUP
-  await press(a, 'ArrowDown', 3); // NEW CRIT RACE
+  await press(a, 'ArrowDown', 4); // NEW CRIT RACE
   await ride(a);
   await expect.poll(async () => (await info(a)).race?.[0], { timeout: 15_000 }).toBe(1);
   const code = (await info(a)).code;

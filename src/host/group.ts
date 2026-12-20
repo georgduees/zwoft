@@ -189,7 +189,7 @@ export class GroupRide {
       this.cupOver = false;
       this.cupScore = null;
       this.cupPrimes = new PrimeTally();
-      this.client.join({ code, route, public: (pub & 1) === 1, real: (pub & 2) === 2, cup: (pub & 8) === 8, jersey, name: this.options.name() });
+      this.client.join({ code, route, public: (pub & 1) === 1, real: (pub & 2) === 2, cup: (pub & 8) === 8, quick: (pub & 32) === 32, jersey, name: this.options.name() });
     } else if (action === RoomAction.LEAVE) {
       this.client.leave();
     } else if (action === RoomAction.LOBBY) {

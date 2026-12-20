@@ -35,7 +35,7 @@ test('two browsers ride together through the live server', async ({ browser }) =
   const b = await (await browser.newContext()).newPage();
   await start(a, './', 'Anna');
   await press(a, 'ArrowRight', 2);
-  await press(a, 'ArrowDown'); // NEW PRIVATE RIDE
+  await press(a, 'ArrowDown', 2); // NEW PRIVATE RIDE
   await rideFromGroupTab(a);
   await expect.poll(() => pin(a, 26), { timeout: 15_000 }).toBe(2);
   const code = await a.evaluate(() => window.__zwoft!.host.group!.client.code);

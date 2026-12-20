@@ -25,7 +25,7 @@ test('a spectator watches a live crit', async ({ browser }) => {
   await a.waitForTimeout(800);
   await press(a, 'z'); // devices page opened on the first visit
   await press(a, 'ArrowRight', 2); // GROUP
-  await press(a, 'ArrowDown', 3); // NEW CRIT RACE
+  await press(a, 'ArrowDown', 4); // NEW CRIT RACE
   await press(a, 'x');
   await press(a, 'ArrowDown', 6);
   await press(a, 'x');

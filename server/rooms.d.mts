@@ -5,6 +5,8 @@ export const FAR_EVERY_MS: number;
 export const MAX_WATCHERS: number;
 /** a rider whose connection dropped in a race rides on this long (s) and can resume */
 export const AWAY_S: number;
+/** a rider silent this long (ms) has lost the connection */
+export const SILENT_MS: number;
 export interface RoomConn extends EventEmitter { send(bytes: Uint8Array): void; close(code?: number): void }
 export interface EventResult {
   key: string; id: string; name: string; pen: string; route: number; start: number; fair: 'arcade' | 'real';

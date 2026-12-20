@@ -35,10 +35,11 @@ describe('Rooms (relay and interest management)', () => {
     for (let i = 0; i < 10; i++) { now += 200; a.say({ type: MsgType.STATE, state: state(1000 + i) }); }
     expect(c.of(MsgType.PEER_STATE)).toHaveLength(10); // C is 20 m away: 5 Hz
     expect(b.of(MsgType.PEER_STATE)).toHaveLength(2000 / FAR_EVERY_MS); // B is 4 km away: 1 Hz
+    a.say({ type: MsgType.LEAVE }); // leaving on purpose (a bare drop rides on: resume.test.ts)
     a.close();
     expect(b.of(MsgType.GONE)).toEqual([{ type: MsgType.GONE, id: 1 }]);
     expect(rooms.list()).toEqual([{ code: 'K7F2Q', route: 2, riders: 2 }]);
-    b.close(); c.close();
+    for (const conn of [b, c]) { conn.say({ type: MsgType.LEAVE }); conn.close(); }
     expect(rooms.list()).toEqual([]);
   });
 
@@ -113,8 +114,10 @@ describe('zwoft-api rooms over WebSocket', () => {
     expect(page).toContain('ANNA, BEN riding now');
     expect(page).toContain('https://www.duees.de/zwoft/#K7F2Q');
 
+    b.ws.send(encode({ type: MsgType.LEAVE }));
     b.ws.close();
     await until(() => a.got.some((m) => m.type === MsgType.GONE));
+    a.ws.send(encode({ type: MsgType.LEAVE }));
     a.ws.close();
     await until(() => api.rooms.list().length === 0);
   });
