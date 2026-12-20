@@ -19,8 +19,11 @@ ui.use{p={
    -- route,km,secs,ramp w, then STATS bytes:
    -- avg,max,np,kj,climb (u16 le),w'bal,best
    -- minute (u16), 6 zone shares (engine.lua fin)
-   local p=split(stat(6))
-   if #p<23 then p=split"1,2.5,900,0,180,0,64,1,190,0,160,0,60,0,50,0,0,10,30,30,20,8,2" end
+   -- missing stats (no host, or no ridden second
+   -- yet): zeros, all time in zone 1; route, km
+   -- and time stay the real ones
+   local p,d=split(stat(6)),split"1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,100,0,0,0,0,0"
+   for i=1,23 do if type(p[i])!="number" then p[i]=d[i] end end
    local function u(i) return p[i]+p[i+1]*256 end
    local a={rt=routes[p[1]],d=p[2],t=p[3],aw=u(5),mx=u(7),kj=u(11),el=u(13),
     zt={unpack(p,18)},rw={},rh={}}
