@@ -296,10 +296,11 @@ local function road(s)
    s.op[o.id]=q%1
    -- shadow under the wheels
    ovalfill(x-z/3,y-z/16,x+z/3,y+z/16,DARK)
-   pal(9,jc[o.j%7+1])
+   -- jersey from the rider, helmet by id
+   pal(9,jc[o.j%7+1]) pal(7,jc[o.id%7+1])
    sspr(0,16,16,16,x-z/2,y-z,z,z)
+   pal(9,9) pal(7,7)
    legs(x-z/2,y-z,z/16,q)
-   pal(9,9)
    -- names for riders just ahead
    if r>2 and r<15 then add(nl,{br.nm[o.id] or "",x,y-z-6}) end
   end

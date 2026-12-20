@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Other riders wear helmets in different colours, not all white.
+
 ## [0.19.0] - 2026-12-20
 
 ### Added
