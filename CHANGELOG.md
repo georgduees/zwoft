@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-20
+
+### Added
+- Three cups against bots instead of one: FLAT CUP (up to 2 %), ROLLING CUP
+  (up to 4.5 %) and HILL CUP (up to about 6.5 %), four circuits each, the
+  easier one first. A race is 2-3 km (about 5 minutes), a cup about 20-25
+  minutes.
+- Eight new circuits with their own skyline and roadside: CANAL RING,
+  AIRFIELD LOOP, BEACH ROAD, VINEYARD LANES, RIVER BEND, PARK HILLS, MILL
+  ROAD, CASTLE CLIMB (also to ride freely from the route list).
+
+### Changed
+- Shorter races on the old circuits: CRIT CIRCUIT and LAKESIDE LOOP 2 laps,
+  FOREST RING 1.3 km (and no step at the line), QUARRY HILL 1.1 km and
+  less steep (6.6 % instead of 8.6 %), 2 laps each.
+- Cup race rooms with people race the rolling cup.
+
 ## [0.28.0] - 2026-12-20
 
 ### Added

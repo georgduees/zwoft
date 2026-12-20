@@ -1,4 +1,4 @@
-// A cup: the crit tracks raced one after the other, points for every
+// A cup: four circuits raced one after the other, points for every
 // place, and in a cup against bots lives (an idea from kart racers' grand
 // prix; own rules and code). Pure logic like the referee: the caller races
 // (CritCore with `once`) and reports each finishing order.
@@ -10,7 +10,16 @@
 // Lives: finishing outside the top `keep` costs one and the race is ridden
 // again without points; with no lives left the cup is over and lost.
 
-import { CRIT_TRACKS } from './tracks.mjs';
+
+/**
+ * The cups: four circuits each (cart route numbers), about 5 minutes a race
+ * and 20-25 minutes a cup; harder from cup to cup, the easier circuit first.
+ */
+export const CUPS = [
+  { name: 'FLAT CUP', tracks: [5, 8, 9, 10] },
+  { name: 'ROLLING CUP', tracks: [11, 12, 13, 14] },
+  { name: 'HILL CUP', tracks: [15, 6, 4, 7] },
+];
 
 export const CUP = {
   /** points for places 1..8 */
@@ -25,7 +34,8 @@ export const CUP = {
 
 export class Cup {
   /** `me`: the rider who has lives (null: none, a cup with people only). */
-  constructor({ tracks = CRIT_TRACKS, me = null, lives = CUP.lives } = {}) {
+  /** `tracks`: a cup's circuits (default: the rolling cup, as cup rooms race it). */
+  constructor({ tracks = CUPS[1].tracks, me = null, lives = CUP.lives } = {}) {
     this.tracks = tracks;
     this.me = me;
     this.lives = me === null ? Infinity : lives;

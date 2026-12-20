@@ -464,7 +464,7 @@ export class Host {
         if (payload[0] === CritAction.START || payload[0] === CritAction.CUP) {
           this.companions.stop();
           this.itemFx = payload[1] !== 0;
-          this.crit.start(this.itemFx, payload[2] === 1, SKILLS[payload[3] ?? 1] ?? 'NORMAL', payload[0] === CritAction.CUP);
+          this.crit.start(this.itemFx, payload[2] === 1, SKILLS[payload[3] ?? 1] ?? 'NORMAL', payload[0] === CritAction.CUP ? payload[4] ?? 0 : null);
         } else if (payload[0] === CritAction.USE) {
           if (this.crit.active) this.crit.use();
           else this.group?.client.use();

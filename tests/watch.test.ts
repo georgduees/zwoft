@@ -82,7 +82,7 @@ describe('spectators', () => {
       if (phase === Phase.RESULT) break;
     }
     const views = w.of(MsgType.RACE).map((r) => r.race);
-    expect(views.some((v) => v[0] === Phase.RACE && v[2] === 3)).toBe(true); // the leader's lap
+    expect(views.some((v) => v[0] === Phase.RACE && v[2] === 2)).toBe(true); // the leader's last lap
     expect(views.every((v) => v[4] === 0 && v[6] === 0 && v[7] === 0)).toBe(true);
     const orders = w.of(MsgType.ORDER);
     expect(orders.length).toBeGreaterThan(2);

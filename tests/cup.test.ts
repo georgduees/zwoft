@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Phase } from '../server/crit.mjs';
-import { CUP, Cup } from '../server/cup.mjs';
-import { CRIT_TRACKS } from '../server/tracks.mjs';
+import { CUP, CUPS, Cup } from '../server/cup.mjs';
+import { gradeAt, trackOf } from '../server/tracks.mjs';
 import { C2H, CartId, CritAction, GPIO_SIZE, H2C, PIN, Scene } from '../src/bridge/layout';
 import { readU16, writeU16 } from '../src/bridge/live';
 import { Mailbox, type Message } from '../src/bridge/mailbox';
@@ -19,11 +19,11 @@ const order = (place: number) => {
 describe('cup', () => {
   it('races the crit tracks in order and adds up the points', () => {
     const cup = new Cup({ me: ME_ });
-    expect(cup.track).toBe(CRIT_TRACKS[0]);
+    expect(cup.track).toBe(CUPS[1]!.tracks[0]);
     expect(cup.races).toBe(4);
     let s = cup.score(order(1));
     expect(s.points.get(ME_)).toBe(CUP.points[0]);
-    expect(cup.track).toBe(CRIT_TRACKS[1]);
+    expect(cup.track).toBe(CUPS[1]!.tracks[1]);
     cup.score(order(2));
     cup.score(order(3));
     s = cup.score(order(1));
@@ -41,14 +41,35 @@ describe('cup', () => {
     const s = cup.score(order(5));
     expect(s).toMatchObject({ lifeLost: true, retry: true, over: false });
     expect(cup.lives).toBe(CUP.lives - 1);
-    expect(cup.track).toBe(CRIT_TRACKS[0]);
+    expect(cup.track).toBe(CUPS[1]!.tracks[0]);
     expect(cup.points.size).toBe(0);
     cup.score(order(4));
-    expect(cup.track).toBe(CRIT_TRACKS[1]);
+    expect(cup.track).toBe(CUPS[1]!.tracks[1]);
     cup.score(order(8));
     const last = cup.score(order(6));
     expect(last).toMatchObject({ lifeLost: true, retry: false, over: true });
     expect(cup.lost).toBe(true);
+  });
+
+  it('three cups of four circuits, harder from cup to cup, races of about 5 minutes', () => {
+    const steepest = (n: number) => {
+      const t = trackOf(n)!;
+      return Math.max(...Array.from({ length: t.km * 200 }, (_, i) => Math.abs(gradeAt(t, i * 5))));
+    };
+    const caps = [2.1, 4.6, 6.8];
+    CUPS.forEach((cup, i) => {
+      expect(cup.tracks).toHaveLength(4);
+      for (const n of cup.tracks) {
+        const t = trackOf(n)!;
+        expect(t.crit, t.name).toBeDefined();
+        expect(steepest(n), t.name).toBeLessThanOrEqual(caps[i]!);
+        // 2-3.2 km: about 5 minutes at 30 km/h
+        expect(t.km * t.crit!.laps, t.name).toBeGreaterThanOrEqual(2);
+        expect(t.km * t.crit!.laps, t.name).toBeLessThanOrEqual(3.2);
+      }
+    });
+    // every circuit in exactly one cup
+    expect(new Set(CUPS.flatMap((c) => c.tracks)).size).toBe(12);
   });
 
   it('breaks ties by the last race', () => {
@@ -89,13 +110,13 @@ describe('cup on the host', () => {
     const panel = () => String.fromCharCode(...(got.filter((g) => g.type === H2C.PANEL).at(-1)!.payload.slice(1))).split('\n');
     cart.send(C2H.HELLO, [CartId.RACE]);
     cart.send(C2H.PROFILE, [75, 78, 8, 50, 50, 0, 1]);
-    cart.send(C2H.CRIT, [CritAction.CUP, 0, 0, 0]); // EASY class
+    cart.send(C2H.CRIT, [CritAction.CUP, 0, 0, 0, 0]); // EASY class, the flat cup
     gpio[PIN.SCENE] = Scene.RIDING;
     writeU16(gpio, PIN.RIDER_POWER, 400); // strong: on the podium
     frames(30);
     expect(host.crit.cup).not.toBeNull();
-    expect(tracks()).toEqual([CRIT_TRACKS[0]]);
-    expect(host.crit.race!.trackNo).toBe(CRIT_TRACKS[0]);
+    expect(tracks()).toEqual([CUPS[0]!.tracks[0]]);
+    expect(host.crit.race!.trackNo).toBe(CUPS[0]!.tracks[0]);
     // race 1: on to the result, which stays (no new warm-up)
     for (let s = 0; s < 20 * 60 && phase !== Phase.RESULT; s++) frames(10);
     expect(phase).toBe(Phase.RESULT);
@@ -107,8 +128,8 @@ describe('cup on the host', () => {
     expect(phase).toBe(Phase.RESULT);
     frames(CUP.standingsS * 10);
     // race 2 on the next track: warm up again
-    expect(tracks()).toEqual([CRIT_TRACKS[0], CRIT_TRACKS[1]]);
-    expect(host.crit.race!.trackNo).toBe(CRIT_TRACKS[1]);
+    expect(tracks()).toEqual([CUPS[0]!.tracks[0], CUPS[0]!.tracks[1]]);
+    expect(host.crit.race!.trackNo).toBe(CUPS[0]!.tracks[1]);
     frames(30);
     expect(phase).toBe(Phase.WARMUP);
     // the rest of the cup: three more races
