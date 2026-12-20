@@ -72,7 +72,7 @@ docs/        GPIO protocol
 - Versioning: [Semantic Versioning](https://semver.org/) (`0.x` until the
   first stable release).
 - Branching: git-flow — `main` holds released versions only (tagged
-  `vX.Y.Z`, deployed with `scripts/deploy-site.sh` to https://zwoft.startlist.eu/), `develop` is the integration branch,
+  `vX.Y.Z`, deployed by itself to https://zwoft.startlist.eu/, see `docs/deploy.md`), `develop` is the integration branch,
   work happens on `feature/<name>`, releases on `release/X.Y.Z`, urgent
   fixes on `hotfix/X.Y.Z`.
 

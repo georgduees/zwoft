@@ -16,7 +16,7 @@ eigene Entwürfe**; keine Namen, Logos oder Assets anderer Spiele und Apps.
 
 | Thema | Entscheidung |
 |---|---|
-| Hosting Client | Uberspace 8 (gleiche Maschine wie zwoft-api), rein statisch, HTTPS: `https://zwoft.startlist.eu/` (DNS-Wildcard `*.startlist.eu` bei INWX zeigt schon auf Uberspace; Dateien in `~/html/zwoft/`, `.htaccess` leitet nur diesen Host dorthin). Build und Tests lokal, Deploy mit `scripts/deploy-site.sh`; GitHub Actions nur noch manuell. Bis 0.14.0: GitHub Pages `https://www.duees.de/zwoft/`. Repo `georgduees/zwoft`, öffentlich |
+| Hosting Client | Uberspace 8 (gleiche Maschine wie zwoft-api), rein statisch, HTTPS: `https://zwoft.startlist.eu/` (DNS-Wildcard `*.startlist.eu` bei INWX zeigt schon auf Uberspace; Dateien in `~/html/zwoft/`, `.htaccess` leitet nur diesen Host dorthin). Push auf `main` geht von selbst live: Release-Worker auf OCI (web.duees.de) prüft, Uberspace baut und schaltet um ([docs/deploy.md](docs/deploy.md)); GitHub nur für den Code. Bis 0.14.0: GitHub Pages `https://www.duees.de/zwoft/`. Repo `georgduees/zwoft`, öffentlich |
 | Hilfsdienste | Uberspace 8 des Nutzers: Signaling, Lobby, Relay-Fallback, Strava-Token-Tausch. Öffentliche Dienste nur als Fallback. |
 | Oberfläche | **komplett im PICO-8-Cart**; die HTML-Seite verbindet nur Sensoren und startet ins Cart |
 | Sprache UI | Englisch |
@@ -29,7 +29,7 @@ eigene Entwürfe**; keine Namen, Logos oder Assets anderer Spiele und Apps.
 ## 2. Architektur
 
 ```text
-┌──────────────── Browser (GitHub Pages) ─────────────────┐      ┌── Uberspace 8 ──┐
+┌──────────────── Browser (zwoft.startlist.eu) ───────────┐      ┌── Uberspace 8 ──┐
 │ HTML-Startseite: Sensoren verbinden → "Ins Cart starten"│      │ Signaling (WS)  │
 │                                                         │      │ Lobby-Ankündig. │
 │ PICO-8-Carts: lobby / ride / summary (gesamte UI)       │      │ Relay-Fallback  │
@@ -259,7 +259,7 @@ Windschatten werden Geschicklichkeit und Taktik.
 |---|---|
 | Build | Vite + TypeScript; Skript für PICO-8-Export (lokal), OG-Einbau, OG-Bilder |
 | Tests | Vitest (Protokoll, Physik, Rennsimulation mit Seed), Playwright (Bluetooth-Mock, Multiplayer mit zwei Kontexten), native PICO-8-Tests |
-| CI/CD | GitHub Actions: Typprüfung, Tests, Vite-Build, Deployment auf Pages. PICO-8-Exporte werden lokal erzeugt und committet. |
+| CI/CD | Ohne GitHub Actions: Release-Worker auf OCI (Typprüfung, Unit, E2E), Build und Umschalten auf Uberspace mit Rückweg ([docs/deploy.md](docs/deploy.md)). PICO-8-Exporte werden lokal erzeugt und committet. |
 | Server | kleiner Node-Dienst auf Uberspace 8 (separater Ordner `services/`) |
 
 ## 7. Meilensteine
