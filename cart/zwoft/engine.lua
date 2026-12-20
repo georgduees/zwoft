@@ -33,9 +33,10 @@ local function grade(s)
 end
 -- result string for the summary cart: route,
 -- km, seconds, ramp test watts, then the host's
+-- race place*256+field (0: no race), then
 -- STATS bytes (the charts come from the host)
 function fin(s)
- local p=Z.rs..","..s.d..","..s.et..","..(s.rf or 0)
+ local p=Z.rs..","..s.d..","..s.et..","..(s.rf or 0)..","..(s.pl or 0)
  for v in all(br.st) do p..=","..v end
  br.ride(0,0,0,3)
  ui.load("zwoft-sum.p8",p)
