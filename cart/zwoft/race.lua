@@ -125,7 +125,8 @@ X={
   local rc=br[8]
   if rc then
    local ph,l=rc[1],rc[2]
-   tile(0,27,40,16)
+   -- third line in the race: bottles and bars
+   tile(0,27,40,ph==3 and 23 or 16)
    if ph>2 then
     A.text("P"..rc[5].."/"..rc[6],2,29,ACC)
     A.text("LAP "..rc[3].."/"..rc[4],2,36)
@@ -134,6 +135,9 @@ X={
     A.text(l>200 and l-200 .."M" or l.."S",2,36)
    end
    if ph==2 then A.big(l,64,70,ACC) end
+   -- race kit in one panel bottom left (tow,
+   -- kit, pull and energy bars, item chip)
+   if ph==3 then tile(0,84,42,23) end
    -- pull bank: slipstream you gave
    local pl=br[12]
    if ph==3 and pl then
@@ -145,7 +149,7 @@ X={
    local e=br[16]
    if ph==3 and e then
     bar(97,e[1],e[4]&1>0 and RED or YEL)
-    A.text(e[2].."B"..e[3].."F",40,95,SUB)
+    A.text(e[2].."BTL "..e[3].."BAR",2,43,SUB)
    end
    -- flat: pump timing; passing one: tube throw
    local rp=br[13]

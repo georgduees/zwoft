@@ -114,6 +114,7 @@ test('a Zwift Click set drives the whole cart', async ({ page }) => {
 
 test('everything from the cart: the device page opens first and pairs sensors', async ({ page }) => {
   await page.goto('./?mock=1');
+  await page.waitForFunction(() => window.__zwoft); // the page script is up (slow runners)
   await page.keyboard.press('Enter'); // starts the cart
   await expect(page.locator('#zw-start')).toBeHidden();
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
@@ -202,6 +203,7 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
 
 test('CRIT against bots starts from the group tab', async ({ page }) => {
   await page.goto('./?mock=1');
+  await page.waitForFunction(() => window.__zwoft);
   await page.keyboard.press('Enter');
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(500);
@@ -273,6 +275,7 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
 
 test('a CRIT race room: the server fills the field with bots', async ({ page }) => {
   await page.goto('./?mock=1');
+  await page.waitForFunction(() => window.__zwoft);
   await page.keyboard.press('Enter');
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(500);

@@ -239,8 +239,12 @@ local function road(s)
     local c,h=cx+(q[3]-cx)*t,w+(q[4]-w)*t
     -- rectfill beats line for spans; curbs
     -- under the road: 3 calls a row
-    rectfill(0,v,127,v,GRASS)
-    rectfill(c-h,v,c+h,v,ONACC)
+    -- grass bands every 4 m (dithered darker:
+    -- fits every light mood), red/white curbs
+    fillp(m%2<1 and 0 or 0x5a5a)
+    rectfill(0,v,127,v,GRASS|DARK<<4)
+    fillp()
+    rectfill(c-h,v,c+h,v,m%2<1 and RED or ONACC)
     rectfill(c-h+2,v,c+h-2,v,m%2<1 and DARK or SUB2)
    end
    top=y
@@ -290,6 +294,8 @@ local function road(s)
    -- (turns per second / 30 redraws)
    local q=(s.op[o.id] or 0)+o.c/1800
    s.op[o.id]=q%1
+   -- shadow under the wheels
+   ovalfill(x-z/3,y-z/16,x+z/3,y+z/16,DARK)
    pal(9,jc[o.j%7+1])
    sspr(0,16,16,16,x-z/2,y-z,z,z)
    legs(x-z/2,y-z,z/16,q)
@@ -309,6 +315,7 @@ local function road(s)
   end
  end
  clip()
+ ovalfill(58+s.lx,106,69+s.lx,108,DARK)
  pal(9,jc[ui.get"jer"+1])
  spr(32,56+s.lx,92,2,2)
  legs(56+s.lx,92,1,s.ph)
