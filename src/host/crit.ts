@@ -40,6 +40,9 @@ export function itemGrade(phase: number, fx: number, itemFx: boolean): number {
   return itemFx && phase === Phase.RACE ? fxGrade(fx) : 0;
 }
 
+/** The bots' pace by your effort (effort()). */
+export const PACE = { everyS: 30, high: 8, low: 5, step: 0.02, min: 0.9, max: 1.06 };
+
 export class CritSession {
   /** the race with its bots (server/crit-session.mjs), null when no race runs */
   core: CritCore | null = null;
@@ -58,6 +61,9 @@ export class CritSession {
   /** the cup's sprint and climb points (the jerseys) */
   private cupPrimes = new PrimeTally();
   private skill = 'NORMAL';
+  /** the bots' pace by your effort (a cup keeps it from race to race) */
+  private pace = 1;
+  private paceS = 0;
   /** seconds since the cup race ended (null: racing) */
   private cupT: number | null = null;
   private standingsShown = false;
@@ -84,6 +90,8 @@ export class CritSession {
     this.cup = cup === null ? null : new Cup({ me: ME, tracks: (CUPS[cup] ?? CUPS[0]!).tracks });
     this.cupPrimes = new PrimeTally();
     this.podium = [];
+    this.pace = 1;
+    this.paceS = 0;
     this.newRace();
   }
 
@@ -92,6 +100,7 @@ export class CritSession {
     const track = this.cup?.track;
     this.core = new CritCore({ seed: this.seed(), botId0: CRIT_BOT_ID0, skill: this.skill, rubber: true, track, once: !!this.cup });
     this.core.pedaling = () => this.pedaling;
+    this.core.bots.pace = this.pace;
     this.core.join(ME, 'YOU');
     const myM = readDistanceM(this.gpio);
     for (const b of this.core.refill(1).added) {
@@ -104,6 +113,20 @@ export class CritSession {
       this.mailbox.send(H2C.TRACK, [track]);
       this.toast(`race ${this.cup.round + 1}/${this.cup.races}: ${trackOf(track)!.name.toLowerCase()}`);
     }
+  }
+
+  /**
+   * Your effort (RPE 1-10, once a ridden second, src/record/effort.ts): every
+   * PACE.everyS in the race the bots ease off 2 % while it is above PACE.high
+   * and press on 2 % below PACE.low, within PACE.min-max: a race stays hard
+   * but doable (RPE 6-7).
+   */
+  effort(rpe: number): void {
+    if (!this.core || this.phase !== Phase.RACE || ++this.paceS < PACE.everyS) return;
+    this.paceS = 0;
+    const step = rpe > PACE.high ? -PACE.step : rpe < PACE.low ? PACE.step : 0;
+    this.pace = Math.min(PACE.max, Math.max(PACE.min, this.pace + step));
+    this.core.bots.pace = this.pace;
   }
 
   stop(): void {

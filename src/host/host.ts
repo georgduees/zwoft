@@ -702,6 +702,7 @@ export class Host {
     this.stats.add(readU16(this.gpio, PIN.RIDER_POWER), this.profile.ftpW, this.statsUpM, this.hub.current('heartRate', now) ?? 0);
     this.statsUpM = 0;
     this.mailbox.send(H2C.STATS, this.stats.payload());
+    this.crit.effort(this.stats.effort.rpe);
   }
 
   /** ENERGY: full with fresh kit at every countdown, drains in the race, to the cart on change. */

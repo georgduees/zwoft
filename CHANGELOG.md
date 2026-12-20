@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-20
+
+### Added
+- Against bots the field follows your effort: every 30 s in the race the
+  bots ease off 2 % while your RPE is above 8 and press on 2 % below 5
+  (90-106 %); a cup keeps the pace from race to race.
+
+### Changed
+- zwoft-api 0.13.0 (the cup tracks and laps of 0.29.0 in race rooms).
+
 ## [0.33.0] - 2026-12-20
 
 ### Added

@@ -172,6 +172,8 @@ export class CritBots {
     this.id0 = id0;
     this.skill = SKILL[skill] ?? SKILL.NORMAL;
     this.strength = strength * this.skill.strength;
+    // race watts x pace: against bots alone the host follows your effort (src/host/crit.ts)
+    this.pace = 1;
     this.rubber = rubber ? this.skill.rubber : null;
     this.random = rng(seed);
     this.list = [];
@@ -296,7 +298,7 @@ export class CritBots {
     const race = this.race;
     const left = race.laps * race.lapM - b.m;
     const finished = race.riders.get(b.id)?.finished !== null;
-    let p = botPower(b, grade, left, race.phase, finished) * wave;
+    let p = botPower(b, grade, left, race.phase, finished) * wave * this.pace;
     if (finished) return p;
     const sprinting = left > 0 && left < BOT_TYPES[b.type].sprintM;
     const fresh = b.w / b.wPrimeJ;
