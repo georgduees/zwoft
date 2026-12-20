@@ -23,6 +23,8 @@ test('QUICK RACE, and a dropped connection mid-race reconnects into the same sea
   await page.keyboard.press('Enter');
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(500);
+  await press(page, 'z'); // skip the rider profile of the very first start
+  await page.waitForTimeout(300);
   await press(page, 'ArrowDown', 6); // DONE on the auto-opened device page
   await press(page, 'x');
   await press(page, 'ArrowRight', 2); // GROUP
