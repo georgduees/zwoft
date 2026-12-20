@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-20
+
+### Changed
+- The cart export packs for tokens: calls with 4+ plain numbers read them
+  from one string, rows of literal assignments become one. The race cart
+  has 127 tokens free (was 103); the sources stay plain.
+
 ## [0.31.0] - 2026-12-20
 
 ### Added
