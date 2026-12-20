@@ -19,6 +19,7 @@ const client = (page: Page) => page.evaluate(() => {
 test('QUICK RACE, and a dropped connection mid-race reconnects into the same seat', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('./?mock=1');
+  await page.waitForFunction(() => window.__zwoft);
   await page.keyboard.press('Enter');
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
   await page.waitForTimeout(500);
