@@ -75,7 +75,7 @@ while somebody is in it.
   browser (`src/net/transport.ts`), with this WebSocket as signaling and
   fallback.
 
-Return URLs and CORS are limited to `https://www.duees.de` and the local
+Return URLs and CORS are limited to `https://zwoft.startlist.eu`, the old `https://www.duees.de` and the local
 dev/preview ports (`ALLOWED_ORIGINS`).
 
 ## Deploy

@@ -16,7 +16,7 @@ eigene Entwürfe**; keine Namen, Logos oder Assets anderer Spiele und Apps.
 
 | Thema | Entscheidung |
 |---|---|
-| Hosting Client | GitHub Pages, rein statisch, HTTPS erzwungen: `https://www.duees.de/zwoft/` (eigene Domain des Accounts; `georgduees.github.io/zwoft/` leitet weiter; Repo `georgduees/zwoft`, öffentlich) |
+| Hosting Client | Uberspace 8 (gleiche Maschine wie zwoft-api), rein statisch, HTTPS: `https://zwoft.startlist.eu/` (DNS-Wildcard `*.startlist.eu` bei INWX zeigt schon auf Uberspace; Dateien in `~/html/zwoft/`, `.htaccess` leitet nur diesen Host dorthin). Build und Tests lokal, Deploy mit `scripts/deploy-site.sh`; GitHub Actions nur noch manuell. Bis 0.14.0: GitHub Pages `https://www.duees.de/zwoft/`. Repo `georgduees/zwoft`, öffentlich |
 | Hilfsdienste | Uberspace 8 des Nutzers: Signaling, Lobby, Relay-Fallback, Strava-Token-Tausch. Öffentliche Dienste nur als Fallback. |
 | Oberfläche | **komplett im PICO-8-Cart**; die HTML-Seite verbindet nur Sensoren und startet ins Cart |
 | Sprache UI | Englisch |

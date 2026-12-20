@@ -1,9 +1,8 @@
 name: Deploy to GitHub Pages
 
-# git-flow: main only receives released versions, so every push to main is a release
+# Since 0.15.0 the site lives at https://zwoft.startlist.eu/ (scripts/deploy-site.sh);
+# this old GitHub Pages deploy only runs by hand.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
