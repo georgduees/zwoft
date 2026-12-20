@@ -306,6 +306,8 @@ const host = new Host(gpio, bluetooth, {
   store,
   onExport: exportFromCart,
   group,
+  // the mock pairs afresh on every load
+  paired: mock ? undefined : localStorage,
   log: (message, error) => console.warn(`[zwoft] ${message}`, error ?? ''),
 });
 // live pictures for the time-lapse and the dashboard (cart setting SNAPSHOT)
@@ -316,6 +318,8 @@ if (host.recorder) {
   };
 }
 host.start();
+// sensors paired before the reload come back without the chooser
+void host.restore();
 setInterval(() => host.tick(performance.now()), 1000 / 60);
 // The player's gamepad polling rewrites pico8_buttons every animation frame;
 // re-apply the Click buttons right after it. It reschedules itself through

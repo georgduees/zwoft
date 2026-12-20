@@ -154,19 +154,23 @@ export function createMockBluetooth(
     setAvailable: (id, available) => { if (available) unavailable.delete(id); else unavailable.add(id); },
   };
 
+  const granted = new Set<BluetoothDevice>();
   return {
     log,
     click,
     radio,
+    getDevices: async () => [...granted],
     requestDevice: async (options) => {
       const filters = 'filters' in options ? options.filters ?? [] : [];
       const service = filters[0]?.services?.[0] as number | string | undefined;
       log.requests.push(service ?? 0);
-      if (service === CLICK_V2_SERVICE) return (pods[nextPod++ % 2] as (typeof pods)[number]).device;
-      if (service === FTMS_SERVICE) return trainerDevice;
-      if (service === CYCLING_POWER_SERVICE) return powerDevice;
-      if (service === CSC_SERVICE) return cadenceDevice;
-      return hrDevice;
+      const device = service === CLICK_V2_SERVICE ? (pods[nextPod++ % 2] as (typeof pods)[number]).device
+        : service === FTMS_SERVICE ? trainerDevice
+        : service === CYCLING_POWER_SERVICE ? powerDevice
+        : service === CSC_SERVICE ? cadenceDevice
+        : hrDevice;
+      granted.add(device);
+      return device;
     },
   };
 }

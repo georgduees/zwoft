@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Sensors paired before a reload connect again on their own, without the
+  device chooser (Chrome with `getDevices`). Unpairing forgets them.
+
 ## [0.22.1] - 2026-12-20
 
 ### Changed

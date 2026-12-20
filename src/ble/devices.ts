@@ -18,6 +18,27 @@ export type SensorKind = 'trainer' | 'power' | 'cadence' | 'hr';
 /** The subset of `navigator.bluetooth` Zwoft uses (the mock implements it too). */
 export interface BluetoothLike {
   requestDevice(options: RequestDeviceOptions): Promise<BluetoothDevice>;
+  /** devices this site may use without the chooser (Chrome) */
+  getDevices?(): Promise<BluetoothDevice[]>;
+}
+
+/**
+ * Waits until a known device advertises (it is in range and awake), at most
+ * `ms`. Without watchAdvertisements it returns at once and connect decides.
+ */
+export async function inRange(device: BluetoothDevice, ms = 10000): Promise<boolean> {
+  const watch = (device as { watchAdvertisements?: (o?: { signal?: AbortSignal }) => Promise<void> }).watchAdvertisements;
+  if (!watch) return true;
+  const abort = new AbortController();
+  try {
+    return await new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => resolve(false), ms);
+      device.addEventListener('advertisementreceived', () => { clearTimeout(timer); resolve(true); }, { once: true });
+      watch.call(device, { signal: abort.signal }).catch(() => { clearTimeout(timer); resolve(true); });
+    });
+  } finally {
+    abort.abort();
+  }
 }
 
 export interface SensorData {
