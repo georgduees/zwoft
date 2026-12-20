@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-20
+
 ### Added
 - First start, like Zwift's onboarding: a YOUR RIDER page (weight,
   height, FTP, jersey, unit) comes before the devices page. O skips it;
