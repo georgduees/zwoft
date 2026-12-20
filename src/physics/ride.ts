@@ -48,7 +48,8 @@ export class RidePhysics {
 
   /** One step: speed after riding `dtS` seconds at `powerW` on `gradePct`. */
   /** `draft`: share of air drag saved in a slipstream, 0..1 (physics/draft.ts) */
-  step(powerW: number, gradePct: number, dtS: number, profile: RiderProfile, draft = 0, rollingResistance = 0.004): number {
+  /** `rollingResistance` of the surface, `windMps` against the rider (negative: tailwind) */
+  step(powerW: number, gradePct: number, dtS: number, profile: RiderProfile, draft = 0, rollingResistance = 0.004, windMps = 0): number {
     if (dtS <= 0) return this.speedMps;
     this.speedMps = integrateSpeedMps({
       speedMps: this.speedMps,
@@ -58,6 +59,7 @@ export class RidePhysics {
       bikeMassKg: profile.bikeKg,
       cdaM2: cdaFor(profile.riderKg, profile.heightCm) * (1 - Math.min(Math.max(draft, 0), 0.9)),
       rollingResistance,
+      windMps,
       dtS,
     });
     return this.speedMps;
