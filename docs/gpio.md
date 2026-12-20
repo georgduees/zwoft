@@ -103,6 +103,7 @@ after a user gesture. Keyboard keys count, gamepad buttons do not.
 | 18 | STATS | avg, max, NP, kJ, climb m (u16 LE each), W'bal %, best minute (u16), 6 zone shares % | once a ridden second (ride and race cart); reset by HELLO of either |
 | 19 | CHART | 64 × watts / 4, then 64 × heart rate (0 = none): the ride in 64 means | to the summary cart after its HELLO |
 | 20 | PODIUM | text: the names of the top three of the last race against bots, comma separated, empty for you | to the summary cart after its HELLO |
+| 21 | HUD | text: the race tile (place, lap or countdown, kit), the effects and the action chip, blocks separated by `\|`, lines by `\n`, each line's first character its colour (48 + PICO-8 colour); the host writes it from RACE, PULL and ENERGY (src/host/racehud.ts) | races, on change |
 | 15 | TRACK | route (0 = the cup is over: the cart ends the ride) | a cup's next race; the race cart changes the road |
 
 ## Controllers (Zwift Click)
