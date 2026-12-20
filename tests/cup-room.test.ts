@@ -1,10 +1,10 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 import { Phase } from '../server/crit.mjs';
-import { CUP } from '../server/cup.mjs';
+import { CUP, CUPS } from '../server/cup.mjs';
 import { MsgType, decode, encode, type NetMessage, type RiderState } from '../server/protocol.mjs';
 import { Rooms } from '../server/rooms.mjs';
-import { CRIT_TRACKS, trackOf } from '../server/tracks.mjs';
+import { trackOf } from '../server/tracks.mjs';
 import { C2H, GPIO_SIZE, H2C, PIN, RoomAction, Scene } from '../src/bridge/layout';
 import { writeU16 } from '../src/bridge/live';
 import { Mailbox, type Message } from '../src/bridge/mailbox';
@@ -40,7 +40,7 @@ describe('cup race rooms on the server', () => {
     rooms.attach(anna);
     anna.say({ type: MsgType.JOIN, code: 'CUPAA', route: 4, jersey: 0, public: true, cup: true, name: 'ANNA' });
     expect(anna.of(MsgType.RULES)[0]).toMatchObject({ cup: true });
-    expect(rooms.list()[0]!.route).toBe(CRIT_TRACKS[0]);
+    expect(rooms.list()[0]!.route).toBe(CUPS[1]!.tracks[0]);
     const phase = () => anna.of(MsgType.RACE).at(-1)?.race[0];
     // Anna finishes each race at once (the race ends when every person finished)
     const race = () => {
@@ -54,7 +54,7 @@ describe('cup race rooms on the server', () => {
     // the page keeps sending (5 a second) on the result screen too
     const wait = (s: number) => { for (let i = 0; i < s * 5; i++) { now += 200; anna.say({ type: MsgType.STATE, state: state(0) }); rooms.tick(); } };
 
-    for (let r = 0; r < CRIT_TRACKS.length; r++) {
+    for (let r = 0; r < CUPS[1]!.tracks.length; r++) {
       race();
       const types = anna.got.map((m) => m.type);
       expect(types.lastIndexOf(MsgType.CUP)).toBe(types.lastIndexOf(MsgType.RESULT) - 1);
@@ -67,13 +67,13 @@ describe('cup race rooms on the server', () => {
       wait(2);
       const tracks = anna.of(MsgType.TRACK).map((m) => m.route);
       if (r < 3) {
-        expect(tracks.at(-1)).toBe(CRIT_TRACKS[r + 1]);
-        expect(rooms.list()[0]!.route).toBe(CRIT_TRACKS[r + 1]);
+        expect(tracks.at(-1)).toBe(CUPS[1]!.tracks[r + 1]);
+        expect(rooms.list()[0]!.route).toBe(CUPS[1]!.tracks[r + 1]);
         expect(phase()).toBe(Phase.WARMUP);
         // the new race has its own track: laps and lap length from it
-        expect(anna.of(MsgType.RACE).at(-1)!.race[3]).toBe(trackOf(CRIT_TRACKS[r + 1]!)!.crit!.laps);
+        expect(anna.of(MsgType.RACE).at(-1)!.race[3]).toBe(trackOf(CUPS[1]!.tracks[r + 1]!)!.crit!.laps);
       } else {
-        expect(tracks.slice(-2)).toEqual([0, CRIT_TRACKS[0]]);
+        expect(tracks.slice(-2)).toEqual([0, CUPS[1]!.tracks[0]]);
       }
     }
   });
@@ -121,7 +121,7 @@ describe('cup race rooms on the host', () => {
     expect(panel()[0]).toBe('cup 1/4');
     expect(panel()[1]).toBe(`*1. you ${CUP.points[0]}`);
     await frames(CUP.standingsS * 10 + 20);
-    expect(got.filter((g) => g.type === H2C.TRACK).map((g) => g.payload[0])).toEqual([CRIT_TRACKS[1]]);
+    expect(got.filter((g) => g.type === H2C.TRACK).map((g) => g.payload[0])).toEqual([CUPS[1]!.tracks[1]]);
     expect(phase).toBe(Phase.WARMUP);
   });
 });

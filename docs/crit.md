@@ -42,11 +42,19 @@ CRIT CIRCUIT, 1.6 km with two short climbs, 3 laps, field of 8.
 
 ## Cup
 
-**CUP VS BOTS** (GROUP tab): the four crit tracks in a row, each raced
-once against the same seven bots: CRIT CIRCUIT (1.6 km, 3 laps), LAKESIDE
-LOOP (1.2 km, flat, 4 laps), FOREST RING (2 km, rolling, 3 laps) and
-QUARRY HILL (1.4 km, steep, 3 laps). Item boxes lie at 1/8, 3/8, 5/8 and
-7/8 of every lap. The idea is the grand prix of kart racers; own rules and
+**FLAT CUP, ROLLING CUP, HILL CUP** (GROUP tab): four short circuits in a
+row, each raced once against the same seven bots. A race is 2-3 km (about
+5 minutes), a cup about 20-25 minutes with the breaks; the cups get harder
+by their steepest grade, and within a cup the easier circuit comes first
+(`CUPS` in `server/cup.mjs`, tracks in `server/tracks.mjs`):
+
+| Cup | Circuits (lap km x laps, max grade) |
+|---|---|
+| FLAT | LAKESIDE LOOP (1.2x2, 0.9 %), CANAL RING (1.3x2, 1.7 %), AIRFIELD LOOP (1.4x2, 1.4 %), BEACH ROAD (0.9x3, 2 %) |
+| ROLLING | VINEYARD LANES (1.3x2, 3.3 %), RIVER BEND (1.2x2, 3.3 %), PARK HILLS (0.8x3, 4 %), MILL ROAD (1.25x2, 4.5 %) |
+| HILL | CASTLE CLIMB (1x2, 5.7 %), FOREST RING (1.3x2, 6 %), CRIT CIRCUIT (1.6x2, 6.5 %), QUARRY HILL (1.1x2, 6.6 %) |
+
+Item boxes lie at 1/8, 3/8, 5/8 and 7/8 of every lap. The idea is the grand prix of kart racers; own rules and
 code (`server/cup.mjs`, run by `src/host/crit.ts`).
 
 - **Points** per race: 10, 8, 6, 5, 4, 3, 2, 1. Ties in the standings go
@@ -60,7 +68,7 @@ code (`server/cup.mjs`, run by `src/host/crit.ts`).
   did (`you win the cup!`, `cup: p3`, `cup lost`) and the ride goes on to
   its summary (TRACK 0).
 
-**NEW CUP RACE** (GROUP tab): the same cup with people in a public room;
+**NEW CUP RACE** (GROUP tab): the rolling cup with people in a public room;
 the server referees, scores and changes the track for everybody
 ([server.md](server.md)). Points and standings as against bots, but no
 lives: everybody races every track. Whoever joins later races from the

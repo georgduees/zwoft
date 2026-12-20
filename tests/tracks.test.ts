@@ -18,10 +18,10 @@ describe('tracks', () => {
   });
 
   it('know the crit tracks and their grade', () => {
-    expect(CRIT_TRACKS).toEqual([4, 5, 6, 7]);
+    expect(CRIT_TRACKS).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
     // the cart draws the item boxes at 1/8, 3/8, 5/8 and 7/8 of every lap
     for (const n of CRIT_TRACKS) expect(trackOf(n)!.crit!.boxesM).toEqual([1, 3, 5, 7].map((k) => Math.round(trackOf(n)!.km * 125 * k)));
-    expect(trackOf(4)!.crit!.laps).toBe(3);
+    expect(trackOf(4)!.crit!.laps).toBe(2);
     expect(Math.max(...Array.from({ length: 160 }, (_, i) => gradeAt(trackOf(4)!, i * 10)))).toBeCloseTo(6.5, 0);
   });
 });

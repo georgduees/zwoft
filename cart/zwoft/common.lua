@@ -9,7 +9,7 @@ ZK={xpl=500,goal=120,hrm=190,wm=60,mi=.621}
 -- race cart), roadside every 10 m as letters
 -- (a tree, b house, c rock, g bush, h flowers,
 -- i fence: sprites from pzwift)
-local routes,rd={},split"PIXEL PARK LOOP,12.3,1,.9,0,aaghabg,HARBOR FLATS,20,.25,.5,0,bibgihb,SUMMIT STEPS,6.5,2.2,.35,0,cacgach,CRIT CIRCUIT,1.6,.6,2,1,aghiagi,LAKESIDE LOOP,1.2,.2,1,1,bihbgib,FOREST RING,2,.7,1.5,1,agaahag,QUARRY HILL,1.4,1.2,1,1,ccgcacg"
+local routes,rd={},split"PIXEL PARK LOOP,12.3,1,.9,0,aaghabg,HARBOR FLATS,20,.25,.5,0,bibgihb,SUMMIT STEPS,6.5,2.2,.35,0,cacgach,CRIT CIRCUIT,1.6,.6,2,1,aghiagi,LAKESIDE LOOP,1.2,.2,1,1,bihbgib,FOREST RING,1.3,.56,2,1,agaahag,QUARRY HILL,1.1,1,1,1,ccgcacg,CANAL RING,1.3,.2,2,1,bibhbig,AIRFIELD LOOP,1.4,.3,1,1,gihgihg,BEACH ROAD,.9,.4,1,1,hghbhgh,VINEYARD LANES,1.3,.35,2,1,iaiaiha,RIVER BEND,1.2,.25,3,1,ahgahbg,PARK HILLS,.8,.7,1,1,ahbaghi,MILL ROAD,1.25,.45,2,1,bacbagc,CASTLE CLIMB,1,.9,1,1,cacbcai"
 for i=1,#rd,6 do add(routes,{n=rd[i],k=rd[i+1],a=rd[i+2],f=rd[i+3],c=rd[i+4]>0,s=rd[i+5]}) end
 -- workouts: name,"minutes,%ftp,..."
 local wks={

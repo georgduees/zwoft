@@ -14,7 +14,7 @@
 
 import { Fx, Phase, type CritEvent, type CritRace } from '../../server/crit.mjs';
 import { Action, CritCore } from '../../server/crit-session.mjs';
-import { CUP, Cup } from '../../server/cup.mjs';
+import { CUP, CUPS, Cup } from '../../server/cup.mjs';
 import { trackOf } from '../../server/tracks.mjs';
 import { DRAFT_CAP, REF, draftFactor, fxGrade, fxPower, type CritBots } from '../../server/crit-bots.mjs';
 import { writeS16 } from '../bridge/live';
@@ -76,11 +76,12 @@ export class CritSession {
   get active(): boolean { return this.core !== null; }
 
   /** `skill`: the bots' level (the cup's class); against bots alone they also close up to you (catch-up). */
-  start(itemFx: boolean, real = false, skill = 'NORMAL', cup = false): void {
+  /** `cup`: index into CUPS (null: a single crit on a loop). */
+  start(itemFx: boolean, real = false, skill = 'NORMAL', cup: number | null = null): void {
     this.real = real;
     this.itemFx = itemFx;
     this.skill = skill;
-    this.cup = cup ? new Cup({ me: ME }) : null;
+    this.cup = cup === null ? null : new Cup({ me: ME, tracks: (CUPS[cup] ?? CUPS[0]!).tracks });
     this.cupPrimes = new PrimeTally();
     this.podium = [];
     this.newRace();

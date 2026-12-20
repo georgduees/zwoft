@@ -1,4 +1,5 @@
 export const CUP: { points: number[]; lives: number; keep: number; resultS: number; standingsS: number };
+export const CUPS: { name: string; tracks: number[] }[];
 export interface CupScore { points: Map<number, number>; lifeLost: boolean; retry: boolean; over: boolean }
 export class Cup {
   constructor(opts?: { tracks?: number[]; me?: number | null; lives?: number });
