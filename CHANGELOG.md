@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-20
+
+### Changed
+- One action key, one prompt: V (or the Click's Z) pumps a flat, throws a
+  tube to a rider with a flat, fires your item or BOOST, in that order, and
+  the screen shows only the prompt for what it does now (no item chip while
+  the pump or tube game runs).
+- Picking up an item says what it does (`tacks: v = spikes behind you`),
+  the first three times per item and visit, against bots and in rooms.
+
+### Fixed
+- docs/crit.md: item boxes lie at 1/8, 3/8, 5/8 and 7/8 of every lap.
+
 ## [0.29.0] - 2026-12-20
 
 ### Added
