@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { RaceHud, hudBlocks, hudPayload } from '../src/host/racehud';
+
+describe('race HUD text', () => {
+  it('shows the warm-up and start countdown, then place, lap and kit', () => {
+    expect(hudBlocks([1, 230, 0, 2, 0, 8, 0, 0], null, null)[0]).toEqual(['=warm-up', '730m']);
+    expect(hudBlocks([2, 3, 0, 2, 0, 8, 0, 0], null, null)[0]).toEqual(['=start', '73s']);
+    expect(hudBlocks([3, 0, 1, 2, 4, 8, 0, 0], [80, 2, 1, 0], null)[0]).toEqual(['9p4/8', '7lap 1/2', '=2btl 1bar']);
+  });
+
+  it('lists effects in their colours and picks the chip: item, else boost', () => {
+    const [, fx, chip] = hudBlocks([3, 0, 1, 2, 1, 8, 2, 0b1001], null, [50, 0]);
+    expect(fx).toEqual(['9turbo!', ';draft!']);
+    expect(chip).toEqual(['9tacks v']);
+    expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], null, [50, 0])[2]).toEqual([';boost v']);
+    expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], null, [10, 0])[2]).toEqual([]);
+  });
+
+  it('encodes blocks with | and lines with newline, sending only changes', () => {
+    expect(hudPayload([['9a', '7b'], [], ['9c']])).toEqual([57, 97, 10, 55, 98, 124, 124, 57, 99]);
+    const hud = new RaceHud();
+    expect(hud.see('energy', [100, 2, 2, 0])).toBeNull();
+    expect(hud.see('race', [3, 0, 1, 2, 1, 8, 0, 0])).not.toBeNull();
+    expect(hud.see('race', [3, 0, 1, 2, 1, 8, 0, 0])).toBeNull();
+    hud.reset();
+    expect(hud.see('pull', [0, 0])).toBeNull();
+  });
+});

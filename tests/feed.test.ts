@@ -87,7 +87,7 @@ describe('feed zone on the host', () => {
     expect(repair()).toEqual([255, 1, 2]);
     // the cart's press at the feed zone is its tube throw: here a grab
     cart.send(C2H.CRIT, [CritAction.THROW, 2]);
-    frames(5);
+    frames(10); // the HUD text shares the mailbox: a few frames more
     expect(host.feed.active).toBe(false);
     expect(host.energy.bottles).toBe(1);
     expect(host.energy.bars).toBe(2);

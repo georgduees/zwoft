@@ -13,6 +13,7 @@ import {
 } from '../bridge/layout';
 import { readRideState, readU16, writeSensors, writeU16, type LiveSensors } from '../bridge/live';
 import { Mailbox, decodeText, encodeText, type Sender } from '../bridge/mailbox';
+import { RaceHud } from './racehud';
 import { ControllerInput } from './controller-input';
 import { Link } from './link';
 import { SensorHub } from './sensors';
@@ -109,6 +110,7 @@ export class Host {
   private readonly raceBox: Sender = {
     send: (type, payload) => {
       if (type === H2C.RACE) this.itemHint(payload?.[6] ?? 0);
+      if (type === H2C.RACE || type === H2C.PULL) this.sendHud(type === H2C.RACE ? 'race' : 'pull', payload ?? []);
       if (type === H2C.REPAIR) {
         this.lastRepair = payload ?? [];
         if (this.feed.active) return;
@@ -116,6 +118,8 @@ export class Host {
       this.mailbox.send(type, payload);
     },
   };
+  /** the race cart's text HUD, written here from the race messages */
+  private readonly hud = new RaceHud();
   /** what the trainer gets (grade, surface, wind); readable for tests and the debug page */
   readonly control = new TrainerControl();
   private readonly now: () => number;
@@ -467,6 +471,7 @@ export class Host {
         this.wantCompanions = payload[0] === CartId.RIDE && this.options.companions !== false;
         this.rideHelloAt = this.now();
         if (payload[0] === CartId.RIDE || payload[0] === CartId.RACE) this.resetStats();
+        this.hud.reset();
         if (payload[0] === CartId.SUMMARY) {
           this.mailbox.send(H2C.CHART, this.stats.chart());
           // a race against bots: who stood on the podium
@@ -705,7 +710,14 @@ export class Host {
     if (p.join() !== this.energySent) {
       this.energySent = p.join();
       this.mailbox.send(H2C.ENERGY, p);
+      this.sendHud('energy', p);
     }
+  }
+
+  /** HUD to the race cart when a race message changed it (after the message itself). */
+  private sendHud(kind: 'race' | 'energy' | 'pull', payload: number[]): void {
+    const h = this.hud.see(kind, payload);
+    if (h) this.mailbox.send(H2C.HUD, h);
   }
 
   /** The track raced now: against bots the referee's, in a room the room's. */
