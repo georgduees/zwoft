@@ -50,7 +50,7 @@ function fin(s)
  local p=Z.rs
  for v in all{s.d,s.et,s.av,s.mx,s.kj,s.el,unpack(s.zt)} do p..=","..v end
  br.ride(0,0,0,3)
- ui.load("zwoft-sum.p8",p..","..w..","..h)
+ ui.load("zwoft-sum.p8",p..","..w..","..h..","..(s.rf or 0))
 end
 -- zwift-style hud (pico_8 hud spec, pzwift):
 -- route bar, power / climb / ride tiles on

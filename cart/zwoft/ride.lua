@@ -21,6 +21,13 @@ X={
   end
  end,
  update=function(s)
+  -- ramp test: best ~1 min power (60 s mean,
+  -- per frame), 75% of it the new ftp; only
+  -- past the warm-up and 3 steps of the ramp
+  if Z.wk==#wks then
+   s.ea=(s.ea or 0)+(s.w-(s.ea or 0))/3600
+   if s.et>s.wb[1]+3*s.wb[3] then s.rf=max(s.rf or 0,s.ea) end
+  end
   -- a race room: on to the race cart
   local n=br.net
   if s.gc and n and n[1]==2 and routes[n[2]] and routes[n[2]].c then
