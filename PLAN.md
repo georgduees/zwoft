@@ -314,7 +314,8 @@ Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
    Trikotfarben und Tretphasen für Bots, Schatten, Banner, Zuschauer,
    Parallaxe, Wetter. Erledigt: Itemboxen und Zuschauer als Sprites
    (0.19.0), ferner Dunst-Bergkamm, kein Sprite-Rauschen am Horizont
-   (0.22.1). Tretphasen, Schatten, Helme je Bot waren schon da.
+   (0.22.1), Sonne/Mond/Lens-Flare, Partikel, Konfetti, Wackeln und
+   Hitstop, Seiten-Slide, rollende Watt (0.24.0). Tretphasen, Schatten, Helme je Bot waren schon da.
 4. Benutzerführung wie Zwift: erledigt sind Ersteinrichtung (YOUR RIDER,
    0.18.0), Hinweis bei Verbindungsverlust (0.18.0) und FTP aus dem
    Rampentest (0.19.0), Zusammenfassung mit FIT/STRAVA/DONE (0.22.0),

@@ -44,6 +44,12 @@ ui.use{p={
    -- ramp test: ftp suggestion (5 w steps)
    s.nf=p[4]>0 and mid(50,flr(p[4]*.75/5+.5)*5,600)
    s.r=a s.g=flr(a.d*10) s.x=0 s.pg=1 s.cap=0 s.sv=0 s.b=3
+   -- confetti for a ridden km (mario kart
+   -- finish): x,y,drift,fall,colour
+   s.cf={}
+   for i=1,s.g>9 and 48 or 0 do
+    add(s.cf,{rnd(128),-rnd(80),rnd(1)-.5,.6+rnd(.8),split"9,10,11,12,8,14"[i%6+1]})
+   end
    dset(16,min(dget(16)+s.g,30000))
    -- history: 6 rides x (dist, secs, avg w) in slots 22-39
    for i=39,25,-1 do dset(i,dget(i-3)) end
@@ -102,6 +108,11 @@ ui.use{p={
      A.bar(60,94,60,xpf())
     end
     bts(s)
+    for c in all(s.cf) do
+     c[1]+=c[3]+sin(c[2]/30)*.3 c[2]+=c[4]
+     rectfill(c[1],c[2],c[1]+(c[2]\4%2),c[2]+1,c[5])
+     if c[2]>130 then del(s.cf,c) end
+    end
    elseif s.pg==2 then
     M.card(3,16,122,44)
     A.text("POWER",8,19,SUB)

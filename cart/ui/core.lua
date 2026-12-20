@@ -72,6 +72,7 @@ end
 --  fps=60 to redraw every frame, default 30}
 function ui.open(n,a)
  local s={p=ui.p[n],n=n}
+ ui.sl=24
  add(ui.stack,s)
  ui.dirty=true
  if s.p.init then s.p.init(s,a) end
@@ -82,7 +83,7 @@ function ui.go(n,a)
  ui.open(n,a)
 end
 function ui.back()
- if #ui.stack>1 then deli(ui.stack) end
+ if #ui.stack>1 then deli(ui.stack) ui.sl=-24 end
 end
 function ui.active() return #ui.stack>0 end
 -- fade out, then load another cart
@@ -106,7 +107,11 @@ function ui.draw()
  local l=ui.ld
  if l then l[3]+=1 else ui.fi=max(ui.fi-1,0) end
  local f=l and l[3] or ui.fi
- if f==0 and not ui.dirty and ui.fr%(ui.stack[n].p.fps==60 and 1 or 2)!=0 then return end
+ -- a new page slides in (snes menus): every
+ -- frame until it sits
+ local sl=ui.sl or 0
+ ui.sl=abs(sl)<1 and 0 or sl*.6
+ if f==0 and sl==0 and not ui.dirty and ui.fr%(ui.stack[n].p.fps==60 and 1 or 2)!=0 then return end
  ui.dirty=false
  ui.skin(ui.stack[n].p.dark and 1)
  local i=n
@@ -116,7 +121,9 @@ function ui.draw()
   if not s.p.modal and not s.p.raw then
    rectfill(0,0,127,127,BG)
   end
+  if j==n and not s.p.raw then camera(-sl\1) end
   s.p.draw(s)
+  camera()
  end
  clip() fillp()
  -- dithered fade to BG (level f of 16)
