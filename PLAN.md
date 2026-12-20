@@ -329,6 +329,6 @@ Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
 6. Zum Schluss: Tests mit echter Hardware, Upload bei Garmin Connect,
    dann 1.0.0.
 
-Noch zu prüfen: Chrome `navigator.bluetooth.getDevices()` (Wiederverbinden
-ohne Dialog); alte Adresse www.duees.de/zwoft zeigt noch 0.12.1 (GitHub
+Noch zu prüfen: Wiederverbinden nach Neuladen über `getDevices()` (0.23.0)
+mit echten Sensoren; alte Adresse www.duees.de/zwoft zeigt noch 0.12.1 (GitHub
 Pages) – umleiten oder abschalten.
