@@ -6,9 +6,9 @@ local function pchart(a,x,y,w,h)
  local f,e=ftp()*1.5,y+h-1
  for i=0,w-1 do
   local k=flr(i/w*n)+1
-  local v=a.rw[k]
+  local v,r=a.rw[k],a.rh[k]
   line(x+i,e,x+i,e-mid(v/f,0,1)*(h-1),zc[zr(v/ftp())])
-  pset(x+i,e-mid((a.rh[k]-60)/(ZK.hrm-60),0,1)*(h-1),RED)
+  if r>0 then pset(x+i,e-mid((r-60)/(ZK.hrm-60),0,1)*(h-1),RED) end
  end
  for i=0,w-1,3 do pset(x+i,e-(h-1)/1.5,TXT) end
 end
@@ -16,17 +16,23 @@ end
 ui.use{p={
  summary={
   init=function(s)
-   -- route,d,t,avg,max,kj,el,6 zone secs,"w"+power,"h"+hr
+   -- route,km,secs,ramp w, then STATS bytes:
+   -- avg,max,np,kj,climb (u16 le),w'bal,best
+   -- minute (u16), 6 zone shares (engine.lua fin)
    local p=split(stat(6))
-   if #p<15 then p=split"1,2.5,900,180,320,160,60,60,300,200,100,50,20,w,h" end
-   local a={rt=routes[p[1]],d=p[2],t=p[3],aw=p[4],mx=p[5],kj=p[6],el=p[7],
-    zt={unpack(p,8,13)},rw={},rh={}}
-   for i=2,#p[14],2 do
-    add(a.rw,tonum(sub(p[14],i,i+1))/99*ftp()*1.5)
-    add(a.rh,60+tonum(sub(p[15],i,i+1))/99*(ZK.hrm-60))
+   if #p<23 then p=split"1,2.5,900,0,180,0,64,1,190,0,160,0,60,0,50,0,0,10,30,30,20,8,2" end
+   local function u(i) return p[i]+p[i+1]*256 end
+   local a={rt=routes[p[1]],d=p[2],t=p[3],aw=u(5),mx=u(7),kj=u(11),el=u(13),
+    zt={unpack(p,18)},rw={},rh={}}
+   -- the charts: 64 power (/4) + 64 hr bytes
+   -- from the host (H2C.CHART)
+   function br.h(t,b)
+    if t==19 then
+     for i=1,64 do a.rw[i]=b[i]*4 a.rh[i]=b[i+64] end
+    end
    end
    -- ramp test: ftp suggestion (5 w steps)
-   s.nf=p[16] and p[16]>0 and mid(50,flr(p[16]*.75/5+.5)*5,600)
+   s.nf=p[4]>0 and mid(50,flr(p[4]*.75/5+.5)*5,600)
    s.r=a s.g=flr(a.d*10) s.x=0 s.pg=1 s.cap=0 s.sv=0
    dset(16,min(dget(16)+s.g,30000))
    -- history: 6 rides x (dist, secs, avg w) in slots 22-39

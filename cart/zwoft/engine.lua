@@ -31,26 +31,14 @@ local function grade(s)
  local p=s.d/r.k%1
  return (prof(r,p+.01)-prof(r,p))*300*r.a
 end
--- 0..1 -> two digits
-local function q(v)
- v=flr(mid(v,0,.99)*100)
- return (v<10 and "0" or "")..v
-end
--- result string: route,stats,zone secs,
--- then 64 power + 64 hr samples (2 digits each)
+-- result string for the summary cart: route,
+-- km, seconds, ramp test watts, then the host's
+-- STATS bytes (the charts come from the host)
 function fin(s)
- local n,w,h=#s.rw,"w","h"
- if n>1 then
-  for i=0,63 do
-   local k=flr(i/64*n)+1
-   w..=q(s.rw[k]/(ftp()*1.5))
-   h..=q((s.rh[k]-60)/(ZK.hrm-60))
-  end
- end
- local p=Z.rs
- for v in all{s.d,s.et,s.av,s.mx,s.kj,s.el,unpack(s.zt)} do p..=","..v end
+ local p=Z.rs..","..s.d..","..s.et..","..(s.rf or 0)
+ for v in all(br.st) do p..=","..v end
  br.ride(0,0,0,3)
- ui.load("zwoft-sum.p8",p..","..w..","..h..","..(s.rf or 0))
+ ui.load("zwoft-sum.p8",p)
 end
 -- zwift-style hud (pico_8 hud spec, pzwift):
 -- route bar, power / climb / ride tiles on
@@ -353,7 +341,7 @@ ui.use{p={
    br.send(5,pf)
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1} s.np=0
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
-   s.rw={} s.rh={} s.iv=1 s.nx=0 s.lx=0 s.hd=0 s.lu=0 s.bf=0
+   s.lx=0 s.hd=0 s.lu=0 s.bf=0
    -- no lane unless the race cart sets one
    poke(0x5f97,0)
    s.bl=100 s.av=0 s.kj=0 s.el=0 s.mx=0 br.st=nil
@@ -398,15 +386,6 @@ ui.use{p={
    if rl then s.w=br.pw() else s.w=max(0,s.w+(tw-s.w)*.05+rnd(4)-2) end
    -- smoothed watts for the readout
    s.sw=s.sw or s.w s.sw+=(s.w-s.sw)*.1
-   -- ride log: <128 samples, halved in resolution when full
-   if s.et>=s.nx then
-    add(s.rw,s.sw) add(s.rh,s.hr) s.nx+=s.iv
-    if #s.rw>127 then
-     local a,b={},{}
-     for i=1,#s.rw,2 do add(a,s.rw[i]) add(b,s.rh[i]) end
-     s.rw=a s.rh=b s.iv*=2
-    end
-   end
    -- readouts refresh once per second
    if flr(s.et)!=s.dq then
     s.dq=flr(s.et) mood(s)
