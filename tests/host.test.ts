@@ -117,6 +117,26 @@ describe('Host with a simulated cart', () => {
     expect(host.stats.seconds).toBe(0);
   });
 
+  it('rides the demo rider without sensors: power, cadence and heart rate for the cart', () => {
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    const host = new Host(gpio, createMockBluetooth(), {});
+    host.start();
+    gpio[PIN.SCENE] = Scene.RIDING;
+    gpio[PIN.GEAR] = 17;
+    for (let i = 0, now = 0; i < 600; i++) {
+      now += 16;
+      host.tick(now);
+      gpio[PIN.RIDER_POWER] = gpio[PIN.POWER]!; // the cart rides with what it gets
+      gpio[PIN.RIDER_POWER + 1] = gpio[PIN.POWER + 1]!;
+    }
+    expect(gpio[PIN.POWER]! + gpio[PIN.POWER + 1]! * 256).toBeGreaterThan(50);
+    expect(gpio[PIN.CADENCE]).toBeGreaterThan(40);
+    expect(gpio[PIN.HEART_RATE]).toBeGreaterThan(90);
+    gpio[PIN.SCENE] = Scene.MENU;
+    host.tick(10_000);
+    expect(gpio[PIN.HEART_RATE]).toBe(0);
+  });
+
   it('answers HELLO and connects a sensor on request', async () => {
     const { gpio, host, cart, received, frames } = setup();
     expect(gpio[PIN.VERSION]).toBe(1);

@@ -11,7 +11,7 @@ import { openClick, pickClick, type ClickConnection } from '../ble/zwift-click';
 import {
   C2H, CartId, CritAction, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, NetStatus, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
-import { readRideState, readU16, writeSensors, writeU16 } from '../bridge/live';
+import { readRideState, readU16, writeSensors, writeU16, type LiveSensors } from '../bridge/live';
 import { Mailbox, decodeText, encodeText, type Sender } from '../bridge/mailbox';
 import { ControllerInput } from './controller-input';
 import { Link } from './link';
@@ -20,6 +20,7 @@ import { TrainerControl } from './trainer-control';
 import { gearRatio } from './gears';
 import { DEFAULT_PROFILE, RidePhysics, type RiderProfile } from '../physics/ride';
 import { LiveStats } from '../record/live-stats';
+import { DemoRider } from './demo-rider';
 import { Recorder, SNAP_EVERY_S } from '../record/recorder';
 import { GroupRide, readDistanceM, type GroupOptions } from './group';
 import { FeedZone } from './feed';
@@ -108,6 +109,9 @@ export class Host {
   stats = new LiveStats();
   private statsDue = 0;
   private statsUpM = 0;
+  /** fills in power, cadence and heart rate no sensor delivers while riding */
+  readonly demo = new DemoRider();
+  private demoAt: number | null = null;
   readonly group: GroupRide | null;
   readonly companions: Companions;
   readonly crit: CritSession;
@@ -158,7 +162,7 @@ export class Host {
     this.tickCount = (this.tickCount + 1) & 0xff;
     g[PIN.HOST_TICK] = this.tickCount;
     g[PIN.FLAGS] = this.flags(now);
-    writeSensors(g, this.hub.live(now));
+    writeSensors(g, this.sensors(now));
     for (const message of this.mailbox.poll()) this.handle(message.type, message.payload);
     this.applyButtons();
     this.ride(now);
@@ -533,7 +537,25 @@ export class Host {
     }
   }
 
+  /** The sensors for the cart; while riding, the demo rider fills the gaps. */
+  private sensors(now: number): LiveSensors {
+    const live = this.hub.live(now);
+    const state = readRideState(this.gpio);
+    if (state.scene !== Scene.RIDING) { this.demoAt = null; return live; }
+    const dt = this.demoAt === null ? 0 : Math.min((now - this.demoAt) / 1000, 0.25);
+    this.demoAt = now;
+    const has = (k: 'powerW' | 'cadenceRpm' | 'heartRate') => this.hub.current(k, now) !== undefined;
+    return this.demo.step(live, {
+      speedKmh: this.physics.speedMps * 3.6,
+      gear: state.gear,
+      targetW: state.targetPowerW, // the cart sets one only in workouts
+      ftpW: this.profile.ftpW,
+      has: { power: has('powerW'), cadence: has('cadenceRpm'), heartRate: has('heartRate') },
+    }, dt);
+  }
+
   private resetStats(): void {
+    this.demo.reset(this.profile.ftpW);
     this.stats = new LiveStats();
     this.statsDue = 0;
     this.statsUpM = 0;
