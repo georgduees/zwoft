@@ -217,9 +217,9 @@ function screenshot(): void {
     void shareRide(ride).catch((error: unknown) => console.warn('[zwoft] share image failed', error));
     return;
   }
-  void grabGame(512).then((blob) => {
-    if (blob) return shareFile(blob, `zwoft-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`, 'Zwoft');
-  });
+  grabGame(512)
+    .then((blob) => blob && shareFile(blob, `zwoft-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`, 'Zwoft'))
+    .catch((error: unknown) => console.warn('[zwoft] screenshot failed', error));
 }
 
 /**
