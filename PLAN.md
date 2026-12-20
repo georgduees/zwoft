@@ -313,10 +313,12 @@ Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
    Renn-Cart.
 3. Grafik: Spritesheets pro Strecke/Thema aus Daten-Carts (`reload()`),
    Trikotfarben und Tretphasen für Bots, Schatten, Banner, Zuschauer,
-   Parallaxe, Wetter.
-4. Benutzerführung wie Zwift: Ersteinrichtung im Cart, Overlay bei
-   Verbindungsverlust, Zusammenfassung mit Graph und Upload vorn,
-   FTP aus dem Rampentest übernehmen, Settings gruppiert.
+   Parallaxe, Wetter. Erledigt: Itemboxen und Zuschauer als Sprites
+   (0.19.0). Im Renn-Cart sind 182 Tokens frei, Schritt 2 kommt zuerst.
+4. Benutzerführung wie Zwift: erledigt sind Ersteinrichtung (YOUR RIDER,
+   0.18.0), Hinweis bei Verbindungsverlust (0.18.0) und FTP aus dem
+   Rampentest (0.19.0). Offen: Zusammenfassung mit Upload vorn,
+   Settings gruppiert.
 5. Realismus: Rollwiderstand je Untergrund, Wind je Abschnitt, Kurven und
    Abfahrten, weichere Steigung an Kuppen.
 6. Zum Schluss: Tests mit echter Hardware, Upload bei Garmin Connect,
