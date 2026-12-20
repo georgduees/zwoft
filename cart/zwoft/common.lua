@@ -65,7 +65,7 @@ end
 -- default,labels (| between, none: empty),
 -- icon; one string, one def per ';'
 local cf={}
-for l in all(split("ftp,FTP,2,50,600,5,250,,bolt;kg,WEIGHT,1,40,150,1,75,,user;cm,HEIGHT CM,3,140,210,1,178,,user;bike,BIKE KG,4,5,20,1,8,,gear;diff,DIFFICULTY %,8,0,100,10,50,,gear;hud,HUD,6,0,2,1,0,FULL|MIN|CLEAN,screen;snap,SNAPSHOT,15,0,3,1,2,OFF|10S|30S|60S,screen;bots,COMPANIONS,10,0,1,1,1,OFF|ON,user;ifx,ITEM FX,0,0,1,1,1,OFF|ON,bolt;fair,CRIT FAIR,12,0,1,1,0,ARCADE|REAL,bolt;blv,BOT LEVEL,17,0,2,1,1,EASY|NORMAL|HARD,user;jer,JERSEY,9,0,6,1,0,ORANGE|BLUE|RED|GREEN|YELLOW|PINK|WHITE,user;unit,UNIT,5,0,1,1,0,KM|MI,ruler;mode,TRAINER,11,0,1,1,0,ERG|SIM,gear;autop,AUTOPAUSE,13,0,1,1,1,OFF|ON,pause;music,SOUND,14,0,1,1,1,OFF|ON,note;light,LIGHT,18,0,5,1,0,AUTO|NOON|GOLDEN|DUSK|CLOUDY|NIGHT,sun",";")) do
+for l in all(split("ftp,FTP,2,50,600,5,250,,bolt,PROFILE;kg,WEIGHT,1,40,150,1,75,,user,PROFILE;cm,HEIGHT CM,3,140,210,1,178,,user,PROFILE;bike,BIKE KG,4,5,20,1,8,,gear,PROFILE;jer,JERSEY,9,0,6,1,0,ORANGE|BLUE|RED|GREEN|YELLOW|PINK|WHITE,user,PROFILE;unit,UNIT,5,0,1,1,0,KM|MI,ruler,PROFILE;mode,TRAINER,11,0,1,1,0,ERG|SIM,gear,RIDE;diff,DIFFICULTY %,8,0,100,10,50,,gear,RIDE;autop,AUTOPAUSE,13,0,1,1,1,OFF|ON,pause,RIDE;bots,COMPANIONS,10,0,1,1,1,OFF|ON,user,RIDE;blv,BOT LEVEL,17,0,2,1,1,EASY|NORMAL|HARD,user,RIDE;fair,CRIT FAIR,12,0,1,1,0,ARCADE|REAL,bolt,RIDE;ifx,ITEM FX,0,0,1,1,1,OFF|ON,bolt,RIDE;hud,HUD,6,0,2,1,0,FULL|MIN|CLEAN,screen,DISPLAY;light,LIGHT,18,0,5,1,0,AUTO|NOON|GOLDEN|DUSK|CLOUDY|NIGHT,sun,DISPLAY;snap,SNAPSHOT,15,0,3,1,2,OFF|10S|30S|60S,screen,DISPLAY;music,SOUND,14,0,1,1,1,OFF|ON,note,DISPLAY",";")) do
  local d=split(l)
  d[8]=d[8]!="" and split(d[8],"|") or nil
  add(cf,d)
