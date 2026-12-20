@@ -193,6 +193,16 @@ local function sky(s)
   rectfill(0,47+i*4,127,50+i*4,BLU|ONACC<<4)
  end
  fillp()
+ -- sun by the light (day high, gold low and
+ -- big, dusk red at the hills), night moon;
+ -- none when overcast. far: half the turn
+ local m=s.mo
+ s.sx,s.sy=(170-s.hd/2)%256-64,split"14,34,44,0,16"[m]
+ if m!=4 then
+  circfill(s.sx,s.sy,split"5,7,8,0,4"[m],split"10,9,8,0,14"[m])
+  -- bright core; the moon a crescent
+  if m<4 then circfill(s.sx,s.sy,3,split"14,10,9"[m]) else circfill(s.sx+2,s.sy-1,3,BLU) end
+ end
  for i=0,4 do
   local x,y=(i*37-s.d*60-s.hd*.3-t()*.5)%170-20,30+i*7%13
   circfill(x,y,3,ONACC) circfill(x+5,y-2,4,ONACC) circfill(x+10,y,3,ONACC)
@@ -349,7 +359,7 @@ ui.use{p={
    br.send(5,pf)
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1} s.np=0
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
-   s.lx=0 s.hd=0 s.lu=0 s.bf=0
+   s.lx=0 s.hd=0 s.lu=0 s.bf=0 s.pt={} s.sk=0 s.hs=0
    -- no lane unless the race cart sets one
    poke(0x5f97,0)
    s.bl=100 s.av=0 s.kj=0 s.el=0 s.mx=0 br.st=nil
@@ -398,11 +408,14 @@ ui.use{p={
      local function u(i) return b[i]+b[i+1]*256 end
      s.av,s.mx,s.np,s.kj,s.el,s.bl,s.bm,s.zt=u(1),u(3),u(5),u(7),u(9),b[11],u(12),{unpack(b,14)}
     end
-    s.dw=flr(s.sw) s.dv=flr(dk(s.v)) s.dh=flr(s.hr) s.de=flr(s.el)
+    s.wt=flr(s.sw) s.dv=flr(dk(s.v)) s.dh=flr(s.hr) s.de=flr(s.el)
     s.lb=board(s)
     s.da={s.dh,flr(s.av),flr(s.bl)}
     s.db={s.de.."M",flr(s.np),flr(s.kj)}
    end
+   -- watts run to the new value (odometer)
+   local dw=(s.wt or 0)-s.dw
+   s.dw+=sgn(dw)*min(abs(dw),ceil(abs(dw)/6))
    -- crank angle, one turn = 4 frames
    s.ph=(s.ph+s.cad/3600)%1
    local gr=grade(s)
@@ -419,8 +432,30 @@ ui.use{p={
    if X.done and X.done(s) then fin(s) end
   end,
   draw=function(s)
+   -- hitstop (street fighter): a hit holds
+   -- the last frame a moment
+   if s.hs>0 then s.hs-=1 return end
    cls(BG)
+   -- shake: the road jolts, the hud stays
+   local k=s.sk s.sk=max(k-1,0)
+   camera(rnd(k)-k/2,rnd(k)-k/2)
    road(s)
+   camera()
+   -- lens flare (out run): the road runs
+   -- into a day or golden sun
+   local fx=64-s.sx
+   if s.mo<3 and abs(fx)<40 then
+    for i=.6,1.8,.6 do circ(64+fx*i,s.sy+(64-s.sy)*i,5-i*2,YEL) end
+   end
+   -- particles (mario kart): dust off your
+   -- wheels when flying, sparks in the draft
+   if s.v>45 or s.w>ftp()*1.2 then add(s.pt,{60+s.lx+rnd(8),107,rnd(2)-1,-rnd(1.5),9,SUB2}) end
+   if br.has(128) and rnd()<.4 then add(s.pt,{40+rnd(48),70+rnd(30),0,2+rnd(2),6,YEL}) end
+   for p in all(s.pt) do
+    p[1]+=p[3] p[2]+=p[4] p[4]+=.1 p[5]-=1
+    pset(p[1],p[2],p[6])
+    if p[5]<0 then del(s.pt,p) end
+   end
    if s.hud<2 then hud_top(s,grade(s)) end
    -- group: room code, riders, slipstream
    if s.gc then
