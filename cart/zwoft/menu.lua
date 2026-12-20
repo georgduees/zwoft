@@ -41,6 +41,16 @@ end
 -- a little rider rolls over the profile
 -- (overworld map), bobbing as it pedals
 local function rider(r,x,y,w,h)
+ -- behind it the land drifts by (parallax):
+ -- far hills dithered, near hills dark
+ clip(x,y-4,w,h+4)
+ for i=0,w-1 do
+  fillp(0x5a5a.8)
+  line(x+i,y+h,x+i,y+h-20+sin((i+t()*2)/64)*5,BG)
+  fillp()
+  line(x+i,y+h,x+i,y+h-10+sin((i+t()*5)/40)*3,BG)
+ end
+ clip()
  chart(r,x,y,w,h)
  local i=flr(t()*12)%w
  sspr(0,16,16,16,x+i-4,y+h-10-r["c"..w][i][1]*h*.9+t()*8%2\1,8,8)

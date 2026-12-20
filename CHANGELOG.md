@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-20
+
+### Added
+- Race podium: after a race the summary opens on 2nd, 1st and 3rd on their
+  steps, you jumping in your jersey if you made it, with confetti; your
+  place and the field below.
+- Home and route pages: far and near hills drift behind the route profile.
+
+### Changed
+- Race cart: the start/finish gantry and the tacks are sprites now, which
+  frees tokens for later race fixes (275 free).
+
 ## [0.25.0] - 2026-12-20
 
 ### Added
