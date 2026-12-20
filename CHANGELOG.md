@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-20
+
+### Added
+- A little rider rolls over the route profile on the home and route pages.
+- LEVEL UP! bounces on the summary when a ride crosses a level.
+- You rock out of the saddle when you sprint.
+
+### Changed
+- Cartoon look: riders have an outline, clouds are puffy outlined sprites,
+  the near hills and the route profiles have a rim.
+
 ## [0.24.0] - 2026-12-20
 
 ### Added

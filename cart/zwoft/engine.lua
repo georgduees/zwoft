@@ -205,7 +205,9 @@ local function sky(s)
  end
  for i=0,4 do
   local x,y=(i*37-s.d*60-s.hd*.3-t()*.5)%170-20,30+i*7%13
-  circfill(x,y,3,ONACC) circfill(x+5,y-2,4,ONACC) circfill(x+10,y,3,ONACC)
+  -- puffy outlined cloud (sprite), every
+  -- other one mirrored
+  sspr(40,50,24,12,x-4,y-6,24,12,i%2>0)
  end
  if not s.r.hh then
   s.r.hh={}
@@ -216,7 +218,11 @@ local function sky(s)
  fillp(0x5a5a)
  for x=0,127 do line(x,60,x,s.r.hh[(x*2+s.hd\2+99)%256]-5,HILL|BLU<<4) end
  fillp()
- for x=0,127 do line(x,60,x,s.r.hh[(x+s.hd\1)%256],HILL) end
+ -- near hills with a dark rim (cartoon)
+ for x=0,127 do
+  local h=s.r.hh[(x+s.hd\1)%256]
+  line(x,60,x,h,HILL) pset(x,h,DARK)
+ end
 end
 local function road(s)
  local d,r=s.d,s.r
@@ -324,8 +330,10 @@ local function road(s)
  clip()
  ovalfill(58+s.lx,106,69+s.lx,108,DARK)
  pal(9,jc[ui.get"jer"+1])
- spr(32,56+s.lx,92,2,2)
- legs(56+s.lx,92,1,s.ph)
+ -- out of the saddle: the body rocks
+ local y=92-(s.w>ftp()*1.2 and s.ph<.5 and 1 or 0)
+ spr(32,56+s.lx,y,2,2)
+ legs(56+s.lx,y,1,s.ph)
  pal(9,9)
 end
 
