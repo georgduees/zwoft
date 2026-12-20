@@ -118,6 +118,7 @@ export const H2C = {
   DEBUG: 0x11, // [on 0/1]  the cart prints its CPU load (stat 1) and Lua memory (stat 0), from ?debug=1
   STATS: 0x12, // [avg, max, np, kJ, climb m (u16 LE each), W'bal %, best minute u16, 6 zone shares %]  riding, once a second
   CHART: 0x13, // [64 x watts / 4, 64 x heart rate]  the ride just finished, to the summary cart after its HELLO
+  PODIUM: 0x14, // text: the top three's names, comma separated ('' = you)  to the summary cart after its HELLO, after a race against bots
   TRACK: 0x0f, // [route]  the race cart rides this track now (cup); 0 = the cup is over, the ride ends
 } as const;
 
