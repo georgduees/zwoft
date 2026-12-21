@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- The ride page shares the time-lapse as an MP4 video for Strava, which
+  takes no GIFs: H.264 from WebCodecs, 1024 px square with sharp pixels,
+  25 fps, a quarter second per picture and at most 29 s (Strava keeps a
+  video's first 30 s). Own MP4 muxer (`src/share/mp4.ts`, fast start).
+
 ## [1.0.1] - 2026-12-21
 
 ### Fixed

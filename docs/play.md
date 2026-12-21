@@ -127,7 +127,10 @@ charts and, after a race, the podium. FIT saves the file, STRAVA uploads
 it to your own Strava account (each rider signs in once in their own
 browser), DONE goes home. In ME → YOUR RIDES: PICTURE makes the ride
 picture to add to the Strava activity by hand (Strava's API takes no
-photos).
+photos). With SNAPSHOT on, the ride page also makes a time-lapse: as a GIF
+(messengers) and as an MP4 video for Strava, which takes no GIFs (H.264,
+1024 px square, at most 29 s, since Strava keeps a video's first 30 s; add
+it in the Strava app). The video needs Chrome or Edge (WebCodecs).
 
 ## Testing flags
 
