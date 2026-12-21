@@ -25,12 +25,6 @@ local function legs(x,y,k,q)
  end
 end
 
--- group rides loop the route
-local function grade(s)
- local r=s.r
- local p=s.d/r.k%1
- return (prof(r,p+.01)-prof(r,p))*300*r.a
-end
 -- result string for the summary cart: route,
 -- km, seconds, ramp test watts, then the host's
 -- race place*256+field (0: no race), then
@@ -158,7 +152,8 @@ local function el(r,m) return prof(r,m/250/r.k%1)*30*lk*r.a*r.k end
 -- bends: long sweeps, and on climbs and
 -- descents over 3 % serpentines (tight,
 -- left and right in turn)
--- grade in % at road unit m (4 m)
+-- grade in % at road unit m (4 m); group
+-- rides loop the route
 local function gm(r,m)
  local p=m/250/r.k%1
  return (prof(r,p+.01)-prof(r,p))*300*r.a
@@ -230,14 +225,17 @@ local function sky(s)
   for x=0,255 do s.r.hh[x]=60-flr(7+4*sin(x/64+s.r.f)+2*sin(x/16)) end
  end
  -- far ridge (half the turn, in the haze),
- -- then the near hills
+ -- then the near hills. up high they sink
+ -- (you look over them), down low they rise
+ local a=mid(-4,(prof(s.r,s.d/s.r.k%1)-.5)*s.r.a*24,8)
  fillp(0x5a5a)
- for x=0,127 do line(x,60,x,s.r.hh[(x*2+s.hd\2+99)%256]-5,HILL|BLU<<4) end
+ for x=0,127 do line(x,60,x,s.r.hh[(x*2+s.hd\2+99)%256]-5+a/2,HILL|BLU<<4) end
  fillp()
- -- near hills with a dark rim (cartoon)
+ -- near hills with a dark rim (cartoon),
+ -- the high peaks snow-capped
  for x=0,127 do
-  local h=s.r.hh[(x+s.hd\1)%256]
-  line(x,72,x,h,HILL) pset(x,h,DARK)
+  local h=s.r.hh[(x+s.hd\1)%256]+a
+  line(x,72,x,h,HILL) line(x,h,x,h+1,h<50 and 7 or DARK)
  end
  -- the route's skyline in front, fastest:
  -- city, peaks, forest or cliffs (sprites)
@@ -288,6 +286,9 @@ local function road(s)
     rectfill(c-h,v,c+h,v,m%2<1 and kc or ONACC)
     rectfill(c-h+2,v,c+h-2,v,m%2<1 and DARK or SUB2)
    end
+   -- climbs: the grade painted on the
+   -- asphalt every 100 m (fans' chalk)
+   if k>=3 and m%25==0 and i<20 then print(k\1 .."%",cx-4,y,gc(k)) end
    top=y
   end
  end
@@ -362,7 +363,6 @@ local function road(s)
  end
  clip()
  ovalfill(58+s.lx,106,69+s.lx,108,DARK)
- pal(9,jc[ui.get"jer"+1])
  -- out of the saddle: the body rocks
  local y,x=92-(s.w>ftp()*1.2 and s.ph<.5 and 1 or 0),56+s.lx
  -- a white rim around you (all colours to
@@ -469,7 +469,7 @@ ui.use{p={
    s.dw+=sgn(dw)*min(abs(dw),ceil(abs(dw)/6))
    -- crank angle, one turn = 4 frames
    s.ph=(s.ph+s.cad/3600)%1
-   local gr=grade(s)
+   local gr=gm(s.r,s.d*250)
    br.ride(gr,X.mode(s),tw,1,s.ge,max(s.w))
    -- speed: host physics, else a rough stand-in
    local v=br.on() and br.spd() or max(8,20+s.w/ftp()*15-gr*1.5)
@@ -507,7 +507,7 @@ ui.use{p={
     pset(p[1],p[2],p[6])
     if p[5]<0 then del(s.pt,p) end
    end
-   if s.hud<2 then hud_top(s,grade(s)) end
+   if s.hud<2 then hud_top(s,gm(s.r,s.d*250)) end
    -- group: room code, riders, slipstream
    if s.gc then
     local n=br.net or {1}

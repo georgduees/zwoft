@@ -110,8 +110,7 @@ X={
      for x=cx-wd,cx+wd,max(p*6,2) do rectfill(x,y-1,x+max(p*3,1),y,TXT) end
      -- a crowd on both sides of the line
      local cw=p*32
-     sspr(40,8,16,8,cx-wd-4-cw,y-cw/2,cw,cw/2)
-     sspr(40,8,16,8,cx+wd+4,y-cw/2,cw,cw/2,true)
+     for m=-1,1,2 do sspr(40,8,16,8,cx+m*(wd+4+cw/2)-cw/2,y-cw/2,cw,cw/2,m>0) end
     else
      -- item boxes (sprite 23), bobbing
      local r=p*8+2
@@ -143,15 +142,12 @@ X={
    if ph==2 then A.big(l,64,70,ACC) end
    -- race kit in one panel bottom left (tow,
    -- kit, pull and energy bars, item chip)
-   if ph==3 then tile(0,84,42,23) end
-   -- pull bank: slipstream you gave
-   local pl=br[12]
-   if ph==3 and pl then
-    bar(86,pl[1],GRN)
+   -- pull bank: slipstream you gave; energy
+   -- (red: cracked)
+   if ph==3 then
+    local e=br[16] or {0,0,0,0}
+    tile(0,84,42,23) bar(86,(br[12] or {0})[1],GRN) bar(93,e[1],e[4]&1>0 and RED or YEL)
    end
-   -- energy (red: cracked)
-   local e=br[16]
-   if ph==3 and e then bar(93,e[1],e[4]&1>0 and RED or YEL) end
    -- flat: pump timing; passing one: tube throw
    -- one action key, one prompt: pump or
    -- tube first, then the item, then BOOST
@@ -182,7 +178,7 @@ X={
   if p then
    tile(30,p[1],68,4+#p[2]*6)
    for i,l in ipairs(p[2]) do
-    local h=sub(l,1,1)=="*"
+    local h=ord(l)==42
     A.text(h and sub(l,2) or l,34,p[1]-3+i*6,h and ACC or TXT)
    end
   end

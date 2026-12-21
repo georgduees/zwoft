@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-21
+
+### Added
+- Climbs over 3 % have their grade painted on the asphalt every 100 m,
+  in the grade's colour.
+- The background hills sink as you climb and rise as you drop (by the
+  route's altitude); the high peaks are snow-capped.
+
+### Changed
+- The engine's duplicate grade function is gone (the road's gm serves the
+  hud and the trainer); the race kit panel and the start crowd are drawn
+  with fewer tokens.
+
 ## [0.38.0] - 2026-12-21
 
 ### Added
