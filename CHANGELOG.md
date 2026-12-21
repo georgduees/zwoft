@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.1.0] - 2026-12-21
+## [1.1.1] - 2026-12-21
+
+### Fixed
+- 1.1.0 did not deploy: the browser test looked for one time-lapse
+  button and found two (GIF and video). It now clicks each and checks the
+  MP4 download too.
+
+## [1.1.0] - 2026-12-21 (not deployed)
 
 ### Added
 - The ride page shares the time-lapse as an MP4 video for Strava, which
