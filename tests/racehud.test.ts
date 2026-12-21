@@ -36,4 +36,18 @@ describe('race HUD text', () => {
     const p = hud.see('tick')!;
     expect(String.fromCharCode(...p)).toContain('turbo! =|');
   });
+
+  it('names the kit bars, prompts pump or tube, and warns of tacks on your lane', () => {
+    const b = hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], [80, 1, 1, 1], [30, 2], null, {}, [40, 1, 0], true);
+    expect(b[1]![0]).toBe('8tacks! <>');
+    expect(b[3]).toEqual(['8pump v 40%']);
+    expect(b[4]).toEqual([';tow2', '8fuel']);
+    expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], null, null, null, {}, [255, 1, 2])[3]).toEqual([';food! v']);
+    const hud = new RaceHud(() => 0);
+    hud.see('race', [3, 0, 1, 2, 1, 8, 0, 0]);
+    hud.me = { m: 100, lane: 1 };
+    const tacks = (m: number, lane: number) => [1, m & 0xff, (m >> 8) | (lane << 6)];
+    expect(String.fromCharCode(...hud.see('tacks', tacks(120, 1))!)).toContain('tacks!');
+    expect(String.fromCharCode(...hud.see('tacks', tacks(120, 2))!)).not.toContain('tacks!');
+  });
 });
