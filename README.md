@@ -5,20 +5,23 @@ trainer and heart-rate sensor via Web Bluetooth, then ride solo, on group
 rides, or in arcade crit races with power-ups — together with friends and
 bots.
 
-Status: early development (0.14.0): solo rides with companions, group
+Status: early development (0.39.0): solo rides with companions, group
 rides (AUSFAHRT), crit races against bots and people on a pseudo-3D road
-with light moods (rider-type bots, PULL/BOOST, lanes, flats with a pump
-game and thrown tubes, ENERGY with bottles and bars, feed zone, sprint and
-climb points), cups of four tracks against bots and in rooms, scheduled
-events with results (events.html), watching rooms
-and races live (watch.html), FIT/TCX export and Strava upload work; 1.0
-(stability, real hardware) is next. Tested with the built-in mock only, not yet with real hardware. See [PLAN.md](PLAN.md) for
+(ARCADE or REAL look, tilting horizon, climbs called out 200 m ahead) with
+light moods, power-ups, lanes, flats with a pump game and thrown tubes,
+ENERGY with bottles and bars, QUICK RACE, three cups of four ~5-minute
+tracks with mixed points (place, help, effort) against bots and in rooms,
+a ramp test for FTP, a calculated effort (RPE) from heart rate and power,
+scheduled events, watching rooms and races live (watch.html), FIT/TCX
+export, ride pictures and Strava upload per rider. 1.0 (real hardware) is
+next: tested with the built-in mock only, not yet with real hardware; see
+[docs/hardware-test.md](docs/hardware-test.md). See [PLAN.md](PLAN.md) for
 architecture and milestones and [CHANGELOG.md](CHANGELOG.md) for released
 versions.
 
 ## How it works
 
-Press Start and everything happens inside the PICO-8 cart, including
+How to play: [docs/play.md](docs/play.md). Press Start and everything happens inside the PICO-8 cart, including
 pairing your trainer, heart-rate strap and Zwift Click (DEVICES page). The cart and the browser talk through PICO-8's 128 GPIO
 pins: live sensor values flow into the cart, grade and ERG targets flow
 back to the trainer, and a small mailbox carries commands such as "connect
@@ -64,7 +67,9 @@ src/         TypeScript host: ble/, bridge/, host/, physics/, start/
 public/      static files: exported cart, label, OpenGraph image
 scripts/     cart export, label and OG image generators
 tests/ e2e/  Vitest unit tests, Playwright browser tests
-docs/        GPIO protocol
+docs/        play.md (how to play), crit.md (race rules), gpio.md (cart
+             protocol), physics.md, server.md, events.md, deploy.md,
+             hardware-test.md (checklist before 1.0)
 ```
 
 ## Workflow

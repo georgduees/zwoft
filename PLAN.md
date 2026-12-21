@@ -280,6 +280,7 @@ Windschatten werden Geschicklichkeit und Taktik.
 | 0.12.0 | Spuren: Ausweichspiel, Windschatten nach Spur, Anschieben (3.3.2) | Geschicklichkeit |
 | 0.13.0 | Straße aus pZwift, Lichtstimmungen, Cups (3.3.3); mit 0.14.0 veröffentlicht | Grand Prix |
 | 0.14.0 | Ausrüstung, ENERGY, Verpflegung, Wertungen (3.3.1) | Rennhandwerk komplett |
+| 0.15.0–0.39.0 | Feinschliff ohne Hardware: Ersteinrichtung, Rampentest, Grafik (Licht, Sonne, Partikel, Podest, Skylines, kippender Horizont, Straßenband, Schnee), drei Cups mit gemischten Punkten, QUICK RACE, RPE, Bots nach Anstrengung, Anstiegs-Hinweise, Strava-Bild | spielbar und schön |
 | 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
 
 **Stand 20.12.2026:** M0 als **0.1.0**, M1a als **0.2.0**, M1b als
@@ -303,6 +304,10 @@ Erledigt: Uberspace-Dienste (zwoft-api, WebSocket-Relay, Strava-Token-Tausch),
 eigener FIT-Encoder, Strava-Upload mit echtem Konto, Deploy ohne GitHub
 (OCI-Worker + Uberspace, Rückweg getestet am 20.12.2026). WebRTC/Trystero
 und Nostr sind nicht nötig, solange das Relay trägt.
+
+**Stand 21.12.2026:** Schritte 1–5b sind erledigt, veröffentlicht bis
+**0.39.0** (zwoft-api 0.14.0). Offen ist nur Schritt 6: der Hardware-Test
+nach [docs/hardware-test.md](docs/hardware-test.md), danach 1.0.0.
 
 Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
 
@@ -336,5 +341,5 @@ Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
    dann 1.0.0.
 
 Noch zu prüfen: Wiederverbinden nach Neuladen über `getDevices()` (0.23.0)
-mit echten Sensoren; alte Adresse www.duees.de/zwoft zeigt noch 0.12.1 (GitHub
-Pages) – umleiten oder abschalten.
+mit echten Sensoren. Gepflegt wird nur zwoft.startlist.eu; die alte
+Adresse www.duees.de/zwoft (GitHub Pages, 0.12.1) bleibt bewusst liegen.

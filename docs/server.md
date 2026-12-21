@@ -25,13 +25,15 @@ while somebody is in it.
 
 - **Protocol** (`server/protocol.mjs`, shared with the browser): byte 0 is
   the type. JOIN (version, code, route, jersey, flags: public, CRIT REAL, CUP; name), STATE
-  (12 bytes: distance dm, speed, power, heart rate, cadence, W/kg, flags),
+  (12 bytes: distance dm, speed, power, heart rate, cadence, W/kg, flags:
+  bits 1-2 lane + 1, bits 3-6 power as a share of FTP for the cup's effort
+  points),
   LEAVE; the server answers WELCOME (your id, the room's route), PEER,
   GONE, STATE of others (14 bytes) and ERROR (version, full, bad code).
 - **Relay with interest management** (`server/rooms.mjs`): clients send
   5 times a second; riders within 300 m get every update, riders further
   away one per second. Up to 50 riders per room.
-- **CRIT races**: a room on a crit track (routes 4-7) is a race. The
+- **CRIT races**: a room on a crit track (the bolt in the route list) is a race. The
   server referees (`server/crit.mjs`), fills the field to 8 with bots
   (`server/crit-bots.mjs`, ids 200+, announced as PEER, moved 5 times a
   second as PEER_STATE), and sends each rider RACE (phase, seconds left,
@@ -48,7 +50,9 @@ while somebody is in it.
   8 s result plus 8 s standings later TRACK (the next track; the room's
   route changes, the old bots go as GONE and the new field comes as PEER).
   After the last race TRACK 0 and a new cup starts. RULES bit 1 marks a
-  cup room. No lives with people.
+  cup room. No lives (since zwoft-api 0.14.0): everybody races every
+  track; points mix place, help (tube +2, push +1) and effort (from the
+  state flags), see [crit.md](crit.md#cup).
 - **Primes**: PRIME (sprint/climb, rider id, place, points) to everybody,
   spectators too, when someone crosses a sprint or climb in the points.
 - **Dropped connections** (since zwoft-api 0.11.0; group rides since
