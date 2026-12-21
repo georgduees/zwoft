@@ -16,6 +16,7 @@ import { readRideState, readU16, writeSensors, writeU16, type LiveSensors } from
 import { Mailbox, decodeText, encodeText, type Sender } from '../bridge/mailbox';
 import { RaceHud } from './racehud';
 import { ClimbCaller } from './climbs';
+import { Coach } from './coach';
 import { hrMaxOf } from '../record/effort';
 import { ControllerInput } from './controller-input';
 import { Link } from './link';
@@ -130,6 +131,8 @@ export class Host {
   };
   /** says when a climb comes up and when you are over it */
   private readonly climbs = new ClimbCaller();
+  /** first-race tips, until the rider has done each once */
+  private readonly coach: Coach;
   /** the race cart's text HUD, written here from the race messages */
   private readonly hud: RaceHud;
   /** what the trainer gets (grade, surface, wind); readable for tests and the debug page */
@@ -180,6 +183,7 @@ export class Host {
     this.companions = new Companions(gpio, this.mailbox);
     this.hud = new RaceHud(() => this.now());
     this.crit = new CritSession(gpio, this.raceBox, (t) => this.toast(t));
+    this.coach = new Coach(options.memory);
     if (options.short) {
       this.crit.short = true;
       CRIT.warmupS = 3;
@@ -513,6 +517,8 @@ export class Host {
           this.itemFx = payload[1] !== 0;
           this.crit.start(this.itemFx, payload[2] === 1, SKILLS[payload[3] ?? 1] ?? 'NORMAL', payload[0] === CritAction.CUP ? payload[4] ?? 0 : null);
         } else if (payload[0] === CritAction.USE) {
+          // no item in hand: that was a boost
+          if (!this.heldItem && this.hud.pullPct > 0) this.coach.learn('boost');
           if (this.crit.active) this.crit.use();
           else this.group?.client.use();
         }
@@ -726,13 +732,18 @@ export class Host {
     this.statsUpM = 0;
     this.mailbox.send(H2C.STATS, this.stats.payload());
     this.crit.effort(this.stats.effort.rpe);
+    const tip = this.coach.step({
+      racing: this.racePhase === Phase.RACE, lane: cartLane(this.gpio) ?? 1, draft: this.draft,
+      energyPct: this.energy.pct, pullPct: this.hud.pullPct, item: this.heldItem > 0,
+    });
+    if (tip) this.toast(tip);
   }
 
   /** ENERGY: full with fresh kit at every countdown, drains in the race, to the cart on change. */
   private stepEnergy(dt: number, scene: number): void {
     const phase = this.racePhase;
     if (phase !== this.energyPhase) {
-      if (phase === Phase.COUNTDOWN) { this.energy.reset(); this.feed.reset(); }
+      if (phase === Phase.COUNTDOWN) { this.energy.reset(); this.feed.reset(); this.coach.newRace(); }
       this.energyPhase = phase;
     }
     if (!phase) return;
@@ -782,6 +793,7 @@ export class Host {
   private eat(kind: number): void {
     if (this.racePhase !== Phase.RACE) return;
     const bar = kind === Food.BAR;
+    this.coach.learn('drink');
     if (!this.energy.take(bar ? Food.BAR : Food.BOTTLE)) this.toast(bar ? 'no bars left' : 'no bottles left');
     else this.toast(bar ? `bar: ${this.energy.bars} left` : `bottle: ${this.energy.bottles} left`);
   }
