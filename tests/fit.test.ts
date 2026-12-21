@@ -53,6 +53,13 @@ describe('FIT export', () => {
     expect(session?.totalElapsedTime).toBeGreaterThan(session?.totalTimerTime ?? 0); // includes the pause
     expect(session?.totalDistance).toBeCloseTo(ride.samples.at(-1)!.distanceM, 0);
     expect(session?.maxPower).toBe(300);
+    // the totals Strava shows on rides without GPS (1 % for 40 s at 36 km/h: about 4 m)
+    expect(session?.maxHeartRate).toBe(142);
+    expect(session?.avgCadence).toBe(88);
+    expect(session?.maxCadence).toBe(88);
+    expect(session?.totalAscent).toBeGreaterThanOrEqual(3);
+    expect(session?.totalAscent).toBeLessThanOrEqual(5);
+    expect(messages.lapMesgs?.[0]?.totalAscent).toBe(session?.totalAscent);
     expect(messages.lapMesgs).toHaveLength(1);
     expect(messages.activityMesgs?.[0]?.numSessions).toBe(1);
     // timer stopped for the pause and started again
