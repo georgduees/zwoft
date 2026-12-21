@@ -31,7 +31,7 @@ import { Companions } from './companions';
 import { SKILLS } from '../../server/crit-bots.mjs';
 import { CritSession, RACE_PROFILE, itemGrade, racePower } from './crit';
 import { DRAFT_CAP, fxPower } from '../../server/crit-bots.mjs';
-import { Fx, Phase } from '../../server/crit.mjs';
+import { CRIT, Fx, Phase } from '../../server/crit.mjs';
 import { Energy, Food } from './energy';
 import type { Ride } from '../record/ride';
 import type { RideStore } from '../record/store';
@@ -49,6 +49,8 @@ export interface HostOptions {
   mock?: boolean;
   /** ?debug=1: every cart prints its CPU load and memory */
   debug?: boolean;
+  /** ?short=1, for trying things out: races against bots one lap, warm-up and result short */
+  short?: boolean;
   /** called whenever a device state changes (start screen UI) */
   onDevices?: (devices: Record<SensorKind, DeviceInfo>, controllers: DeviceInfo[]) => void;
   /** PICO-8 button array (window.pico8_buttons); controller buttons are merged into player 0 */
@@ -171,6 +173,11 @@ export class Host {
     this.group = options.group ? new GroupRide(gpio, this.raceBox, { toast: (t) => this.toast(t), now: options.now, ...options.group }) : null;
     this.companions = new Companions(gpio, this.mailbox);
     this.crit = new CritSession(gpio, this.raceBox, (t) => this.toast(t));
+    if (options.short) {
+      this.crit.short = true;
+      CRIT.warmupS = 3;
+      CRIT.resultS = 4;
+    }
     this.now = options.now ?? (() => performance.now());
     this.control.difficultyPct = this.profile.difficultyPct;
     this.recorder = options.store

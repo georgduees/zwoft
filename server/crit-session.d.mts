@@ -5,7 +5,7 @@ export const Action: { USE: 0; PUMP: 1; THROW: 2; PUSH: 3 };
 export type Update = ['race' | 'pull' | 'repair', number[]];
 
 export class CritCore {
-  constructor(options?: { seed?: number; track?: number; once?: boolean; botId0?: number; strength?: number; skill?: string; rubber?: boolean; field?: number });
+  constructor(options?: { seed?: number; track?: number; once?: boolean; botId0?: number; strength?: number; skill?: string; rubber?: boolean; field?: number; laps?: number });
   race: CritRace;
   bots: CritBots;
   field: number;

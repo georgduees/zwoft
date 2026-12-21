@@ -22,10 +22,11 @@ export class CritCore {
   /**
    * `track`: crit track (cart route number); `once`: race once (events);
    * bots: ids from `botId0`, `strength` (pens), `skill`, `rubber` (catch-up,
-   * only against bots alone); `field`: riders per race.
+   * only against bots alone); `field`: riders per race; `laps`: instead of
+   * the track's (tests, ?short=1).
    */
-  constructor({ seed = 1, track, once = false, botId0 = 200, strength = 1, skill = 'NORMAL', rubber = false, field = FIELD } = {}) {
-    this.race = new CritRace({ seed, track, once });
+  constructor({ seed = 1, track, once = false, botId0 = 200, strength = 1, skill = 'NORMAL', rubber = false, field = FIELD, laps } = {}) {
+    this.race = new CritRace({ seed, track, once, laps });
     this.bots = new CritBots(this.race, { id0: botId0, strength, skill, rubber, seed });
     this.field = field;
     this.t = 0;

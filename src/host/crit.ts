@@ -61,6 +61,8 @@ export class CritSession {
   /** the cup's sprint and climb points (the jerseys) */
   private cupPrimes = new PrimeTally();
   private skill = 'NORMAL';
+  /** ?short=1: one lap a race, for trying things out */
+  short = false;
   /** the bots' pace by your effort (a cup keeps it from race to race) */
   private pace = 1;
   private paceS = 0;
@@ -98,7 +100,7 @@ export class CritSession {
   /** A new race: the cup's track (raced once), else the circuit on a loop. */
   private newRace(): void {
     const track = this.cup?.track;
-    this.core = new CritCore({ seed: this.seed(), botId0: CRIT_BOT_ID0, skill: this.skill, rubber: true, track, once: !!this.cup });
+    this.core = new CritCore({ seed: this.seed(), botId0: CRIT_BOT_ID0, skill: this.skill, rubber: true, track, once: !!this.cup, laps: this.short ? 1 : undefined });
     this.core.pedaling = () => this.pedaling;
     this.core.bots.pace = this.pace;
     this.core.join(ME, 'YOU');

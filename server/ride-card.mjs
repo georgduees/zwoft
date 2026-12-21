@@ -188,5 +188,5 @@ export function drawRideCard(fill, card) {
   right('ELEVATION', cx + cw - 3 - (hrs.length ? textWidth('HEART RATE  ', 1) : 0), cy + 2, 1, C.hill);
 
   text('RIDE YOUR TRAINER IN THE BROWSER', 5, H - 6, 1, C.sub);
-  right('DUEES.DE/ZWOFT', W - 5, H - 6, 1, C.acc);
+  right('ZWOFT.STARTLIST.EU', W - 5, H - 6, 1, C.acc);
 }
