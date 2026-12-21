@@ -203,10 +203,16 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
   await page.locator('.shot img').first().click(); // pick another hero picture
   await expect(page.locator('.shot').first()).toHaveClass(/on/);
   const gif = page.waitForEvent('download');
-  await page.getByRole('button', { name: /time-lapse/i }).click();
+  await page.getByRole('button', { name: /time-lapse \(GIF\)/i }).click();
   const gifFile = await gif;
   expect(gifFile.suggestedFilename()).toMatch(/-timelapse\.gif$/);
   await gifFile.saveAs('test-results/timelapse.gif');
+  // the same as an MP4 video for Strava (WebCodecs H.264)
+  const video = page.waitForEvent('download');
+  await page.getByRole('button', { name: /video for strava/i }).click();
+  const videoFile = await video;
+  expect(videoFile.suggestedFilename()).toMatch(/-timelapse\.mp4$/);
+  await videoFile.saveAs('test-results/timelapse.mp4');
   await page.screenshot({ path: 'test-results/ride-page.png', fullPage: true });
 });
 
