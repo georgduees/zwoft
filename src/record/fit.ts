@@ -5,7 +5,7 @@
 // (cycling / virtual activity) and the activity message. Own code after the
 // public FIT protocol description; tested against Garmin's decoder.
 
-import { lapSlices, summarize, summarizeSamples, type Ride } from './ride';
+import { lapSlices, summarize, summarizeSamples, type Ride, type RideSummary } from './ride';
 
 /** FIT time is seconds since 1989-12-31 00:00 UTC. */
 const FIT_EPOCH_S = 631065600;
@@ -28,13 +28,17 @@ const MSG = {
   lap: {
     local: 3, global: 19,
     fields: [[253, Base.UINT32], [2, Base.UINT32], [7, Base.UINT32], [8, Base.UINT32], [9, Base.UINT32], [11, Base.UINT16],
-      [15, Base.UINT8], [19, Base.UINT16], [20, Base.UINT16], [0, Base.ENUM], [1, Base.ENUM], [25, Base.ENUM]],
+      [15, Base.UINT8], [19, Base.UINT16], [20, Base.UINT16], [0, Base.ENUM], [1, Base.ENUM], [25, Base.ENUM],
+      // max heart rate, avg and max cadence, total ascent (m)
+      [16, Base.UINT8], [17, Base.UINT8], [18, Base.UINT8], [21, Base.UINT16]],
   },
   session: {
     local: 4, global: 18,
     fields: [[253, Base.UINT32], [2, Base.UINT32], [7, Base.UINT32], [8, Base.UINT32], [9, Base.UINT32], [11, Base.UINT16],
       [16, Base.UINT8], [20, Base.UINT16], [21, Base.UINT16], [5, Base.ENUM], [6, Base.ENUM], [0, Base.ENUM], [1, Base.ENUM],
-      [25, Base.UINT16], [26, Base.UINT16]],
+      [25, Base.UINT16], [26, Base.UINT16],
+      // max heart rate, avg and max cadence, total ascent (m): Strava takes the ascent from here on rides without GPS
+      [17, Base.UINT8], [18, Base.UINT8], [19, Base.UINT8], [22, Base.UINT16]],
   },
   activity: {
     local: 5, global: 34,
@@ -104,6 +108,9 @@ class Writer {
   }
 }
 
+/** max heart rate, avg and max cadence, total ascent: the tail of LAP and SESSION */
+const extras = (x: RideSummary) => [x.maxHeartRate || undefined, Math.round(x.avgCadence) || undefined, x.maxCadence || undefined, Math.round(x.elevationGainM)];
+
 export function toFit(ride: Ride): Uint8Array {
   const w = new Writer();
   const s = ride.samples;
@@ -143,11 +150,11 @@ export function toFit(ride: Ride): Uint8Array {
     const lapEnd = one || i === laps.length - 1 ? end : fitTime(laps[i + 1]?.[0]?.t ?? ride.startedAt);
     const lapTotals = one ? totals : [lapStart, Math.max(lapEnd - lapStart, ls.durationS) * 1000, ls.durationS * 1000, ls.distanceM * 100, ls.energyKj];
     w.write(MSG.lap, [lapEnd, ...lapTotals, nonZero(Math.round(ls.avgHeartRate)), ls.avgPowerW, ls.maxPowerW,
-      EVENT.LAP, EVENT_TYPE.STOP, SPORT_CYCLING]);
+      EVENT.LAP, EVENT_TYPE.STOP, SPORT_CYCLING, ...extras(ls)]);
     lapStartM = lap.at(-1)?.distanceM ?? lapStartM;
   });
   w.write(MSG.session, [end, ...totals, nonZero(Math.round(sum.avgHeartRate)), sum.avgPowerW, sum.maxPowerW,
-    SPORT_CYCLING, SUB_SPORT_VIRTUAL, EVENT.SESSION, EVENT_TYPE.STOP, 0, laps.length]);
+    SPORT_CYCLING, SUB_SPORT_VIRTUAL, EVENT.SESSION, EVENT_TYPE.STOP, 0, laps.length, ...extras(sum)]);
   const offsetS = -new Date(ride.startedAt).getTimezoneOffset() * 60;
   w.write(MSG.activity, [end, timerS * 1000, 1, 0 /* manual */, EVENT.ACTIVITY, EVENT_TYPE.STOP, end + offsetS]);
   return w.file();

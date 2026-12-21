@@ -38,6 +38,10 @@ export interface RideSummary {
   avgPowerW: number;
   maxPowerW: number;
   avgHeartRate: number;
+  maxHeartRate: number;
+  /** mean cadence while pedalling (zeros left out, as head units do) */
+  avgCadence: number;
+  maxCadence: number;
   energyKj: number;
   elevationGainM: number;
 }
@@ -65,7 +69,12 @@ export function summarizeSamples(s: Sample[], startM = 0): RideSummary {
     const up = (s[i]?.altitudeM ?? 0) - (s[i - 1]?.altitudeM ?? 0);
     if (up > 0) gain += up;
   }
-  for (const x of s) if (x.heartRate > 0) { hrSum += x.heartRate; hrN++; }
+  let cadSum = 0;
+  let cadN = 0;
+  for (const x of s) {
+    if (x.heartRate > 0) { hrSum += x.heartRate; hrN++; }
+    if (x.cadenceRpm > 0) { cadSum += x.cadenceRpm; cadN++; }
+  }
   const energyJ = s.reduce((sum, x) => sum + x.powerW, 0); // one sample per second
   return {
     durationS: s.length,
@@ -73,6 +82,9 @@ export function summarizeSamples(s: Sample[], startM = 0): RideSummary {
     avgPowerW: s.length ? energyJ / s.length : 0,
     maxPowerW: s.reduce((m, x) => Math.max(m, x.powerW), 0),
     avgHeartRate: hrN ? hrSum / hrN : 0,
+    maxHeartRate: s.reduce((m, x) => Math.max(m, x.heartRate), 0),
+    avgCadence: cadN ? cadSum / cadN : 0,
+    maxCadence: s.reduce((m, x) => Math.max(m, x.cadenceRpm), 0),
     energyKj: energyJ / 1000,
     elevationGainM: gain,
   };

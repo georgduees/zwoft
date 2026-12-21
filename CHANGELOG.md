@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-21
+
+### Fixed
+- FIT laps and session carry the total ascent, max heart rate and the
+  average and max cadence: Strava showed 0 m elevation for Zwoft rides
+  (it takes the ascent from the session on rides without GPS; the
+  hardware-test ride had 46 m).
+
 ## [1.0.0] - 2026-12-21
 
 First stable release.
