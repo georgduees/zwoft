@@ -281,7 +281,7 @@ Windschatten werden Geschicklichkeit und Taktik.
 | 0.13.0 | Straße aus pZwift, Lichtstimmungen, Cups (3.3.3); mit 0.14.0 veröffentlicht | Grand Prix |
 | 0.14.0 | Ausrüstung, ENERGY, Verpflegung, Wertungen (3.3.1) | Rennhandwerk komplett |
 | 0.15.0–0.39.0 | Feinschliff ohne Hardware: Ersteinrichtung, Rampentest, Grafik (Licht, Sonne, Partikel, Podest, Skylines, kippender Horizont, Straßenband, Schnee), drei Cups mit gemischten Punkten, QUICK RACE, RPE, Bots nach Anstrengung, Anstiegs-Hinweise, Strava-Bild | spielbar und schön |
-| 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version |
+| 1.0.0 | **M5 Stabil**: Tests mit echter Hardware, Verbindungsabbrüche, Feinschliff | erste stabile Version (21.12.2026) |
 
 **Stand 20.12.2026:** M0 als **0.1.0**, M1a als **0.2.0**, M1b als
 **0.3.0**, M1.5 als **0.4.0**, M2 als **0.5.0**, M2.5 als **0.6.0** und M3 als **0.7.0** veröffentlicht
@@ -305,9 +305,10 @@ eigener FIT-Encoder, Strava-Upload mit echtem Konto, Deploy ohne GitHub
 (OCI-Worker + Uberspace, Rückweg getestet am 20.12.2026). WebRTC/Trystero
 und Nostr sind nicht nötig, solange das Relay trägt.
 
-**Stand 21.12.2026:** Schritte 1–5b sind erledigt, veröffentlicht bis
-**0.39.0** (zwoft-api 0.14.0). Offen ist nur Schritt 6: der Hardware-Test
-nach [docs/hardware-test.md](docs/hardware-test.md), danach 1.0.0.
+**Stand 21.12.2026:** Alle Schritte erledigt. Der Hardware-Test nach
+[docs/hardware-test.md](docs/hardware-test.md) hat mit echtem Trainer,
+HR-Gurt und Zwift Click funktioniert; veröffentlicht als **1.0.0**
+(zwoft-api 0.14.0).
 
 Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
 

@@ -1,5 +1,8 @@
 # Hardware-Test vor 1.0.0
 
+**Ergebnis 21.12.2026:** bestanden, alles funktioniert (Grundlage für 1.0.0).
+Für spätere Versionen mit neuer Hardware erneut durchgehen.
+
 Ziel: einmal mit echtem Trainer, HR-Gurt und Zwift Click durch alles, was
 bisher nur mit dem Mock lief. Dauer etwa 60 Minuten, davon 40 auf dem Rad.
 Chrome oder Edge, https://zwoft.startlist.eu/ (ohne `?mock=1`).
