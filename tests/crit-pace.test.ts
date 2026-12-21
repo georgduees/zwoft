@@ -35,4 +35,11 @@ describe('bots by your effort', () => {
     ride(s, 10, PACE.everyS * 10);
     expect(s.bots!.pace).toBe(1);
   });
+
+  it('?short=1 races one lap', () => {
+    const s = new CritSession(new Array(GPIO_SIZE).fill(0), { send: () => {} }, () => {}, () => 1);
+    s.short = true;
+    s.start(true, false, 'NORMAL', 0);
+    expect(s.race!.laps).toBe(1);
+  });
 });
