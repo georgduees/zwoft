@@ -75,6 +75,8 @@ export class RaceHud {
   private race: number[] | null = null;
   private energy: number[] | null = null;
   private pull: number[] | null = null;
+  /** the pull bank (%) from the last PULL */
+  get pullPct(): number { return this.pull?.[0] ?? 0; }
   private repair: number[] | null = null;
   /** tacks on the road (TACKS: race metres, lane in the top bits) */
   private tacks: { m: number; lane: number }[] = [];

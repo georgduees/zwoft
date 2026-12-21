@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-21
+
+### Added
+- First-race tips as toasts (`src/host/coach.ts`): switch lanes, ride on
+  a wheel, boost with a full pull bar, drink and eat, each when it is
+  useful, one at a time, until you have done it once (remembered) and in
+  at most three races.
+- One way to Strava: after an upload the ride's Strava kit opens under it
+  in "Your rides": 1 PICTURE, 2 VIDEO (the MP4 time-lapse) and how to add
+  them in the Strava app; STRAVA ✓ opens it again.
+
+### Changed
+- "Your rides" rows: the ride on one line, its buttons below.
+
 ## [1.1.1] - 2026-12-21
 
 ### Fixed
