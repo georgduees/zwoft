@@ -82,7 +82,7 @@ describe('feed zone on the host', () => {
     frames(3);
     expect(host.energy.bottles).toBe(0);
     at(lapM + feedM - 20);
-    frames(5);
+    frames(10); // the HUD text shares the mailbox: a few frames more
     expect(host.feed.active).toBe(true);
     expect(repair()).toEqual([255, 1, 2]);
     // the cart's press at the feed zone is its tube throw: here a grab

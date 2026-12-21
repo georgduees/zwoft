@@ -9,6 +9,7 @@ import {
 } from '../ble/devices';
 import { openClick, pickClick, type ClickConnection } from '../ble/zwift-click';
 import {
+  cartLane,
   C2H, CartId, CritAction, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, NetStatus, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
 import { readRideState, readU16, writeSensors, writeU16, type LiveSensors } from '../bridge/live';
@@ -117,10 +118,12 @@ export class Host {
   private readonly raceBox: Sender = {
     send: (type, payload) => {
       if (type === H2C.RACE) this.itemHint(payload?.[6] ?? 0);
-      if (type === H2C.RACE || type === H2C.PULL) this.sendHud(type === H2C.RACE ? 'race' : 'pull', payload ?? []);
+      if (type === H2C.RACE || type === H2C.PULL || type === H2C.TACKS) this.sendHud(type === H2C.RACE ? 'race' : type === H2C.PULL ? 'pull' : 'tacks', payload ?? []);
       if (type === H2C.REPAIR) {
         this.lastRepair = payload ?? [];
         if (this.feed.active) return;
+        this.sendRepair(payload ?? []);
+        return;
       }
       this.mailbox.send(type, payload);
     },
@@ -635,6 +638,7 @@ export class Host {
     this.crit.pedaling = cad !== undefined ? cad >= 20 : readU16(this.gpio, PIN.RIDER_POWER) > 20;
     this.crit.tick(dt, state.scene);
     // the race HUD: cup points and the effects' time left
+    this.hud.me = { m: readDistanceM(this.gpio), lane: cartLane(this.gpio) ?? 1 };
     this.hud.cupPoints = this.crit.cup ? this.crit.cup.points.get(ME) ?? 0 : this.group?.cupPoints ?? null;
     this.sendHud('tick');
     this.control.offsetPct = itemGrade(this.racePhase, this.raceFx, this.crit.active ? this.crit.itemFx : this.itemFx);
@@ -737,9 +741,9 @@ export class Host {
     }
     // the feed zone: the timing bar (REPAIR flag 2) while the musette is in reach
     const f = this.feed.update(phase, readDistanceM(this.gpio), this.raceRoute);
-    if (f === 'open') this.mailbox.send(H2C.REPAIR, [255, this.lastRepair?.[1] ?? 1, 2]);
+    if (f === 'open') this.sendRepair([255, this.lastRepair?.[1] ?? 1, 2]);
     else if (f) {
-      this.mailbox.send(H2C.REPAIR, this.lastRepair ?? [255, 1, 0]);
+      this.sendRepair(this.lastRepair ?? [255, 1, 0]);
       if (f === 'missed') this.toast('musette missed');
     }
     const p = this.energy.payload();
@@ -751,7 +755,13 @@ export class Host {
   }
 
   /** HUD to the race cart when a race message changed it (after the message itself). */
-  private sendHud(kind: 'race' | 'energy' | 'pull' | 'tick', payload: number[] = []): void {
+  /** REPAIR to the cart, and its prompt into the HUD text. */
+  private sendRepair(payload: number[]): void {
+    this.mailbox.send(H2C.REPAIR, payload);
+    this.sendHud('repair', payload);
+  }
+
+  private sendHud(kind: 'race' | 'energy' | 'pull' | 'repair' | 'tacks' | 'tick', payload: number[] = []): void {
     const h = this.hud.see(kind, payload);
     if (h) this.mailbox.send(H2C.HUD, h);
   }
@@ -762,7 +772,7 @@ export class Host {
   /** A timing press at the feed zone: the musette (a bottle and a bar more) or nothing. */
   private grab(q: number): void {
     const hit = this.feed.grab(q, readDistanceM(this.gpio), this.raceRoute);
-    this.mailbox.send(H2C.REPAIR, this.lastRepair ?? [255, 1, 0]);
+    this.sendRepair(this.lastRepair ?? [255, 1, 0]);
     if (!hit) { this.toast('musette dropped'); return; }
     const got = this.energy.refill();
     this.toast(got.bottle || got.bar ? `musette!${got.bottle ? ' +bottle' : ''}${got.bar ? ' +bar' : ''}` : 'musette: kit full');

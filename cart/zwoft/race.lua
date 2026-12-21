@@ -18,11 +18,13 @@ function br.h(t,b)
  if t==14 then br.pn=#b>0 and {b[1],split(txt(b,2),"\n",false)} end
  if t==21 then br.hu=split(txt(b,1),"|",false) end
 end
--- hud lines from x,y down, 7 px apart; the
--- first character is the colour (48+n)
+-- hud lines from x,y down, 7 px apart (an
+-- empty one keeps its row); the first
+-- character is the colour (48+n)
 local function ls(t,x,y,a)
  for l in all(split(t,"\n",false)) do
-  if #l>0 then A.text(sub(l,2),x,y,ord(l)-48,a) y+=7 end
+  if #l>0 then A.text(sub(l,2),x,y,ord(l)-48,a) end
+  y+=7
  end
 end
 
@@ -34,10 +36,9 @@ local function hold(s,b)
  return d and n==29 and 2 or not d and n>0 and n<30 and 1
 end
 -- a bar under the race tile (0-100)
--- a named bar in the race kit panel: label
--- left in the bar's colour, bar right (0-100)
-local function bar(y,v,c,l)
- A.text(l,2,y,c)
+-- a bar in the race kit panel (0-100); its
+-- name left of it comes from the host
+local function bar(y,v,c)
  rectfill(22,y+2,39,y+3,SUB2) rectfill(22,y+2,22+v*.17,y+3,c)
 end
 -- down/click z: at a flat pump, passing
@@ -122,14 +123,12 @@ X={
   end
   -- tacks someone dropped: spikes across
   -- their lane (metres, lane in the top
-  -- bits); on yours within 40 m: warning
+  -- bits; the host warns of those on yours)
   local tk=br[10] or {0}
-  s.tw=false
   for i=2,#tk,2 do
    local l,z=tk[i+1]\64,tk[i]+(tk[i+1]&63)*256-d*1000
    if z>0 and z<60 then
     local y,p,cx,wd=at(d,z)
-    if l==s.ln and z<40 then s.tw=true end
     -- a strip of spikes (sprite)
     sspr(64,50,16,4,cx+(l-1)*wd*.55-wd*.27,y-p*5,wd*.54,max(2,p*8))
    end
@@ -148,12 +147,11 @@ X={
    -- pull bank: slipstream you gave
    local pl=br[12]
    if ph==3 and pl then
-    -- towing: how many sit on your wheel
-    bar(86,pl[1],GRN,pl[2]>0 and "TOW"..pl[2] or "PULL")
+    bar(86,pl[1],GRN)
    end
    -- energy (red: cracked)
    local e=br[16]
-   if ph==3 and e then bar(93,e[1],e[4]&1>0 and RED or YEL,"FUEL") end
+   if ph==3 and e then bar(93,e[1],e[4]&1>0 and RED or YEL) end
    -- flat: pump timing; passing one: tube throw
    -- one action key, one prompt: pump or
    -- tube first, then the item, then BOOST
@@ -161,21 +159,21 @@ X={
    s.tq=0
    if ph==3 and rp and (rp[1]<101 or rp[3]>0) then
     pv=1
-    local x,f=64+sin(t()*.6)*28,rp[1]<101
+    local x=64+sin(t()*.6)*28
     tile(32,44,64,20)
     rectfill(36,55,92,59,SUB2) rectfill(57,55,71,59,GRN) rectfill(62,55,66,59,ACC)
     line(x,53,x,61,TXT)
-    A.text(f and "PUMP V "..rp[1].."%" or rp[3]>1 and "FOOD! V" or "TUBE! V",36,47,f and RED or GRN)
     s.tq=abs(x-64)<3 and 2 or abs(x-64)<7 and 1 or 0
    end
-   if s.tw and t()%.4<.25 then A.text("TACKS! \139\145",64,56,RED,1) end
   end
   -- the host's text: place, lap or count-
   -- down (+ kit), effects, the action chip
   -- (not while the pump or tube asks)
   if h then
    tile(0,27,40,#split(h[1],"\n")*7+2)
-   ls(h[1],2,29) ls(h[2],64,64,1)
+   -- (4: the pump or tube prompt, 5: the
+   -- kit bars' names)
+   ls(h[1],2,29) ls(h[2],64,64,1) ls(h[4],36,47) ls(h[5],2,86)
    if not pv and #h[3]>0 then A.chip(sub(h[3],2),2,99,ord(h[3])-48) end
   end
   -- a text panel from the host (results,
