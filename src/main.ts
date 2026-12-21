@@ -9,7 +9,7 @@ import { recoverRides } from './record/recorder';
 import { summarize, type Ride } from './record/ride';
 import { IndexedDbRideStore, MemoryRideStore, type RideStore } from './record/store';
 import { toFit } from './record/fit';
-import { dashboardBlob, exportRide, frameOf, grabGame, rideStem, shareFile } from './share/render';
+import { canMakeVideo, dashboardBlob, exportRide, frameOf, grabGame, rideStem, shareFile, timelapseVideo } from './share/render';
 import { Strava } from './platforms/strava';
 import { rideCard, rideLink, shareLink } from './share/ride-link';
 import { encodeRideCard } from '../server/ride-card.mjs';
@@ -131,7 +131,58 @@ async function toStrava(ride: Ride, button: HTMLButtonElement): Promise<void> {
   button.disabled = true;
   button.textContent = '…';
   const message = await uploadStrava(ride, () => { button.textContent = '…'; });
-  alert(message || 'On Strava now. PICTURE saves or shares the ride picture: add it to the activity in the Strava app (Strava takes no pictures from other apps).');
+  if (message) alert(message);
+  // on Strava: its kit (picture, video) opens under the ride
+  else kitOpen.add(ride.id);
+  void renderRides();
+}
+
+/** rides whose Strava kit is open (just uploaded, or opened by hand) */
+const kitOpen = new Set<string>();
+
+/**
+ * The second half of "to Strava": Strava's API takes no photos or videos
+ * from apps, so the ride picture and the time-lapse video are saved or
+ * shared here and added to the activity in the Strava app.
+ */
+async function stravaKit(ride: Ride): Promise<HTMLLIElement> {
+  const li = document.createElement('li');
+  li.className = 'zw-kit';
+  const text = document.createElement('span');
+  text.textContent = 'On Strava. Add the extras in the Strava app (activity → edit → add photos/video):';
+  const button = (label: string, title: string, run: () => Promise<unknown>) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.title = title;
+    b.addEventListener('click', () => {
+      b.disabled = true;
+      void run().catch((error: unknown) => alert((error as Error).message)).finally(() => { b.disabled = false; });
+    });
+    return b;
+  };
+  const items: HTMLElement[] = [text, button('1 PICTURE', 'the ride as a picture: save or share it', () => shareRide(ride))];
+  const shots = await store.shots(ride.id);
+  if (shots.length >= 2 && await canMakeVideo()) {
+    const video = button('2 VIDEO', 'the time-lapse as a video (up to 29 s): save or share it', async () => {
+      video.textContent = '…';
+      try {
+        const mp4 = await timelapseVideo(shots);
+        if (mp4) await shareFile(mp4, `${rideStem(ride)}-timelapse.mp4`);
+      } finally {
+        video.textContent = '2 VIDEO';
+      }
+    });
+    items.push(video);
+  }
+  const open = document.createElement('a');
+  open.href = `https://www.strava.com/activities/${ride.strava}`;
+  open.target = '_blank';
+  open.rel = 'noopener';
+  open.textContent = 'open';
+  items.push(open);
+  li.append(...items);
+  return li;
 }
 
 /** The summary cart's FIT / STRAVA buttons: download, or upload with toasts in the game. */
@@ -140,7 +191,10 @@ function exportFromCart(ride: Ride, format: number): void {
   if (ride.strava) { host.toast('already on strava'); return; }
   if (!strava.connected) { host.toast('connect strava on start page'); return; }
   host.toast('strava: uploading');
-  void uploadStrava(ride, () => {}).then((message) => host.toast(message ? message.slice(0, 31) : 'on strava! picture: your rides'));
+  void uploadStrava(ride, () => {}).then((message) => {
+    if (!message) { kitOpen.add(ride.id); void renderRides(); }
+    host.toast(message ? message.slice(0, 31) : 'on strava! pics: your rides');
+  });
 }
 
 async function renderRides(): Promise<void> {
@@ -157,7 +211,8 @@ async function renderRides(): Promise<void> {
       if (ok) void renderRides();
     });
   }
-  list.textContent = '';
+  // rows built first, swapped in at once (renders may overlap: the kit waits for pictures)
+  const rows: HTMLElement[] = [];
   for (const ride of rides) {
     const sum = summarize(ride);
     const li = document.createElement('li');
@@ -201,12 +256,17 @@ async function renderRides(): Promise<void> {
     pic.addEventListener('click', () => void shareRide(ride).catch((error: unknown) => console.warn('[zwoft] picture failed', error)));
     const extra: HTMLElement[] = [share, pic];
     if (ride.strava) {
-      const link = document.createElement('a');
-      link.href = `https://www.strava.com/activities/${ride.strava}`;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.textContent = 'on Strava';
-      extra.push(link);
+      // on Strava: the button opens its kit (picture, video, link)
+      const kit = document.createElement('button');
+      kit.type = 'button';
+      kit.textContent = 'Strava ✓';
+      kit.title = 'on Strava: add the picture and the video';
+      kit.setAttribute('aria-expanded', String(kitOpen.has(ride.id)));
+      kit.addEventListener('click', () => {
+        if (!kitOpen.delete(ride.id)) kitOpen.add(ride.id);
+        void renderRides();
+      });
+      extra.push(kit);
     } else if (stravaReady) {
       const up = document.createElement('button');
       up.type = 'button';
@@ -216,8 +276,10 @@ async function renderRides(): Promise<void> {
       extra.push(up);
     }
     li.append(info, view, fit, tcx, ...extra, del);
-    list.append(li);
+    rows.push(li);
+    if (ride.strava && kitOpen.has(ride.id)) rows.push(await stravaKit(ride));
   }
+  list.replaceChildren(...rows);
 }
 
 void recoverRides(store).then((n) => {

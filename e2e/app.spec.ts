@@ -192,6 +192,29 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
   await expect(page.locator('#zw-ride-list li')).toHaveCount(1);
   await expect(page.locator('#zw-ride-list li')).toContainText('PIXEL PARK LOOP');
 
+  // a ride on Strava: its kit gives the picture and the video for the Strava app
+  await page.evaluate(() => new Promise<void>((done, fail) => {
+    const open = indexedDB.open('zwoft', 2);
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('rides', 'readwrite');
+      const rides = tx.objectStore('rides');
+      const all = rides.getAll();
+      all.onsuccess = () => { for (const r of all.result) rides.put({ ...r, strava: 123 }); };
+      tx.oncomplete = () => { open.result.close(); done(); };
+    };
+  }));
+  await page.reload();
+  await page.locator('#zw-rides summary').click();
+  await page.locator('#zw-ride-list').getByRole('button', { name: 'Strava ✓' }).click();
+  const kit = page.locator('#zw-ride-list .zw-kit');
+  await expect(kit).toContainText('add photos/video');
+  await expect(kit.getByRole('link', { name: 'open' })).toHaveAttribute('href', 'https://www.strava.com/activities/123');
+  const kitVideo = page.waitForEvent('download');
+  await kit.getByRole('button', { name: '2 VIDEO' }).click();
+  expect((await kitVideo).suggestedFilename()).toMatch(/-timelapse\.mp4$/);
+  await page.screenshot({ path: 'test-results/strava-kit.png' });
+
   // the ride page: dashboard, numbers, pictures, time-lapse
   await page.locator('#zw-ride-list').getByRole('link', { name: 'STATS' }).click();
   await expect(page.locator('#title')).toHaveText('PIXEL PARK LOOP');

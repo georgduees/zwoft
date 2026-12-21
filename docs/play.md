@@ -24,6 +24,11 @@ to 4.5 %, HILL up to 6.6 %. Every track is a short circuit (0.8-1.6 km a
 lap, 2-3 laps) whose profile rolls up and down; within a cup the easier
 track comes first.
 
+In the first races short tips say what a key does when it is useful
+(`tip: <> switch lane`, `tip: ride on a wheel = draft`, `tip: pull bar
+full, v = boost`, `tip: x drink, hold x = bar`), each until you have done
+it once and in at most three races (`src/host/coach.ts`).
+
 ## Keys
 
 | Key (keyboard / Zwift Click) | Ride | Race |
@@ -130,9 +135,11 @@ The summary shows the cards (time, distance, power, effort, energy,
 elevation), the
 charts and, after a race, the podium. FIT saves the file, STRAVA uploads
 it to your own Strava account (each rider signs in once in their own
-browser), DONE goes home. In ME → YOUR RIDES: PICTURE makes the ride
-picture to add to the Strava activity by hand (Strava's API takes no
-photos). With SNAPSHOT on, the ride page also makes a time-lapse: as a GIF
+browser), DONE goes home. Strava's API takes no photos or videos from apps, so
+after an upload the start page's "Your rides" opens the ride's Strava kit:
+1 PICTURE and 2 VIDEO save or share the ride picture and the time-lapse,
+which you then add to the activity in the Strava app (STRAVA ✓ opens the
+kit again later). With SNAPSHOT on, the ride page also makes a time-lapse: as a GIF
 (messengers) and as an MP4 video for Strava, which takes no GIFs (H.264,
 1024 px square, at most 29 s, since Strava keeps a video's first 30 s; add
 it in the Strava app). The video needs Chrome or Edge (WebCodecs).
