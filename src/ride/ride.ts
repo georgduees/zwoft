@@ -4,7 +4,7 @@
 import { IndexedDbRideStore, MemoryRideStore, type RideStore, type Shot } from '../record/store';
 import type { Ride } from '../record/ride';
 import { clock } from '../share/dashboard';
-import { cardBlob, dashboardBlob, exportRide, frameOf, rideStem, shareFile, timelapseBlob } from '../share/render';
+import { canMakeVideo, cardBlob, dashboardBlob, exportRide, frameOf, rideStem, shareFile, timelapseBlob, timelapseVideo } from '../share/render';
 import { ZONE_COLORS } from '../share/share-image';
 import { rideStats } from '../share/stats';
 import { CARD_GRID, cardSummary, decodeRideCard, drawRideCard } from '../../server/ride-card.mjs';
@@ -159,6 +159,20 @@ async function main(): Promise<void> {
     $<HTMLImageElement>('#timelapse').src = url(gif);
     $('#timelapse-box').hidden = false;
     action($('#share-gif'), () => shareFile(gif, `${rideStem(ride)}-timelapse.gif`));
+    // Strava takes no GIFs: the same as an MP4 video (made when asked: it takes a moment)
+    if (await canMakeVideo()) {
+      const video = $<HTMLButtonElement>('#share-video');
+      video.hidden = false;
+      action(video, async () => {
+        video.textContent = 'Making the video…';
+        try {
+          const mp4 = await timelapseVideo(shots);
+          if (mp4) await shareFile(mp4, `${rideStem(ride)}-timelapse.mp4`);
+        } finally {
+          video.textContent = 'Share time-lapse (video for Strava)';
+        }
+      });
+    }
   }
   await renderDashboard();
 }
