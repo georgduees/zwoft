@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
+First stable release.
+
+### Changed
+- Tested with real hardware (smart trainer, heart-rate strap, Zwift
+  Click) along docs/hardware-test.md: pairing and reconnect, SIM and ERG,
+  shifting, races with items and the pump game, dropped connections, FIT
+  and Strava uploads. The docs no longer call Zwoft mock-only.
+
 ## [0.39.1] - 2026-12-21
 
 ### Added

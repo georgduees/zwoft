@@ -5,7 +5,7 @@ trainer and heart-rate sensor via Web Bluetooth, then ride solo, on group
 rides, or in arcade crit races with power-ups — together with friends and
 bots.
 
-Status: early development (0.39.0): solo rides with companions, group
+Status: 1.0.0, stable: solo rides with companions, group
 rides (AUSFAHRT), crit races against bots and people on a pseudo-3D road
 (ARCADE or REAL look, tilting horizon, climbs called out 200 m ahead) with
 light moods, power-ups, lanes, flats with a pump game and thrown tubes,
@@ -13,9 +13,9 @@ ENERGY with bottles and bars, QUICK RACE, three cups of four ~5-minute
 tracks with mixed points (place, help, effort) against bots and in rooms,
 a ramp test for FTP, a calculated effort (RPE) from heart rate and power,
 scheduled events, watching rooms and races live (watch.html), FIT/TCX
-export, ride pictures and Strava upload per rider. 1.0 (real hardware) is
-next: tested with the built-in mock only, not yet with real hardware; see
-[docs/hardware-test.md](docs/hardware-test.md). See [PLAN.md](PLAN.md) for
+export, ride pictures and Strava upload per rider. Tested with a real
+smart trainer, heart-rate strap and Zwift Click
+([docs/hardware-test.md](docs/hardware-test.md)). See [PLAN.md](PLAN.md) for
 architecture and milestones and [CHANGELOG.md](CHANGELOG.md) for released
 versions.
 
@@ -33,7 +33,7 @@ after the first visit it also works offline.
   HTTPS or `localhost`. Without it you can still ride with demo data.
 - **Devices:** FTMS smart trainers, BLE power meters, cadence sensors,
   heart-rate straps and Zwift Click controllers (both pods of the v2 set
-  steer the cart). Only tested with the built-in mock so far.
+  steer the cart). Tested with real hardware for 1.0.0.
 
 ## Development
 
@@ -74,8 +74,7 @@ docs/        play.md (how to play), crit.md (race rules), gpio.md (cart
 
 ## Workflow
 
-- Versioning: [Semantic Versioning](https://semver.org/) (`0.x` until the
-  first stable release).
+- Versioning: [Semantic Versioning](https://semver.org/).
 - Branching: git-flow — `main` holds released versions only (tagged
   `vX.Y.Z`, deployed by itself to https://zwoft.startlist.eu/, see `docs/deploy.md`), `develop` is the integration branch,
   work happens on `feature/<name>`, releases on `release/X.Y.Z`, urgent
