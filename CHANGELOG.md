@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-21
+
+### Added
+- The horizon tilts with the grade: uphill it sinks (you look up the
+  road), downhill it rises (the sky is drawn 12 rows lower into its buffer
+  and slides +-10 rows).
+- The road far ahead (160-360 m) as a ribbon: it winds up the hills.
+
+### Changed
+- The race HUD's pump/tube prompt, the kit bars' names (PULL/TOW, FUEL) and
+  the tacks warning come from the host (HUD blocks 4-5, warning in the
+  effects); the race cart has 126 tokens free.
+
 ## [0.37.0] - 2026-12-21
 
 ### Added

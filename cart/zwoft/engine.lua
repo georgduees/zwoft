@@ -202,7 +202,7 @@ local hz={0x5050,0x5a5a}
 -- into 0x8000 (pZwift), copied in between;
 -- the hills turn with the road's curves
 local function sky(s)
- rectfill(0,0,127,60,BLU)
+ rectfill(0,-12,127,60,BLU)
  -- haze: sky fades to cream towards the horizon
  for i=0,1 do
   fillp(hz[i+1]+.1)
@@ -237,7 +237,7 @@ local function sky(s)
  -- near hills with a dark rim (cartoon)
  for x=0,127 do
   local h=s.r.hh[(x+s.hd\1)%256]
-  line(x,60,x,h,HILL) pset(x,h,DARK)
+  line(x,72,x,h,HILL) pset(x,h,DARK)
  end
  -- the route's skyline in front, fastest:
  -- city, peaks, forest or cliffs (sprites)
@@ -251,17 +251,26 @@ local function road(s)
  sg.f=f
  s.hd+=cu(r,b)*(u-s.lu)*20 s.lu=u
  s.bf+=1
- if s.bf%3==1 then poke(0x5f55,0x80) sky(s) poke(0x5f55,0x60) end
- memcpy(0x6000,0x8000,3904)
+ -- the horizon tilts with the grade: uphill
+ -- it sinks (you look up the road), downhill
+ -- it rises. the sky is drawn 12 rows down
+ -- into its buffer, so it can slide +-10
+ s.ho+=(mid(-10,gm(r,u)*2.5,10)-s.ho)*.1
+ if s.bf%3==1 then poke(0x5f55,0x80) camera(0,-12) sky(s) camera() poke(0x5f55,0x60) end
+ memcpy(0x6000,0x8000+(12-s.ho\1)*64,3904)
  rectfill(0,61,127,127,GRASS)
  local x,dx,top,cam=0,-cu(r,b)*f,128,el(r,u)+6.5
- for i=0,40 do
+ for i=0,90 do
   local m=b+i
   local p=8/((i-f)*4+8)
   local y,cx,w=60+(cam-el(r,m))*8*p,64+x*8*p,56*p
   x+=dx dx+=cu(r,m)
   sg[i]={y,p,cx,w,top}
-  if i>0 and y<top then
+  -- past 160 m only a ribbon: the road far
+  -- ahead, winding up the hills (stunts-like)
+  if i>40 then
+   if y<top then rectfill(cx-w,y,cx+w,top,SUB2) top=y end
+  elseif i>0 and y<top then
    -- curbs by grade (as the hud profile):
    -- red/white flat, yellow, orange, red
    local q,k=sg[i-1],abs(gm(r,m))
@@ -401,7 +410,7 @@ ui.use{p={
    br.send(5,pf)
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1} s.np=0
    s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
-   s.lx=0 s.hd=0 s.lu=0 s.bf=0 s.pt={} s.sk=0 s.hs=0
+   s.lx=0 s.hd=0 s.lu=0 s.bf=0 s.pt={} s.sk=0 s.hs=0 s.ho=0
    -- no lane unless the race cart sets one
    poke(0x5f97,0)
    s.bl=100 s.av=0 s.kj=0 s.el=0 s.mx=0 br.st=nil
