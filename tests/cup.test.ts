@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Phase } from '../server/crit.mjs';
-import { CUP, CUPS, Cup } from '../server/cup.mjs';
+import { CUP, CUPS, Cup, effortPoints } from '../server/cup.mjs';
+import { CritCore } from '../server/crit-session.mjs';
 import { gradeAt, trackOf } from '../server/tracks.mjs';
 import { C2H, CartId, CritAction, GPIO_SIZE, H2C, PIN, Scene } from '../src/bridge/layout';
 import { readU16, writeU16 } from '../src/bridge/live';
@@ -29,26 +30,17 @@ describe('cup', () => {
     s = cup.score(order(1));
     expect(s.over).toBe(true);
     expect(cup.over).toBe(true);
-    expect(cup.lost).toBe(false);
     // 10 + 8 + 6 + 10 = 34; bot 1 won twice behind you: 8 + 10 + 10 + 8 = 36
     expect(cup.points.get(ME_)).toBe(34);
     expect(cup.standings()[0]).toEqual([1, 36]);
     expect(cup.placeOf(ME_)).toBe(2);
   });
 
-  it('outside the top 4 costs a life and the race again, without points; no lives: lost', () => {
+  it('no lives: any place scores and the cup goes on to the end', () => {
     const cup = new Cup({ me: ME_ });
-    const s = cup.score(order(5));
-    expect(s).toMatchObject({ lifeLost: true, retry: true, over: false });
-    expect(cup.lives).toBe(CUP.lives - 1);
-    expect(cup.track).toBe(CUPS[1]!.tracks[0]);
-    expect(cup.points.size).toBe(0);
-    cup.score(order(4));
-    expect(cup.track).toBe(CUPS[1]!.tracks[1]);
-    cup.score(order(8));
-    const last = cup.score(order(6));
-    expect(last).toMatchObject({ lifeLost: true, retry: false, over: true });
-    expect(cup.lost).toBe(true);
+    for (const p of [8, 7, 8]) expect(cup.score(order(p))).toMatchObject({ retry: false, over: false });
+    expect(cup.score(order(6)).over).toBe(true);
+    expect(cup.points.get(ME_)).toBe(1 + 2 + 1 + 3);
   });
 
   it('three cups of four circuits, harder from cup to cup, races of about 5 minutes', () => {
@@ -122,7 +114,8 @@ describe('cup on the host', () => {
     expect(phase).toBe(Phase.RESULT);
     const result = panel();
     expect(result[0]).toBe('race 1/4');
-    expect(result.find((l) => l.startsWith('*'))).toMatch(/^\*\d\. you \+\d+$/);
+    expect(result[1]).toMatch(/^\*help\+\d effort\+\d$/);
+    expect(result.find((l) => / you /.test(l))).toMatch(/^\*\d\. you \+\d+$/);
     frames(CUP.resultS * 10 + 5);
     expect(panel()[0]).toMatch(/^cup 1\/4/);
     expect(phase).toBe(Phase.RESULT);
@@ -137,12 +130,33 @@ describe('cup on the host', () => {
       for (let s = 0; s < 20 * 60 && phase !== Phase.RESULT; s++) frames(10);
       frames((CUP.resultS + CUP.standingsS) * 10 + 5);
       phase = host.crit.race?.phase ?? phase;
-      if (host.crit.cup && host.crit.cup.round < r + 2) break; // a life lost: not expected at 400 W
     }
     expect(tracks().at(-1)).toBe(0);
     expect(host.crit.active).toBe(false);
     expect(got.filter((g) => g.type === H2C.PANEL).some((g) => /you win the cup|cup: p\d/.test(String.fromCharCode(...g.payload.slice(1))))).toBe(true);
     // the standings name the jersey holders: the cup's sprint points (every track has a sprint)
     expect(got.filter((g) => g.type === H2C.PANEL).some((g) => /\n\*?green: \w+ \d+/.test(String.fromCharCode(...g.payload.slice(1))))).toBe(true);
+  });
+});
+
+describe('mixed cup points', () => {
+  it('adds help and effort to the place, so the last can outscore a passive third', () => {
+    const cup = new Cup({ me: ME_ });
+    const bonus = new Map([[ME_, { help: 3, effort: 3 }], [3, { help: 0, effort: 0 }]]);
+    const s = cup.score(order(8), bonus);
+    expect(s.points.get(ME_)).toBe(CUP.points[7]! + 6);
+    expect(s.points.get(3)).toBe(CUP.points[2]);
+    expect(effortPoints(1)).toBe(3);
+    expect(effortPoints(0.86)).toBe(2);
+    expect(effortPoints(0.5)).toBe(0);
+  });
+
+  it('the race core counts tubes and pushes (capped) and the effort over the race', () => {
+    const core = new CritCore({ track: CUPS[0]!.tracks[0] });
+    core.join(0, 'YOU');
+    (core.race as unknown as { phase: number }).phase = Phase.RACE;
+    core.count([{ kind: 'throw', id: 0, to: 5, hit: true }, { kind: 'push', id: 0, to: 5 }, { kind: 'throw', id: 0, to: 6, hit: false }] as never);
+    for (let i = 0; i < 60; i++) core.effort(0, 0.9, 1);
+    expect(core.bonus().get(0)).toEqual({ help: 3, effort: 2 });
   });
 });

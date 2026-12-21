@@ -116,10 +116,14 @@ describe('cup race rooms on the host', () => {
     await frames(20);
     const result = panel();
     expect(result[0]).toBe('race 1/4');
-    expect(result[1]).toBe(`*1. you +${CUP.points[0]}`);
+    // the race's points: place, help and effort (the standings' growth)
+    expect(result[1]).toMatch(/^\*1\. you \+\d+$/);
+    expect(Number(result[1]!.split('+')[1])).toBeGreaterThanOrEqual(CUP.points[0]!);
     await frames(CUP.resultS * 10);
     expect(panel()[0]).toBe('cup 1/4');
-    expect(panel()[1]).toBe(`*1. you ${CUP.points[0]}`);
+    // place points and the effort bonus (the test rides hard)
+    expect(panel()[1]).toMatch(/^\*1\. you \d+$/);
+    expect(Number(panel()[1]!.split(' ').at(-1))).toBeGreaterThanOrEqual(CUP.points[0]!);
     await frames(CUP.standingsS * 10 + 20);
     expect(got.filter((g) => g.type === H2C.TRACK).map((g) => g.payload[0])).toEqual([CUPS[1]!.tracks[1]]);
     expect(phase).toBe(Phase.WARMUP);

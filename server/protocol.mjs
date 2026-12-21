@@ -48,7 +48,8 @@
 //
 // STATE_BODY (12 bytes): distance u32 decimeters, speed u16 km/h*100,
 //   power u16 W, heart rate u8, cadence u8, W/kg*10 u8, flags u8 (StateFlag;
-//   bits 1-2: CRIT lane + 1, 0 = no lane)
+//   bits 1-2: CRIT lane + 1, 0 = no lane; bits 3-6: power as a share of
+//   the rider's own FTP in 10 % steps, 0-150 %, for the cup's effort points)
 
 export const NET_VERSION = 1;
 export const MsgType = {
@@ -60,6 +61,9 @@ export const MsgType = {
 export const ErrorCode = { VERSION: 1, FULL: 2, BAD: 3, NOT_FOUND: 4 };
 export const StateFlag = { PAUSED: 1 };
 /** CRIT lane (0-2, undefined = none) in the state flags, bits 1-2 */
+/** power as a share of the own FTP (0-1.5) in the state flags, bits 3-6 */
+export const effortFlags = (share) => (Math.min(15, Math.max(0, Math.round(share * 10))) & 15) << 3;
+export const effortOfFlags = (flags) => ((flags >> 3) & 15) / 10;
 export const laneFlags = (lane) => (lane === undefined || lane === null || lane < 0 ? 0 : ((lane + 1) & 3) << 1);
 export const laneOfFlags = (flags) => { const l = ((flags >> 1) & 3) - 1; return l >= 0 && l <= 2 ? l : undefined; };
 export const CODE_LEN = 6;

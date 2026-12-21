@@ -8,7 +8,7 @@
 import { occurrences, startRooms, type Schedule } from '../../server/events.mjs';
 import { Phase } from '../../server/crit.mjs';
 import { CUP } from '../../server/cup.mjs';
-import { StateFlag, laneFlags, laneOfFlags } from '../../server/protocol.mjs';
+import { StateFlag, effortFlags, laneFlags, laneOfFlags } from '../../server/protocol.mjs';
 import { laneWeight } from '../../server/rules/lanes.mjs';
 import { writeS16 } from '../bridge/live';
 import { H2C, NetStatus, PIN, RIDER_BYTES, RIDER_SLOTS, RiderFlag, RoomAction, Scene, cartLane, slotJersey, type Gpio } from '../bridge/layout';
@@ -50,6 +50,8 @@ export interface MyState {
   heartRate: number;
   cadenceRpm: number;
   riderKg: number;
+  /** your FTP: the room's cup counts your watts against it (effort points) */
+  ftpW?: number;
 }
 
 export interface UpcomingEvent { name: string; route: number; minutes: number; code: string }
@@ -98,6 +100,8 @@ export class GroupRide {
   private resultUp = false;
   /** cup rooms: the last scored race, and when to show its standings (ms) */
   private cupScore: CupStanding | null = null;
+  /** cup rooms: each rider's points of the last race (place, help, effort: the standings' growth) */
+  private racePoints = new Map<number, number>();
   private standingsAt: number | null = null;
   /** the cup ended: no more tracks for the cart */
   private cupOver = false;
@@ -107,6 +111,12 @@ export class GroupRide {
   private primes = new PrimeTally();
   private cupPrimes = new PrimeTally();
   private readonly now: () => number;
+
+  /** Your cup points in a cup room (null: no cup). */
+  get cupPoints(): number | null {
+    if (!this.client.cup) return null;
+    return this.cupScore?.standings.find(([id]) => id === this.client.id)?.[1] ?? 0;
+  }
 
   constructor(private readonly gpio: Gpio, private readonly mailbox: Sender, private readonly options: GroupOptions) {
     this.now = options.now ?? (() => performance.now());
@@ -137,7 +147,7 @@ export class GroupRide {
         this.mailbox.send(H2C.RESULT, [Math.min(ids.length, 26), ...ids.slice(0, 26).map((id) => (id === this.client.id ? 0 : id))]);
         const cup = this.client.cup ? this.cupScore : null;
         if (cup) {
-          this.mailbox.send(H2C.PANEL, panelPayload([...cupResultLines([`race ${cup.round}/${cup.races}`], ids, this.client.id, this.nameOf, (_, i) => CUP.points[i] ?? 0), ...this.primeLines()], 30));
+          this.mailbox.send(H2C.PANEL, panelPayload([...cupResultLines([`race ${cup.round}/${cup.races}`], ids, this.client.id, this.nameOf, (id, i) => this.racePoints.get(id) ?? CUP.points[i] ?? 0), ...this.primeLines()], 30));
           this.standingsAt = this.now() + CUP.resultS * 1000;
         } else {
           // the order shortened so the sprint and climb lines still fit
@@ -146,7 +156,11 @@ export class GroupRide {
         }
         this.resultUp = true;
       },
-      onCup: (cup) => { this.cupScore = cup; },
+      onCup: (cup) => {
+        const before = new Map(this.cupScore?.standings ?? []);
+        this.racePoints = new Map(cup.standings.map(([id, p]) => [id, p - (before.get(id) ?? 0)]));
+        this.cupScore = cup;
+      },
       onPrime: (type, id, place, points) => {
         this.primes.add(type, id, points);
         if (this.client.cup) this.cupPrimes.add(type, id, points);
@@ -248,7 +262,7 @@ export class GroupRide {
         heartRate: me.heartRate,
         cadenceRpm: riding ? me.cadenceRpm : 0,
         wattsPerKg: riding && me.riderKg ? me.powerW / me.riderKg : 0,
-        flags: (riding ? 0 : StateFlag.PAUSED) | laneFlags(myLane),
+        flags: (riding ? 0 : StateFlag.PAUSED) | laneFlags(myLane) | (riding && me.ftpW ? effortFlags(me.powerW / me.ftpW) : 0),
       });
     }
   }

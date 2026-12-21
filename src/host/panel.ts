@@ -63,7 +63,7 @@ export function primeToast(type: string, id: number, place: number, points: numb
   return place === 1 ? `${nameOf(id)} takes the ${what}` : null;
 }
 
-/** A cup race's finishing order with the points each place got (none: a life was lost). */
+/** A cup race's finishing order with the points each place got. */
 export function cupResultLines(head: string[], ids: number[], me: number, nameOf: (id: number) => string, points: (id: number, i: number) => number): string[] {
   return [...head, ...ids.slice(0, 8).map((id, i) => {
     const p = points(id, i);
@@ -77,8 +77,7 @@ export function cupStandingsLines(head: string, standings: [number, number][], m
 }
 
 /** The standings' first line: the round, or after the last race how you did. */
-export function cupHead(round: number, races: number, over: boolean, place: number, lost = false, lives = ''): string {
-  if (!over) return `cup ${round}/${races}${lives}`;
-  if (lost) return 'cup lost';
+export function cupHead(round: number, races: number, over: boolean, place: number): string {
+  if (!over) return `cup ${round}/${races}`;
   return place === 1 ? '*you win the cup!' : place ? `*cup: p${place}` : 'cup over';
 }

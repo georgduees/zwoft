@@ -57,15 +57,20 @@ by their steepest grade, and within a cup the easier circuit comes first
 Item boxes lie at 1/8, 3/8, 5/8 and 7/8 of every lap. The idea is the grand prix of kart racers; own rules and
 code (`server/cup.mjs`, run by `src/host/crit.ts`).
 
-- **Points** per race: 10, 8, 6, 5, 4, 3, 2, 1. Ties in the standings go
-  to the better place in the last race.
-- **Lives**: 3. Finishing 5th or worse costs one and the race is ridden
-  again, without points; with none left the cup is lost.
+- **Points** per race, mixed so riders of any strength stay in it: the
+  place (10, 8, 6, 5, 4, 3, 2, 1), **help** (a tube that reached a rider
+  with a flat +2, a push +1; at most 3) and **effort** (the race's mean
+  watts against your own FTP: from 70 % +1, 85 % +2, 95 % +3). The last
+  who helps and gives all scores like a passive third. In rooms the client
+  sends its share of FTP in the state flags (bits 3-6). Ties in the
+  standings go to the better place in the last race.
+- **No lives**: every race counts, the cup always goes on to the end (as
+  in kart racers). The HUD shows your cup points beside the place.
 - **Class**: the setting BOT LEVEL (EASY, NORMAL, HARD).
 - Between races the result with the points shows for 8 s, then the
   standings for 8 s; then the next track (H2C TRACK, the cart changes the
   road) with a new warm-up. After the last race the standings say how you
-  did (`you win the cup!`, `cup: p3`, `cup lost`) and the ride goes on to
+  did (`you win the cup!`, `cup: p3`) and the ride goes on to
   its summary (TRACK 0).
 
 **NEW CUP RACE** (GROUP tab): the rolling cup with people in a public room;
