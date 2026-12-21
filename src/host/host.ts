@@ -14,6 +14,7 @@ import {
 import { readRideState, readU16, writeSensors, writeU16, type LiveSensors } from '../bridge/live';
 import { Mailbox, decodeText, encodeText, type Sender } from '../bridge/mailbox';
 import { RaceHud } from './racehud';
+import { ClimbCaller } from './climbs';
 import { hrMaxOf } from '../record/effort';
 import { ControllerInput } from './controller-input';
 import { Link } from './link';
@@ -124,6 +125,8 @@ export class Host {
       this.mailbox.send(type, payload);
     },
   };
+  /** says when a climb comes up and when you are over it */
+  private readonly climbs = new ClimbCaller();
   /** the race cart's text HUD, written here from the race messages */
   private readonly hud: RaceHud;
   /** what the trainer gets (grade, surface, wind); readable for tests and the debug page */
@@ -588,6 +591,9 @@ export class Host {
       this.physics.stop();
     } else {
       this.stepWeather();
+      // climbs: a message before one starts and at its top (any ride, any race)
+      const climb = this.climbs.at(this.racePhase || this.crit.active ? this.raceRoute : this.route, readDistanceM(this.gpio));
+      if (climb) this.toast(climb);
       const cadence = this.hub.current('cadenceRpm', now);
       const power = this.hub.current('powerW', now);
       if (power === undefined && cadence !== undefined && state.gear) {
