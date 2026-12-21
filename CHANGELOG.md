@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-21
+
+### Added
+- Climb messages (src/host/climbs.ts): 200 m before a climb of 3 % or more
+  over 100 m a toast says "climb in 200m: 150m 5%", at its top "top! well
+  climbed"; every lap, in rides and races. No cart tokens.
+
 ## [0.36.0] - 2026-12-21
 
 ### Added
