@@ -21,7 +21,7 @@ versions.
 
 ## How it works
 
-Press Start and everything happens inside the PICO-8 cart, including
+How to play: [docs/play.md](docs/play.md). Press Start and everything happens inside the PICO-8 cart, including
 pairing your trainer, heart-rate strap and Zwift Click (DEVICES page). The cart and the browser talk through PICO-8's 128 GPIO
 pins: live sensor values flow into the cart, grade and ERG targets flow
 back to the trainer, and a small mailbox carries commands such as "connect
@@ -67,7 +67,9 @@ src/         TypeScript host: ble/, bridge/, host/, physics/, start/
 public/      static files: exported cart, label, OpenGraph image
 scripts/     cart export, label and OG image generators
 tests/ e2e/  Vitest unit tests, Playwright browser tests
-docs/        GPIO protocol
+docs/        play.md (how to play), crit.md (race rules), gpio.md (cart
+             protocol), physics.md, server.md, events.md, deploy.md,
+             hardware-test.md (checklist before 1.0)
 ```
 
 ## Workflow

@@ -82,6 +82,25 @@ current track on. After the last race the ride ends for everybody in it.
 The new tracks can also be ridden alone from the route list (the bolt
 marks a crit track) and opened as race rooms.
 
+**Testing:** `?short=1` in the address makes every race one lap, the
+warm-up 3 s and the result 4 s, so a whole cup runs in a few minutes.
+
+## The race HUD
+
+The race cart only draws text the browser writes (H2C.HUD,
+`src/host/racehud.ts`), so new wording costs no cart tokens:
+
+- **Top left:** place and field, in a cup your points (`p3/8 14pt`), the
+  lap (`lap 2/3`) or the warm-up / start countdown, and your kit
+  (`2btl 2bar`).
+- **Middle:** effects with a time-left bar (`turbo! ====`), tacks ahead
+  on your lane (`tacks! <>`).
+- **Bottom left:** the kit panel with the bars `pull` / `tow n` (green)
+  and `fuel` (yellow, red when cracked), and the action chip (the item
+  you hold, or `boost v`).
+- **Centre:** one prompt with the timing bar when it is due: `pump v 40%`,
+  `tube! v` or `food! v`.
+
 ## Fairness ARCADE or REAL
 
 Setting CRIT FAIR (OPTIONS):
@@ -123,7 +142,7 @@ light. Everybody starts with one spare tube.
   fixes a tube in 3-4 s.
 - **Help by stopping:** each rider stopped within 5 m of you adds 4 %/s.
 - **Help by throwing your tube:** riding past a rider with a flat (10 m
-  behind to 5 m ahead) with your spare, the bar shows `TUBE! V`: hit it
+  behind to 5 m ahead) with your spare, the bar shows `tube! v`: hit it
   and he gets a tube (a patch job becomes a tube job, +10 %), you get
   500 J of PULL bank and ride on; miss and the tube is lost.
 - SHIELD still fixes a flat at once (roadside service).
@@ -144,7 +163,7 @@ People start in the middle lane, bots spread over all three.
 
 - **Tacks lie on one lane**, the lane of whoever dropped them; only riders
   on that lane run over them. Tacks within 40 m on your lane flash
-  `TACKS!`: switch lanes in time. Leaving their lane in the last 2 s
+  `tacks! <>`: switch lanes in time. Leaving their lane in the last 2 s
   before them is a **dodge**: `dodged! +pull`, 250 J of PULL bank.
 - **Slipstream by lane:** full behind a rider on your lane, half from the
   next lane, none two lanes over. The PULL bank counts the same way.
@@ -176,15 +195,16 @@ the trainer never gets harder. Outside the race it only refills.
 Every race starts full, with **2 bottles** and **2 bars**: ❎ (the
 Click's A) tapped drinks a bottle (+2.5 kJ in 3 s: quick, little), held
 half a second eats a bar (+7 kJ over 20 s: slow, a lot). In races ❎ no
-longer pages the data slot. The HUD shows the bar under the PULL bar
-(yellow, red when cracked) and the kit as `2B2F` (bottles, food).
+longer pages the data slot. The HUD shows the bar `fuel` under the
+PULL bar (yellow, red when cracked) and the kit as `2btl 2bar` under the
+place.
 Bots do not eat; they have their W′ and ride by it. Your host runs this
 for you alone, against bots and in rooms alike (H2C ENERGY, C2H CRIT 9).
 
 **Feed zone:** once a lap from the second, on the flattest 60 m of the
 track (`feedZoneM` in `server/tracks.mjs`), a musette is held out. From
 25 m before to 5 m after, the timing bar shows `FOOD! V`: ⬇️ or the
-Click's Z in the green zone grabs it (a bottle and a bar more, at most
+Click's Z in the green zone (`food! v`) grabs it (a bottle and a bar more, at most
 2 of each), outside it the musette drops; ride past and it is gone. The
 host shows it with the REPAIR message (flag 2) and takes that press as
 the grab, so the cart needs no new message.
@@ -202,8 +222,7 @@ leaders live. Sprinters and puncheurs go for the sprint from 300 m out,
 climbers for the top from 400 m (`server/rules/primes.mjs`; rooms send
 PRIME).
 
-In a cup the points add up over its races (a race ridden again after a
-lost life does not count): the standings name the jersey holders,
+In a cup the points add up over its races: the standings name the jersey holders,
 **green** for the sprints and **dots** for the climbs (`green: bolt 13`).
 
 ## PULL and BOOST
@@ -218,8 +237,8 @@ always used first.
 
 It regulates itself: pulling costs you but fills the bank, sitting in
 saves you but earns nothing; in a pace line everybody ahead of someone
-earns. The HUD shows the bank as a green bar, `TOW n` while n riders sit
-on your wheel and `BOOST V` when it can fire (wire: PULL 0x8b, cart
+earns. The HUD shows the bank as a green bar named `pull`, `tow n`
+while n riders sit on your wheel, and the chip `boost v` when it can fire (wire: PULL 0x8b, cart
 H2C.PULL 0x0c). Bots: the rouleur and the diesel like to pull, and all
 use BOOST in their final or to bridge a gap when the bank is full.
 
@@ -283,6 +302,11 @@ catch-up), turned into bike racing; own code.
   in the last 500 m: the finish is decided by the watts. Never with
   people or in events, so results stay honest (`RUBBER` in
   `server/crit-bots.mjs`).
+- **Pace by your effort** only against bots alone: every 30 s in the race
+  the whole field eases off 2 % while your effort (RPE, see
+  [play.md](play.md)) is above 8 and presses on 2 % below 5, within
+  0.9-1.06 of its watts. A race stays hard but doable, about RPE 6-7
+  (`PACE` in `src/host/crit.ts`, `pace` in `server/crit-bots.mjs`).
 
 At about 240 W (ARCADE) you finish about 3rd-4th on EASY, 5th on NORMAL
 and 6th-7th on HARD, rarely alone; at 340 W you win on EASY and NORMAL

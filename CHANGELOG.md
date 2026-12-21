@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.1] - 2026-12-21
+
+### Added
+- docs/play.md: how to play (modes, keys, what the road and the HUD
+  show, effort/RPE, slipstream, pull, fuel, helping, cup points, testing
+  flags); docs/hardware-test.md: the checklist before 1.0.
+
+### Changed
+- Docs brought up to date: README status, PLAN milestones, crit.md (race
+  HUD, bots paced by your effort, `?short=1`, no lives), server.md (state
+  flags with effort, mixed cup points).
+
 ## [0.39.0] - 2026-12-21
 
 ### Added
