@@ -1,19 +1,19 @@
-export const CUP: { points: number[]; lives: number; keep: number; resultS: number; standingsS: number };
+export const CUP: { points: number[]; help: { throw: number; push: number; max: number }; effort: [number, number][]; resultS: number; standingsS: number };
 export const CUPS: { name: string; tracks: number[] }[];
-export interface CupScore { points: Map<number, number>; lifeLost: boolean; retry: boolean; over: boolean }
+export interface Bonus { help: number; effort: number }
+export function effortPoints(share: number): number;
+export interface CupScore { points: Map<number, number>; bonus: Map<number, Bonus>; retry: boolean; over: boolean }
 export class Cup {
-  constructor(opts?: { tracks?: number[]; me?: number | null; lives?: number });
+  constructor(opts?: { tracks?: number[]; me?: number | null });
   tracks: number[];
   me: number | null;
-  lives: number;
   round: number;
   points: Map<number, number>;
   last: number[];
   over: boolean;
-  lost: boolean;
   readonly track: number;
   readonly races: number;
-  score(order: number[]): CupScore;
+  score(order: number[], bonus?: Map<number, Bonus>): CupScore;
   standings(): [number, number][];
   placeOf(id: number): number;
 }

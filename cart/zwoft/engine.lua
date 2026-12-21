@@ -355,9 +355,19 @@ local function road(s)
  ovalfill(58+s.lx,106,69+s.lx,108,DARK)
  pal(9,jc[ui.get"jer"+1])
  -- out of the saddle: the body rocks
- local y=92-(s.w>ftp()*1.2 and s.ph<.5 and 1 or 0)
- spr(32,56+s.lx,y,2,2)
- legs(56+s.lx,y,1,s.ph)
+ local y,x=92-(s.w>ftp()*1.2 and s.ph<.5 and 1 or 0),56+s.lx
+ -- a white rim around you (all colours to
+ -- white, drawn 1 px off each way): you
+ -- stand out from the dark road
+ pal(split"7,7,7,7,7,7,7,7,7,7,7,7,7,7,7")
+ for i=-1,1,2 do
+  spr(32,x+i,y,2,2) spr(32,x,y+i,2,2)
+  legs(x+i,y,1,s.ph) legs(x,y+i,1,s.ph)
+ end
+ pal(split"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15")
+ pal(9,jc[ui.get"jer"+1])
+ spr(32,x,y,2,2)
+ legs(x,y,1,s.ph)
  pal(9,9)
 end
 

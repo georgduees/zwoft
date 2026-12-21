@@ -29,7 +29,7 @@ import { GroupRide, readDistanceM, type GroupOptions } from './group';
 import { FeedZone } from './feed';
 import { Companions } from './companions';
 import { SKILLS } from '../../server/crit-bots.mjs';
-import { CritSession, RACE_PROFILE, itemGrade, racePower } from './crit';
+import { CritSession, ME, RACE_PROFILE, itemGrade, racePower } from './crit';
 import { DRAFT_CAP, fxPower } from '../../server/crit-bots.mjs';
 import { CRIT, Fx, Phase } from '../../server/crit.mjs';
 import { Energy, Food } from './energy';
@@ -125,7 +125,7 @@ export class Host {
     },
   };
   /** the race cart's text HUD, written here from the race messages */
-  private readonly hud = new RaceHud();
+  private readonly hud: RaceHud;
   /** what the trainer gets (grade, surface, wind); readable for tests and the debug page */
   readonly control = new TrainerControl();
   private readonly now: () => number;
@@ -172,6 +172,7 @@ export class Host {
     this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H);
     this.group = options.group ? new GroupRide(gpio, this.raceBox, { toast: (t) => this.toast(t), now: options.now, ...options.group }) : null;
     this.companions = new Companions(gpio, this.mailbox);
+    this.hud = new RaceHud(() => this.now());
     this.crit = new CritSession(gpio, this.raceBox, (t) => this.toast(t));
     if (options.short) {
       this.crit.short = true;
@@ -570,6 +571,7 @@ export class Host {
   setProfile(profile: RiderProfile): void {
     this.profile = profile;
     this.control.difficultyPct = profile.difficultyPct;
+    this.crit.ftpW = profile.ftpW;
   }
 
   /**
@@ -615,6 +617,7 @@ export class Host {
       heartRate: this.hub.current('heartRate', now) ?? 0,
       cadenceRpm: this.hub.current('cadenceRpm', now) ?? 0,
       riderKg: this.profile.riderKg,
+      ftpW: this.profile.ftpW,
     });
     // companions only in solo rides; a room switches them off
     const solo = !this.group || this.group.client.status === NetStatus.OFF;
@@ -625,6 +628,9 @@ export class Host {
     const cad = this.hub.current('cadenceRpm', now);
     this.crit.pedaling = cad !== undefined ? cad >= 20 : readU16(this.gpio, PIN.RIDER_POWER) > 20;
     this.crit.tick(dt, state.scene);
+    // the race HUD: cup points and the effects' time left
+    this.hud.cupPoints = this.crit.cup ? this.crit.cup.points.get(ME) ?? 0 : this.group?.cupPoints ?? null;
+    this.sendHud('tick');
     this.control.offsetPct = itemGrade(this.racePhase, this.raceFx, this.crit.active ? this.crit.itemFx : this.itemFx);
     const recorder = this.recorder;
     if (recorder) {
@@ -739,7 +745,7 @@ export class Host {
   }
 
   /** HUD to the race cart when a race message changed it (after the message itself). */
-  private sendHud(kind: 'race' | 'energy' | 'pull', payload: number[]): void {
+  private sendHud(kind: 'race' | 'energy' | 'pull' | 'tick', payload: number[] = []): void {
     const h = this.hud.see(kind, payload);
     if (h) this.mailbox.send(H2C.HUD, h);
   }

@@ -34,8 +34,11 @@ local function hold(s,b)
  return d and n==29 and 2 or not d and n>0 and n<30 and 1
 end
 -- a bar under the race tile (0-100)
-local function bar(y,v,c)
- rectfill(2,y,38,y+1,SUB2) rectfill(2,y,2+v*.36,y+1,c)
+-- a named bar in the race kit panel: label
+-- left in the bar's colour, bar right (0-100)
+local function bar(y,v,c,l)
+ A.text(l,2,y,c)
+ rectfill(22,y+2,39,y+3,SUB2) rectfill(22,y+2,22+v*.17,y+3,c)
 end
 -- down/click z: at a flat pump, passing
 -- one throw your tube, else item/boost
@@ -145,12 +148,12 @@ X={
    -- pull bank: slipstream you gave
    local pl=br[12]
    if ph==3 and pl then
-    bar(94,pl[1],GRN)
-    if pl[2]>0 then A.text("TOW "..pl[2],2,87,GRN) end
+    -- towing: how many sit on your wheel
+    bar(86,pl[1],GRN,pl[2]>0 and "TOW"..pl[2] or "PULL")
    end
    -- energy (red: cracked)
    local e=br[16]
-   if ph==3 and e then bar(97,e[1],e[4]&1>0 and RED or YEL) end
+   if ph==3 and e then bar(93,e[1],e[4]&1>0 and RED or YEL,"FUEL") end
    -- flat: pump timing; passing one: tube throw
    -- one action key, one prompt: pump or
    -- tube first, then the item, then BOOST

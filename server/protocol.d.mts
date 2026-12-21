@@ -40,3 +40,5 @@ export type NetMessage =
 export function cleanName(name: unknown): string;
 export function encode(msg: NetMessage): Uint8Array<ArrayBuffer>;
 export function decode(bytes: Uint8Array | ArrayBuffer): NetMessage | null;
+export function effortFlags(share: number): number;
+export function effortOfFlags(flags: number): number;

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-21
+
+### Added
+- Mixed cup points: place (10-1) + help (tube to a rider with a flat +2,
+  a push +1, at most 3) + effort (mean race watts against your own FTP:
+  70 % +1, 85 % +2, 95 % +3), so riders of any strength stay in it. Race
+  rooms count it too (share of FTP in the state flags, bits 3-6).
+- The race HUD shows your cup points beside the place ("P3/8 14PT") and a
+  time-left bar after timed effects ("TURBO! ===").
+- A white rim around your rider: it stands out from the road.
+
+### Changed
+- No lives in cups: every race counts and the cup goes on to the end.
+- The race kit panel names its bars: PULL (TOW n while towing) and FUEL.
+- Cup room results show each rider's points of the race with the bonus.
+
 ## [0.35.0] - 2026-12-21
 
 ### Added
