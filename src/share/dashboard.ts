@@ -43,7 +43,7 @@ const hex = (d: Uint8ClampedArray, i: number) =>
 
 export function drawDashboard(fillRect: FillRect, ride: Ride, options: DashboardOptions = {}): void {
   const st = rideStats(ride, options.ftpW);
-  const { title = ride.title || 'INDOOR RIDE', link = 'DUEES.DE/ZWOFT', frame } = options;
+  const { title = ride.title || 'INDOOR RIDE', link = 'ZWOFT.STARTLIST.EU', frame } = options;
   const fill: FillRect = (x, y, w, h, color) => fillRect(x * PX, y * PX, w * PX, h * PX, color);
   const text = (t: string, x: number, y: number, scale: number, color: string) => drawText(fill, t, x, y, scale, color);
   const right = (t: string, x: number, y: number, scale: number, color: string) => text(t, x - textWidth(t, scale), y, scale, color);

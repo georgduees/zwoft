@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-21
+
+### Added
+- PICTURE in "Your rides": the ride picture (dashboard with the last game
+  shot) to save or share. Strava's API takes no photos from apps like this,
+  so after an upload the page says how: add it to the activity in the
+  Strava app.
+- `?short=1` for trying things out: races against bots one lap, warm-up
+  3 s, result 4 s (a cup in about 10 minutes). Race rooms stay as they are.
+
+### Changed
+- The pictures (share card, dashboard, link preview) say
+  ZWOFT.STARTLIST.EU instead of DUEES.DE/ZWOFT.
+
 ## [0.34.0] - 2026-12-20
 
 ### Added

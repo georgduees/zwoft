@@ -131,7 +131,7 @@ async function toStrava(ride: Ride, button: HTMLButtonElement): Promise<void> {
   button.disabled = true;
   button.textContent = '…';
   const message = await uploadStrava(ride, () => { button.textContent = '…'; });
-  if (message) alert(message);
+  alert(message || 'On Strava now. PICTURE saves or shares the ride picture: add it to the activity in the Strava app (Strava takes no pictures from other apps).');
 }
 
 /** The summary cart's FIT / STRAVA buttons: download, or upload with toasts in the game. */
@@ -140,7 +140,7 @@ function exportFromCart(ride: Ride, format: number): void {
   if (ride.strava) { host.toast('already on strava'); return; }
   if (!strava.connected) { host.toast('connect strava on start page'); return; }
   host.toast('strava: uploading');
-  void uploadStrava(ride, () => {}).then((message) => host.toast(message ? message.slice(0, 31) : 'on strava now'));
+  void uploadStrava(ride, () => {}).then((message) => host.toast(message ? message.slice(0, 31) : 'on strava! picture: your rides'));
 }
 
 async function renderRides(): Promise<void> {
@@ -191,7 +191,15 @@ async function renderRides(): Promise<void> {
     share.addEventListener('click', () => void shareLink(rideLink(ride, site.api), `Zwoft – ${ride.title || 'ride'}`)
       .then((how) => { if (how === 'copied') alert('Link copied: paste it anywhere, it shows a picture of this ride.'); })
       .catch((error: unknown) => console.warn('[zwoft] share link failed', error)));
-    const extra: HTMLElement[] = [share];
+    // the picture for Strava (and anywhere): Strava's API takes no photos
+    // from apps like this, so it goes through the phone: save or share it,
+    // then add it to the activity in the Strava app
+    const pic = document.createElement('button');
+    pic.type = 'button';
+    pic.textContent = 'PICTURE';
+    pic.title = 'the ride as a picture: save or share it (on Strava: add it to the activity in the app)';
+    pic.addEventListener('click', () => void shareRide(ride).catch((error: unknown) => console.warn('[zwoft] picture failed', error)));
+    const extra: HTMLElement[] = [share, pic];
     if (ride.strava) {
       const link = document.createElement('a');
       link.href = `https://www.strava.com/activities/${ride.strava}`;
@@ -298,6 +306,7 @@ const group = {
 const host = new Host(gpio, bluetooth, {
   mock,
   debug: params.has('debug'),
+  short: params.has('short'),
   onDevices: renderDevices,
   onScreenshot: screenshot,
   buttons: window.pico8_buttons,

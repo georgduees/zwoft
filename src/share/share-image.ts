@@ -36,7 +36,7 @@ export interface ShareOptions {
 }
 
 /** Draws the card through `fill` (canvas fillRect in the browser, a fake in tests). */
-export function drawShareImage(fillRect: FillRect, ride: Ride, { ftpW, title = 'INDOOR RIDE', link = 'DUEES.DE/ZWOFT' }: ShareOptions): void {
+export function drawShareImage(fillRect: FillRect, ride: Ride, { ftpW, title = 'INDOOR RIDE', link = 'ZWOFT.STARTLIST.EU' }: ShareOptions): void {
   // grid units -> image pixels
   const fill: FillRect = (x, y, w, h, color) => fillRect(x * PX, y * PX, w * PX, h * PX, color);
   const text = (t: string, x: number, y: number, scale: number, color: string) => drawText(fill, t, x, y, scale, color);
