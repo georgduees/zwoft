@@ -56,6 +56,11 @@ height and bends. What shows the terrain:
 - **Climb messages:** 200 m before a climb of 3 % or more over at least
   100 m a toast says `climb in 200m: 300m 5%`; at its top `top! well
   climbed` (`src/host/climbs.ts`).
+- **Trainer feel** (setting DIFFICULTY %, RIDE): the speed always follows
+  the real grade; the trainer gets grade × difficulty. 50 % (default, as
+  in Zwift) makes a 10 % climb feel like 5 %, with room for the virtual
+  gears; 100 % feels like outdoors. Descents are halved again, and the
+  grade changes by at most 1.5 % a second ([physics.md](physics.md)).
 - **Light** (setting LIGHT, AUTO by the clock): noon, golden, dusk,
   cloudy, night with street lamps.
 
