@@ -25,4 +25,15 @@ describe('race HUD text', () => {
     hud.reset();
     expect(hud.see('pull', [0, 0])).toBeNull();
   });
+
+  it('shows cup points beside the place and a shrinking time-left bar for timed effects', () => {
+    expect(hudBlocks([3, 0, 1, 2, 3, 8, 0, 0], null, null, 14)[0]![0]).toBe('9p3/8 14pt');
+    expect(hudBlocks([3, 0, 1, 2, 3, 8, 0, 1], null, null, null, { 0: 1 })[1]).toEqual(['9turbo! =====']);
+    let t = 0;
+    const hud = new RaceHud(() => t);
+    hud.see('race', [3, 0, 1, 2, 1, 8, 0, 1]);
+    t = 4000; // turbo lasts 5 s: 1 s left
+    const p = hud.see('tick')!;
+    expect(String.fromCharCode(...p)).toContain('turbo! =|');
+  });
 });

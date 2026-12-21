@@ -1,5 +1,6 @@
 import type { CritEvent, CritRace } from './crit.mjs';
 import type { Bot, CritBots } from './crit-bots.mjs';
+import type { Bonus } from './cup.mjs';
 
 export const Action: { USE: 0; PUMP: 1; THROW: 2; PUSH: 3 };
 export type Update = ['race' | 'pull' | 'repair', number[]];
@@ -20,4 +21,10 @@ export class CritCore {
   raceState(id: number): number[];
   updates(id: number): Update[];
   watchState(): number[];
+  /** `dtS` seconds of a person at `share` of the own FTP, in the race (cup effort points) */
+  effort(id: number, share: number, dtS: number): void;
+  /** the race's help and effort points by id */
+  bonus(): Map<number, Bonus>;
+  /** counts helping (tubes that reached, pushes); returns the events */
+  count(events: CritEvent[]): CritEvent[];
 }

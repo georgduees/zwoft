@@ -9,15 +9,14 @@
 // GroupRide forwards the room's RACE state.
 // A cup (server/cup.mjs) races the crit tracks in a row: one race per
 // track (`once`), then the result with points, the standings, and the
-// next track (H2C.TRACK); finishing outside the top 4 costs a life and
-// the race is ridden again.
+// next track (H2C.TRACK). No lives: every race counts, as in kart racers.
 
 import { Fx, Phase, type CritEvent, type CritRace } from '../../server/crit.mjs';
 import { Action, CritCore } from '../../server/crit-session.mjs';
 import { CUP, CUPS, Cup } from '../../server/cup.mjs';
 import { trackOf } from '../../server/tracks.mjs';
 import { DRAFT_CAP, REF, draftFactor, fxGrade, fxPower, type CritBots } from '../../server/crit-bots.mjs';
-import { writeS16 } from '../bridge/live';
+import { readU16, writeS16 } from '../bridge/live';
 import { H2C, PIN, RIDER_BYTES, RIDER_SLOTS, Scene, cartLane, slotJersey, type Gpio } from '../bridge/layout';
 import { laneWeight } from '../../server/rules/lanes.mjs';
 import { encodeText, type Sender } from '../bridge/mailbox';
@@ -61,6 +60,8 @@ export class CritSession {
   /** the cup's sprint and climb points (the jerseys) */
   private cupPrimes = new PrimeTally();
   private skill = 'NORMAL';
+  /** your FTP: the cup's effort points measure your watts against it */
+  ftpW = 250;
   /** ?short=1: one lap a race, for trying things out */
   short = false;
   /** the bots' pace by your effort (a cup keeps it from race to race) */
@@ -165,6 +166,7 @@ export class CritSession {
     const lane = cartLane(this.gpio);
     if (lane !== undefined) core.setLane(ME, lane);
     if (scene === Scene.RIDING && dtS > 0) {
+      core.effort(ME, readU16(this.gpio, PIN.RIDER_POWER) / Math.max(50, this.ftpW), dtS);
       const { events, result, tacks } = core.step(dtS, new Map([[ME, this.myM]]));
       this.report(events);
       if (result) {
@@ -188,21 +190,20 @@ export class CritSession {
     }
   }
 
-  /** A cup race ended: score it; the panel shows the order with points (or the lost life). */
+  /** A cup race ended: score it; the panel shows the order with points. */
   private cupResult(order: number[]): string[] {
     const cup = this.cup!;
     const round = cup.round + 1;
-    const score = cup.score(order);
+    const score = cup.score(order, this.core?.bonus());
     this.cupT = 0;
     // the jerseys: this race's sprint and climb points, unless it is ridden again
-    if (!score.lifeLost) for (const r of this.race?.riders.values() ?? []) {
+    if (!score.retry) for (const r of this.race?.riders.values() ?? []) {
       if (r.sprint) this.cupPrimes.add('sprint', r.id, r.sprint);
       if (r.climb) this.cupPrimes.add('climb', r.id, r.climb);
     }
-    const place = order.indexOf(ME) + 1;
-    const head = score.lifeLost
-      ? [`*p${place}: life lost`, score.over ? 'no lives left' : `${cup.lives} left: again!`]
-      : [`race ${round}/${cup.races}`];
+    // your bonus: helping and effort (mixed points, so any rider stays in it)
+    const b = score.bonus.get(ME);
+    const head = [`race ${round}/${cup.races}`, `*help+${b?.help ?? 0} effort+${b?.effort ?? 0}`];
     return cupResultLines(head, order, ME, (id) => this.nameOf(id), (id) => score.points.get(id) ?? 0);
   }
 
@@ -212,7 +213,7 @@ export class CritSession {
     this.cupT! += dtS;
     if (!this.standingsShown && this.cupT! >= CUP.resultS) {
       this.standingsShown = true;
-      const head = cupHead(cup.round, cup.races, cup.over, cup.placeOf(ME), cup.lost, cup.lives < CUP.lives ? ` lives ${cup.lives}` : '');
+      const head = cupHead(cup.round, cup.races, cup.over, cup.placeOf(ME));
       const jerseys = primeLines(this.cupPrimes.leaders(), ME, (id) => this.nameOf(id), JERSEYS);
       this.mailbox.send(H2C.PANEL, panelPayload([...cupStandingsLines(head, cup.standings(), ME, (id) => this.nameOf(id)), ...jerseys], 30));
     }

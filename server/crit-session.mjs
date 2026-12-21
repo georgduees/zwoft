@@ -15,6 +15,7 @@
 
 import { CritRace, Phase, leftWire } from './crit.mjs';
 import { CritBots, FIELD } from './crit-bots.mjs';
+import { CUP, effortPoints } from './cup.mjs';
 
 export const Action = { USE: 0, PUMP: 1, THROW: 2, PUSH: 3 };
 
@@ -32,6 +33,37 @@ export class CritCore {
     this.t = 0;
     this.sent = new Map();
     this.tacksKey = '';
+    /** helping and effort in the race, by id (bonus()) */
+    this.tally = new Map();
+  }
+
+  /** The tally of rider `id`: help points, effort as seconds and share-seconds. */
+  tallyOf(id) {
+    let t = this.tally.get(id);
+    if (!t) this.tally.set(id, (t = { help: 0, s: 0, share: 0 }));
+    return t;
+  }
+
+  /** Helping counts: a tube that reached a rider, a push. */
+  count(events) {
+    for (const e of events) {
+      if (e.kind === 'throw' && e.hit) this.tallyOf(e.id).help += CUP.help.throw;
+      else if (e.kind === 'push') this.tallyOf(e.id).help += CUP.help.push;
+    }
+    return events;
+  }
+
+  /** `dtS` seconds of rider `id` at `share` of the own FTP (people; the bots count themselves), in the race only. */
+  effort(id, share, dtS) {
+    if (this.race.phase !== Phase.RACE || !(share >= 0)) return;
+    const t = this.tallyOf(id);
+    t.s += dtS;
+    t.share += Math.min(2, share) * dtS;
+  }
+
+  /** The race's bonus by id: {help (capped), effort points} (cup.mjs). */
+  bonus() {
+    return new Map([...this.tally].map(([id, t]) => [id, { help: Math.min(CUP.help.max, t.help), effort: effortPoints(t.s ? t.share / t.s : 0) }]));
   }
 
   /** (id) => whether that person pedals now (a flat is fixed on the spot); bots always do. */
@@ -63,6 +95,8 @@ export class CritCore {
     const before = race.phase;
     const events = race.tick(this.t, new Map([...humans, ...this.bots.list.map((b) => [b.id, b.m])]));
     events.push(...this.bots.useItems(at));
+    for (const b of this.bots.list) this.effort(b.id, b.powerW / b.ftpW, dtS);
+    this.count(events);
     const result = before !== race.phase && race.phase === Phase.RESULT ? race.result : null;
     const tacks = race.tacks;
     const key = tacks.join();
@@ -78,9 +112,9 @@ export class CritCore {
 
   /** A person's USE: 0 the item (or BOOST), 1 a pump stroke, 2 throw the spare tube, 3 push on/off; q = timing 0-2. */
   act(id, action = Action.USE, q = 0) {
-    if (action === Action.PUSH) return this.race.push(id);
+    if (action === Action.PUSH) return this.count(this.race.push(id));
     if (action === Action.PUMP) return this.race.pump(id, q);
-    if (action === Action.THROW) return this.race.throwTube(id, q);
+    if (action === Action.THROW) return this.count(this.race.throwTube(id, q));
     return this.race.use(id);
   }
 

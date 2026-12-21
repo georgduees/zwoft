@@ -22,7 +22,7 @@ import { CUP, Cup } from './cup.mjs';
 import { findEvent, resultKey } from './events.mjs';
 import { PEN_STRENGTH } from './crit-bots.mjs';
 import { CRIT_TRACKS } from './tracks.mjs';
-import { ErrorCode, MsgType, NET_VERSION, decode, encode, laneFlags, laneOfFlags } from './protocol.mjs';
+import { ErrorCode, MsgType, NET_VERSION, StateFlag, decode, encode, effortOfFlags, laneFlags, laneOfFlags } from './protocol.mjs';
 
 export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const NEAR_M = 300;
@@ -196,6 +196,8 @@ export class Rooms {
       for (const r of humans) {
         const lane = laneOfFlags(r.state?.flags ?? 0);
         if (lane !== undefined) c.setLane(r.id, lane);
+        // the cup's effort points: watts against the own FTP (the client's share)
+        if (!((r.state?.flags ?? 0) & StateFlag.PAUSED)) c.effort(r.id, effortOfFlags(r.state?.flags ?? 0), dt);
       }
       const { events, result, tacks } = c.step(dt, new Map(humans.map((r) => [r.id, r.state?.distanceM ?? 0])));
       for (const e of events) if (e.kind === 'prime') this.broadcast(room, encode({ type: MsgType.PRIME, prime: e.type, id: e.id, place: e.place, points: e.points }));
@@ -249,7 +251,7 @@ export class Rooms {
   /** A cup race ended: points to everybody (before the RESULT). */
   cupScore(room, result) {
     const cup = room.cup;
-    cup.score(result);
+    cup.score(result, room.crit.bonus());
     room.crit.cupT = 0;
     this.broadcast(room, encode({ type: MsgType.CUP, round: cup.round, races: cup.races, over: cup.over, standings: cup.standings() }));
   }
