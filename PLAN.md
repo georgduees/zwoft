@@ -341,5 +341,5 @@ Nächste Schritte (Stand 20.12.2026, Reihenfolge mit dem Nutzer abgestimmt):
    dann 1.0.0.
 
 Noch zu prüfen: Wiederverbinden nach Neuladen über `getDevices()` (0.23.0)
-mit echten Sensoren; alte Adresse www.duees.de/zwoft zeigt noch 0.12.1 (GitHub
-Pages) – umleiten oder abschalten.
+mit echten Sensoren. Gepflegt wird nur zwoft.startlist.eu; die alte
+Adresse www.duees.de/zwoft (GitHub Pages, 0.12.1) bleibt bewusst liegen.
