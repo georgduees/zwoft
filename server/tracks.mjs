@@ -3,7 +3,8 @@
 // no imports); tests/tracks.test.ts keeps the two in step.
 //
 // A track: name, length (km), hilliness `a` and waviness `f` of the road
-// profile (computed as the cart does). Crit tracks also carry `crit`: the
+// profile, `u` its rise over the track (climbs, stages; computed as the
+// cart does). Crit tracks also carry `crit`: the
 // laps of a race and the item boxes (metres into every lap). The cup
 // (cup.mjs) races the crit tracks in order.
 
@@ -32,6 +33,14 @@ export const TRACKS = [
   { name: 'PARK HILLS', km: 0.8, a: 0.7, f: 1, crit: crit(0.8, 3) },
   { name: 'MILL ROAD', km: 1.25, a: 0.45, f: 2, crit: crit(1.25, 2) },
   { name: 'CASTLE CLIMB', km: 1, a: 0.9, f: 1, crit: crit(1, 2) },
+  // cup races of one lap: stages (a stretch of road, start and finish
+  // apart) and climbs (finish on top); `u` lifts the profile over the track
+  { name: 'COAST STAGE', km: 3, a: 0.25, f: 1.5, u: 0.3, crit: crit(3, 1) },
+  { name: 'DIKE CLIMB', km: 1.2, a: 0.5, f: 0.5, u: 2, crit: crit(1.2, 1) },
+  { name: 'VALLEY STAGE', km: 3, a: 0.4, f: 1.5, u: 0.5, crit: crit(3, 1) },
+  { name: 'PINE CLIMB', km: 1.5, a: 0.6, f: 0.5, u: 2.8, crit: crit(1.5, 1) },
+  { name: 'MOUNTAIN STAGE', km: 3, a: 0.55, f: 1.5, u: 0.9, crit: crit(3, 1) },
+  { name: 'SKY SUMMIT', km: 1.5, a: 0.75, f: 0.5, u: 3.1, crit: crit(1.5, 1) },
 ];
 
 /** Track by the cart's 1-based number. */
@@ -42,7 +51,7 @@ export const CRIT_TRACKS = TRACKS.map((t, i) => (t.crit ? i + 1 : 0)).filter(Boo
 /** PICO-8's sin: one turn per 1, upside down */
 const p8sin = (x) => -Math.sin(2 * Math.PI * x);
 /** Height 0..1 at `p` (0..1) along the track. */
-export const profile = (t, p) => 0.5 + 0.2 * p8sin(p * t.f) + 0.05 * p8sin(p * t.f * 3) * t.a;
+export const profile = (t, p) => 0.5 + 0.2 * p8sin(p * t.f) + 0.05 * p8sin(p * t.f * 3) * t.a + p * (t.u ?? 0);
 /** Where `m` metres fall on the (looped) track, 0..1. */
 export const along = (t, m) => ((m / 1000 / t.km) % 1 + 1) % 1;
 /** Road grade in % at `m` metres, as the cart computes it. */

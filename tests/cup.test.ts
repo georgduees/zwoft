@@ -43,24 +43,32 @@ describe('cup', () => {
     expect(cup.points.get(ME_)).toBe(1 + 2 + 1 + 3);
   });
 
-  it('three cups of four circuits, harder from cup to cup, races of about 5 minutes', () => {
+  it('three cups: circuit, climb, stage, circuit; harder from cup to cup, races of about 5 minutes', () => {
     const steepest = (n: number) => {
       const t = trackOf(n)!;
       return Math.max(...Array.from({ length: t.km * 200 }, (_, i) => Math.abs(gradeAt(t, i * 5))));
     };
-    const caps = [2.1, 4.6, 6.8];
+    const caps = [4.5, 7, 9.5];
     CUPS.forEach((cup, i) => {
       expect(cup.tracks).toHaveLength(4);
       for (const n of cup.tracks) {
         const t = trackOf(n)!;
         expect(t.crit, t.name).toBeDefined();
         expect(steepest(n), t.name).toBeLessThanOrEqual(caps[i]!);
-        // 2-3.2 km: about 5 minutes at 30 km/h
-        expect(t.km * t.crit!.laps, t.name).toBeGreaterThanOrEqual(2);
-        expect(t.km * t.crit!.laps, t.name).toBeLessThanOrEqual(3.2);
+        // about 5 minutes: 2-3.2 km at 30 km/h, a climb (rising, one lap) 1-1.6 km
+        const climb = (t.u ?? 0) >= 1;
+        expect(t.km * t.crit!.laps, t.name).toBeGreaterThanOrEqual(climb ? 1 : 2);
+        expect(t.km * t.crit!.laps, t.name).toBeLessThanOrEqual(climb ? 1.6 : 3.2);
       }
+      // circuit, climb (finish on top), stage (one lap, start and finish apart), circuit
+      const [first, climb, stage, final] = cup.tracks.map((n) => trackOf(n)!);
+      expect([first!.crit!.laps, final!.crit!.laps].every((l) => l > 1)).toBe(true);
+      expect(climb!.crit!.laps).toBe(1);
+      expect(climb!.u).toBeGreaterThanOrEqual(1);
+      expect(stage!.crit!.laps).toBe(1);
+      expect(stage!.u ?? 0).toBeLessThan(1);
     });
-    // every circuit in exactly one cup
+    // every track in exactly one cup
     expect(new Set(CUPS.flatMap((c) => c.tracks)).size).toBe(12);
   });
 

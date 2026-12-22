@@ -45,17 +45,24 @@ CRIT CIRCUIT, 1.6 km with two short climbs, 3 laps, field of 8.
 
 ## Cup
 
-**FLAT CUP, ROLLING CUP, HILL CUP** (GROUP tab): four short circuits in a
-row, each raced once against the same seven bots. A race is 2-3 km (about
-5 minutes), a cup about 20-25 minutes with the breaks; the cups get harder
-by their steepest grade, and within a cup the easier circuit comes first
-(`CUPS` in `server/cup.mjs`, tracks in `server/tracks.mjs`):
+**FLAT CUP, ROLLING CUP, HILL CUP** (GROUP tab): four races in a row,
+each against the same seven bots: a **circuit**, a **climb** (one lap,
+finish on top, its top is the climb prime), a **stage** (one stretch of
+road, start and finish apart, the sprint at the line) and a circuit as
+the **final**. A race is about 5 minutes, a cup about 20-25 minutes with
+the breaks; the cups get harder by their steepest grade (`CUPS` in
+`server/cup.mjs`, tracks in `server/tracks.mjs`; a climb's or stage's
+rise over the track is `u`):
 
-| Cup | Circuits (lap km x laps, max grade) |
-|---|---|
-| FLAT | LAKESIDE LOOP (1.2x2, 0.9 %), CANAL RING (1.3x2, 1.7 %), AIRFIELD LOOP (1.4x2, 1.4 %), BEACH ROAD (0.9x3, 2 %) |
-| ROLLING | VINEYARD LANES (1.3x2, 3.3 %), RIVER BEND (1.2x2, 3.3 %), PARK HILLS (0.8x3, 4 %), MILL ROAD (1.25x2, 4.5 %) |
-| HILL | CASTLE CLIMB (1x2, 5.7 %), FOREST RING (1.3x2, 6 %), CRIT CIRCUIT (1.6x2, 6.5 %), QUARRY HILL (1.1x2, 6.6 %) |
+| Cup | Circuit | Climb | Stage | Final |
+|---|---|---|---|---|
+| FLAT | LAKESIDE LOOP (1.2x2, 0.9 %) | DIKE CLIMB (1.2 km, 3 % mean, 4.3 % max) | COAST STAGE (3 km, ±2 %) | BEACH ROAD (0.9x3, 2 %) |
+| ROLLING | VINEYARD LANES (1.3x2, 3.3 %) | PINE CLIMB (1.5 km, 5 %, 6.7 %) | VALLEY STAGE (3 km, -2..3.5 %) | MILL ROAD (1.25x2, 4.5 %) |
+| HILL | CASTLE CLIMB (1x2, 5.7 %) | SKY SUMMIT (1.5 km, 7 %, 9.2 %) | MOUNTAIN STAGE (3 km, -3..6 %) | QUARRY HILL (1.1x2, 6.6 %) |
+
+The other circuits (CRIT CIRCUIT, FOREST RING, CANAL RING, AIRFIELD LOOP,
+RIVER BEND, PARK HILLS) are raced in QUICK RACE and CRIT VS BOTS, where
+the climbs and stages can be picked too.
 
 Item boxes lie at 1/8, 3/8, 5/8 and 7/8 of every lap. The idea is the grand prix of kart racers; own rules and
 code (`server/cup.mjs`, run by `src/host/crit.ts`).

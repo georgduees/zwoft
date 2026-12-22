@@ -99,11 +99,11 @@ local function glist(s)
  -- crit against bots on the circuit
  add(l,{"CRIT VS BOTS","8 RIDERS",0,nil,4,1})
  add(l,{"NEW CRIT RACE","PUBLIC",1,nil,4})
- -- the cups: 4 circuits each, about 20
+ -- the cups: crit, climb, stage, crit, ~20
  -- min, harder from cup to cup (crit 2-4,
  -- the first circuit; server cup.mjs CUPS)
  for i,c in ipairs(split"FLAT CUP,ROLLING CUP,HILL CUP") do
-  add(l,{c,split"MAX 2%,MAX 5%,MAX 7%"[i],0,nil,split"5,11,15"[i],i+1})
+  add(l,{c,split"MAX 4%,MAX 7%,MAX 9%"[i],0,nil,split"5,11,15"[i],i+1})
  end
  -- a cup race room (flags: 1 public + 8 cup)
  add(l,{"NEW CUP RACE","PUBLIC",9,nil,4})

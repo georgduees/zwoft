@@ -1,5 +1,5 @@
 export interface CritTrack { laps: number; boxesM: number[] }
-export interface Track { name: string; km: number; a: number; f: number; crit?: CritTrack }
+export interface Track { name: string; km: number; a: number; f: number; u?: number; crit?: CritTrack }
 export const TRACKS: Track[];
 export function trackOf(n: number): Track | undefined;
 export const CRIT_TRACKS: number[];

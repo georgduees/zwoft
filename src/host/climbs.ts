@@ -20,8 +20,9 @@ export function climbsOf(t: Track): Climb[] {
     if (up) {
       if (from < 0) from = m;
       flat = 0;
-    } else if (from >= 0 && (flat += CLIMB.stepM) > CLIMB.dipM) {
-      const to = m - flat + CLIMB.stepM;
+    } else if (from >= 0 && (m >= lapM || (flat += CLIMB.stepM) > CLIMB.dipM)) {
+      // over the top, or the lap ends on the climb (a summit finish)
+      const to = m >= lapM ? lapM : m - flat + CLIMB.stepM;
       if (to - from >= CLIMB.minM) {
         // the mean grade from the climb's height gain
         let rise = 0;
