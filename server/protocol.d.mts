@@ -24,7 +24,7 @@ export type NetMessage =
   | { type: 0x86; race: number[] }
   | { type: 0x87; ids: number[] }
   | { type: 0x88; real: boolean; cup?: boolean }
-  | { type: 0x8d; round: number; races: number; over: boolean; standings: [number, number][] }
+  | { type: 0x8d; round: number; races: number; over: boolean; standings: [number, number][]; white?: [number, number] | null }
   | { type: 0x8e; route: number }
   | { type: 0x8f; prime: 'sprint' | 'climb'; id: number; place: number; points: number }
   | { type: 0x89; at: number[] }

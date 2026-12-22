@@ -99,7 +99,7 @@ function br.riders()
  local l={}
  for i=0,5 do
   local a=g+28+i*6
-  if peek(a)>0 then add(l,{id=peek(a),j=peek(a+1)&63,l=peek(a+1)\64,r=%(a+2)/10,c=peek(a+5)%128*2}) end
+  if peek(a)>0 then add(l,{id=peek(a),j=peek(a+1)&63,l=peek(a+1)\64,r=%(a+2)/10,k=peek(a+4),c=peek(a+5)%128*2}) end
  end
  return l
 end

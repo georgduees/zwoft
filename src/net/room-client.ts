@@ -26,8 +26,8 @@ export interface JoinRequest {
   cup?: boolean;
 }
 
-/** A cup race ended (server CUP): races done, races, over, standings [id, points] best first. */
-export interface CupStanding { round: number; races: number; over: boolean; standings: [number, number][] }
+/** A cup race ended (server CUP): races done, races, over, standings [id, points] best first, the white jersey [id, effort %]. */
+export interface CupStanding { round: number; races: number; over: boolean; standings: [number, number][]; white: [number, number] | null }
 
 export interface Peer {
   id: number;
@@ -213,7 +213,7 @@ export class RoomClient {
         this.cup = !!msg.cup;
         break;
       case MsgType.CUP:
-        this.events.onCup?.({ round: msg.round, races: msg.races, over: msg.over, standings: msg.standings });
+        this.events.onCup?.({ round: msg.round, races: msg.races, over: msg.over, standings: msg.standings, white: msg.white ?? null });
         break;
       case MsgType.PRIME:
         this.events.onPrime?.(msg.prime, msg.id, msg.place, msg.points);

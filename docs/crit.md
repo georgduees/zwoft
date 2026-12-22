@@ -235,8 +235,23 @@ leaders live. Sprinters and puncheurs go for the sprint from 300 m out,
 climbers for the top from 400 m (`server/rules/primes.mjs`; rooms send
 PRIME).
 
-In a cup the points add up over its races: the standings name the jersey holders,
-**green** for the sprints and **dots** for the climbs (`green: bolt 13`).
+In a cup the points add up over its races. As in the tour there are four
+jerseys, shown under the standings after every race (`yellow: you 24`,
+`green: bolt 13`, `dots: fern 8`, `white: you 92%`), and after the last
+race the most race wins (`wins: bolt 2`):
+
+| Jersey | Who | Badge |
+|---|---|---|
+| yellow | leads the standings (cup points: place + help + effort) | yellow |
+| green | most sprint points | green |
+| dots | most climb points | red |
+| white | best mean effort over the cup (% of the own FTP) | white |
+
+Everybody keeps the own jersey colour: a holder rides with a small badge
+over the helmet (one, the first of yellow, green, dots, white), and the
+jerseys you hold are a line in your place tile. The host sends the badges
+in the rider slots (byte 4, `Badge` in `src/host/primes.ts`); cup rooms
+get the white jersey with the server's CUP message.
 
 ## PULL and BOOST
 

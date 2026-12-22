@@ -74,7 +74,7 @@ export class Companions {
       g[at] = n.r.id;
       g[at + 1] = n.r.p.jersey;
       writeS16(g, at + 2, n.rel * 10);
-      g[at + 4] = Math.min(255, Math.round(n.r.powerW / profile.riderKg * 10));
+      g[at + 4] = 0;
       g[at + 5] = scene === Scene.RIDING ? Math.round(n.r.p.cadenceRpm / 2) : 0;
     }
     this.draft = scene === Scene.RIDING ? draftFactor(near.map((n) => n.rel)) : 0;

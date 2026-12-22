@@ -29,18 +29,24 @@ const BAR = 5;
 /** the energy (%) a boost needs: a third of the bar (src/host/energy.ts) */
 const BOOST_PCT = 34;
 
+/** Cup jersey badges (primes.ts Badge bits): bit, short name, colour (the cart draws the same colours). */
+const BADGES: [number, string, number][] = [[1, 'yellow', C.YEL], [2, 'green', C.GRN], [4, 'dots', C.RED], [8, 'white', C.TXT]];
+
 const line = (colour: number, text: string) => String.fromCharCode(48 + colour) + text;
 
 /**
  * HUD blocks from the last RACE [phase, left, lap, laps, place, field, item, fx], ENERGY [%, bottles, bars],
  * PULL [bank %], your cup points (null: no cup) and each effect's share of time left (bit -> 0-1, a bar).
  */
-export function hudBlocks(race: number[], energy: number[] | null, pull: number[] | null, cupPoints: number | null = null, fxLeft: Record<number, number> = {}, repair: number[] | null = null, tacksAhead = false, stroke: number | null = null): string[][] {
+export function hudBlocks(race: number[], energy: number[] | null, pull: number[] | null, cupPoints: number | null = null, fxLeft: Record<number, number> = {}, repair: number[] | null = null, tacksAhead = false, stroke: number | null = null, badges = 0): string[][] {
   const [ph = 0, left = 0, lap = 0, laps = 0, place = 0, field = 0, item = 0, fx = 0] = race;
   const tile = ph > 2
     ? [line(C.ACC, `p${place}/${field}${cupPoints === null ? '' : ` ${cupPoints}pt`}`), line(C.TXT, `lap ${lap}/${laps}`)]
     : [line(C.SUB, ph === 1 ? 'warm-up' : 'start'), line(C.TXT, left > 200 ? `${left - 200}m` : `${left}s`)];
   if (ph === 3 && energy) tile.push(line(C.SUB, `${energy[1]} btl`));
+  // the cup jerseys you hold (your own kit stays; the others show a badge over the head)
+  const held = BADGES.filter(([bit]) => badges & bit);
+  if (held.length) tile.push(line(held[0]![2], held.map(([, n]) => n).join(' ')));
   // tacks on your lane just ahead: the warning first
   const effects = (tacksAhead ? [line(C.RED, 'tacks! <>')] : []).concat(EFFECTS.flatMap(([t, c], i) => {
     if (!(fx & (1 << i))) return [];
@@ -85,6 +91,8 @@ export class RaceHud {
   me = { m: 0, lane: 1 };
   /** your cup points (null: no cup) */
   cupPoints: number | null = null;
+  /** your cup jersey badges (primes.ts Badge bits) */
+  badges = 0;
   /** when each timed effect bit came on (ms) */
   private fxOn: Record<number, number> = {};
   /** the last timing press (pump, tube, food): quality 0-2 and when (ms) */
@@ -110,7 +118,7 @@ export class RaceHud {
       fxLeft[i] = Math.max(0, 1 - (t - this.fxOn[i]!) / 1000 / s);
     }
     const stroke = this.press && t - this.press.at < STROKE_MS ? this.press.q : null;
-    const p = hudPayload(hudBlocks(this.race, this.energy, this.pull, this.cupPoints, fxLeft, this.repair, this.tacksAhead(), stroke));
+    const p = hudPayload(hudBlocks(this.race, this.energy, this.pull, this.cupPoints, fxLeft, this.repair, this.tacksAhead(), stroke, this.badges));
     if (p.join() === this.sent) return null;
     this.sent = p.join();
     return p;
@@ -132,6 +140,7 @@ export class RaceHud {
     this.race = this.energy = this.pull = this.repair = null;
     this.tacks = [];
     this.cupPoints = null;
+    this.badges = 0;
     this.fxOn = {};
     this.press = null;
     this.sent = '';

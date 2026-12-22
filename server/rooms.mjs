@@ -253,7 +253,7 @@ export class Rooms {
     const cup = room.cup;
     cup.score(result, room.crit.bonus());
     room.crit.cupT = 0;
-    this.broadcast(room, encode({ type: MsgType.CUP, round: cup.round, races: cup.races, over: cup.over, standings: cup.standings() }));
+    this.broadcast(room, encode({ type: MsgType.CUP, round: cup.round, races: cup.races, over: cup.over, standings: cup.standings(), white: cup.white() }));
   }
 
   /** The cup's next race (a new race on the next track), or after the last one a new cup. */

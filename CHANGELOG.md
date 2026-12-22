@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Cup jerseys as in the tour: yellow (standings leader), green (sprints), dots (climbs), white (best mean effort, % of FTP); after the last race the most race wins.
+- Holders keep their own jersey colour and ride with a badge over the helmet; your jerseys show in the place tile.
+
+### Changed
+- Rider names over the road sit a little higher (room for the badge).
+
 ## [1.8.0] - 2026-12-22
 
 ### Added

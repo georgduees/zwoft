@@ -23,3 +23,17 @@ export class PrimeTally {
     return { sprint: best(this.points.sprint), climb: best(this.points.climb) };
   }
 }
+
+/** The cup's jersey badges (bits of a rider slot's byte 4, drawn over the rider's head; everybody keeps the own jersey). */
+export const Badge = { YELLOW: 1, GREEN: 2, DOTS: 4, WHITE: 8 } as const;
+
+/** Badges by rider id: yellow leads the standings, green the sprints, dots the climbs, white the mean effort. */
+export function badgesOf(standings: [number, number][], leaders: PrimeLeaders, white: [number, number] | null): Map<number, number> {
+  const out = new Map<number, number>();
+  const give = (id: number | undefined, bit: number) => { if (id !== undefined) out.set(id, (out.get(id) ?? 0) | bit); };
+  give(standings[0]?.[0], Badge.YELLOW);
+  give(leaders.sprint?.[0], Badge.GREEN);
+  give(leaders.climb?.[0], Badge.DOTS);
+  give(white?.[0], Badge.WHITE);
+  return out;
+}
