@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-22
+
 ### Added
 - Six new race tracks: three climbs (finish on top, the top is the climb prime) and three stages (one stretch of road). Tracks can rise over their length (`u`).
 - Every cup is now circuit → climb → stage → circuit final (FLAT: DIKE CLIMB, COAST STAGE; ROLLING: PINE CLIMB, VALLEY STAGE; HILL: SKY SUMMIT, MOUNTAIN STAGE). Cup grade labels MAX 4 / 7 / 9 %.
