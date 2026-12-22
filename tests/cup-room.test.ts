@@ -26,8 +26,10 @@ describe('cup protocol', () => {
     const join = decode(encode({ type: MsgType.JOIN, code: 'CUPAA', route: 4, jersey: 1, public: true, cup: true, name: 'ANNA' }));
     expect(join).toMatchObject({ public: true, real: false, cup: true });
     expect(decode(encode({ type: MsgType.RULES, real: true, cup: true }))).toEqual({ type: MsgType.RULES, real: true, cup: true });
-    const cup = { type: MsgType.CUP, round: 2, races: 4, over: false, standings: [[1, 18], [200, 16]] as [number, number][] } as const;
+    const cup = { type: MsgType.CUP, round: 2, races: 4, over: false, standings: [[1, 18], [200, 16]] as [number, number][], white: [200, 93] as [number, number] } as const;
     expect(decode(encode(cup))).toEqual(cup);
+    // no white jersey yet
+    expect(decode(encode({ ...cup, white: null }))).toEqual({ ...cup, white: null });
     expect(decode(encode({ type: MsgType.TRACK, route: 6 }))).toEqual({ type: MsgType.TRACK, route: 6 });
   });
 });

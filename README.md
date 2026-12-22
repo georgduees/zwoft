@@ -10,7 +10,7 @@ rides (AUSFAHRT), crit races against bots and people on a pseudo-3D road
 (ARCADE or REAL look, tilting horizon, climbs called out 200 m ahead) with
 light moods, power-ups, lanes, flats with a pump game and thrown tubes,
 one ENERGY bar (BOOST costs a third, bottles refill), QUICK RACE, three cups of four ~5-minute
-races (circuit, climb, stage, final) with mixed points (place, help, effort) against bots and in rooms,
+races (circuit, climb, stage, final) with tour jerseys with mixed points (place, help, effort) against bots and in rooms,
 a ramp test for FTP, a calculated effort (RPE) from heart rate and power,
 scheduled events, watching rooms and races live (watch.html), FIT/TCX
 export, ride pictures and Strava upload per rider. Tested with a real

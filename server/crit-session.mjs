@@ -67,7 +67,8 @@ export class CritCore {
     return new Map([...ids].map((id) => {
       const t = this.tally.get(id) ?? { help: 0, s: 0, share: 0 };
       const tow = Math.floor((this.race.riders.get(id)?.towS ?? 0) / CUP.help.towS);
-      return [id, { help: Math.min(CUP.help.max, t.help + tow), effort: effortPoints(t.s ? t.share / t.s : 0) }];
+      const share = t.s ? t.share / t.s : 0;
+      return [id, { help: Math.min(CUP.help.max, t.help + tow), effort: effortPoints(share), share }];
     }));
   }
 

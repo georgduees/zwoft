@@ -357,8 +357,12 @@ local function road(s)
    sspr(0,16,16,16,x-z/2,y-z,z,z)
    pal(9,9) pal(7,7)
    legs(x-z/2,y-z,z/16,q)
+   -- a cup jersey: a badge over the head, the
+   -- first held of yellow, green, dots, white
+   -- (as in the tour: one worn, own kit kept)
+   if o.k>0 then rectfill(x-1,y-z-5,x+1,y-z-3,split"10,11,10,8,10,11,10,7,10,11,10,8,10,11,10"[o.k]) end
    -- names for riders just ahead
-   if r>2 and r<15 then add(nl,{br.nm[o.id] or "",x,y-z-6}) end
+   if r>2 and r<15 then add(nl,{br.nm[o.id] or "",x,y-z-10}) end
   end
  end
  -- only the two nearest names, never on top of each other

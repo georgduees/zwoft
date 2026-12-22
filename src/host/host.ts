@@ -654,6 +654,7 @@ export class Host {
     // the race HUD: cup points and the effects' time left
     this.hud.me = { m: readDistanceM(this.gpio), lane: cartLane(this.gpio) ?? 1 };
     this.hud.cupPoints = this.crit.cup ? this.crit.cup.points.get(ME) ?? 0 : this.group?.cupPoints ?? null;
+    this.hud.badges = (this.crit.active ? this.crit.badges.get(ME) : this.group?.myBadges) ?? 0;
     this.sendHud('tick');
     this.control.offsetPct = itemGrade(this.racePhase, this.raceFx, this.crit.active ? this.crit.itemFx : this.itemFx);
     const recorder = this.recorder;
