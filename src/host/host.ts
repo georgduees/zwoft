@@ -93,11 +93,11 @@ const NONE: DeviceInfo = { state: DeviceState.NONE, name: '' };
 
 /** What V (or the Click's Z) does with an item (by Item), as a toast of at most 31 characters. */
 export const ITEM_HINTS: Record<number, string> = {
-  1: 'turbo: v = 5 s +30% power',
-  2: 'tacks: v = spikes behind you',
-  3: 'shield: v = 8 s safe + repair',
-  4: 'draft: v = 6 s slipstream',
-  5: 'wind: v = headwind to leader',
+  1: 'turbo: x = 5 s +30% power',
+  2: 'tacks: x = spikes behind you',
+  3: 'shield: x = 8 s safe + repair',
+  4: 'draft: x = 6 s slipstream',
+  5: 'wind: x = headwind to leader',
 };
 /** each item's hint shows this often per visit */
 export const ITEM_HINT_TIMES = 3;
@@ -522,7 +522,9 @@ export class Host {
           if (this.crit.active) this.crit.use();
           else this.group?.client.use();
         }
-        else if (payload[0] === CritAction.THROW && this.feed.active) this.grab(payload[1] ?? 0);
+        // timing presses: the prompt shows how each went
+        if (payload[0] === CritAction.PUMP || payload[0] === CritAction.THROW) this.sendHudNow(this.hud.stroke(payload[1] ?? 0));
+        if (payload[0] === CritAction.THROW && this.feed.active) this.grab(payload[1] ?? 0);
         else if (payload[0] === CritAction.PUMP || payload[0] === CritAction.THROW) {
           const action = payload[0] === CritAction.PUMP ? 1 : 2;
           if (this.crit.active) this.crit.repairAction(action, payload[1] ?? 0);
@@ -770,6 +772,10 @@ export class Host {
   private sendRepair(payload: number[]): void {
     this.mailbox.send(H2C.REPAIR, payload);
     this.sendHud('repair', payload);
+  }
+
+  private sendHudNow(h: number[] | null): void {
+    if (h) this.mailbox.send(H2C.HUD, h);
   }
 
   private sendHud(kind: 'race' | 'energy' | 'pull' | 'repair' | 'tacks' | 'tick', payload: number[] = []): void {

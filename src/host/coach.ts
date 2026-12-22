@@ -21,8 +21,8 @@ export type Tip = 'lane' | 'wheel' | 'boost' | 'drink';
 export const TIPS: Record<Tip, string> = {
   lane: 'tip: <> switch lane',
   wheel: 'tip: ride on a wheel = draft',
-  boost: 'tip: pull bar full, v = boost',
-  drink: 'tip: x drink, hold x = bar',
+  boost: 'tip: pull bar full, x = boost',
+  drink: 'tip: z drink, hold z = bar',
 };
 
 /** What the race looks like this second. */

@@ -11,8 +11,8 @@ describe('race HUD text', () => {
   it('lists effects in their colours and picks the chip: item, else boost', () => {
     const [, fx, chip] = hudBlocks([3, 0, 1, 2, 1, 8, 2, 0b1001], null, [50, 0]);
     expect(fx).toEqual(['9turbo!', ';draft!']);
-    expect(chip).toEqual(['9tacks v']);
-    expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], null, [50, 0])[2]).toEqual([';boost v']);
+    expect(chip).toEqual(['9tacks x']);
+    expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], null, [50, 0])[2]).toEqual([';boost x']);
     expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], null, [10, 0])[2]).toEqual([]);
   });
 
@@ -40,9 +40,9 @@ describe('race HUD text', () => {
   it('names the kit bars, prompts pump or tube, and warns of tacks on your lane', () => {
     const b = hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], [80, 1, 1, 1], [30, 2], null, {}, [40, 1, 0], true);
     expect(b[1]![0]).toBe('8tacks! <>');
-    expect(b[3]).toEqual(['8pump v 40%']);
+    expect(b[3]).toEqual(['8pump x 40%']);
     expect(b[4]).toEqual([';tow2', '8fuel']);
-    expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], null, null, null, {}, [255, 1, 2])[3]).toEqual([';food! v']);
+    expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], null, null, null, {}, [255, 1, 2])[3]).toEqual([';food! x']);
     const hud = new RaceHud(() => 0);
     hud.see('race', [3, 0, 1, 2, 1, 8, 0, 0]);
     hud.me = { m: 100, lane: 1 };
