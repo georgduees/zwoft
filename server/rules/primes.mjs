@@ -18,6 +18,8 @@ export const PRIMES = {
 
 /** The primes of a race on `track` with `laps` laps: [{type, m (race metres)}], in order. */
 export function primesOf(track, laps, lapM = track.km * 1000) {
+  // a climb race (one lap, rising: u >= 1): the finish on top is the climb
+  if (laps === 1 && (track.u ?? 0) >= 1) return [{ type: 'climb', m: lapM }];
   const out = [{ type: 'sprint', m: Math.max(1, Math.floor(laps / 2)) * lapM }];
   let steepest = 0;
   let top = 0;

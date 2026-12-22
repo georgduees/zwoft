@@ -246,7 +246,7 @@ local function sky(s)
  end
  -- the route's skyline in front, fastest:
  -- city, peaks, forest or cliffs (sprites)
- local o,y=s.hd*1.3\1%128,48+split"3,1,2,1,3,3,4,1,1,3,3,3,3,2,4"[Z.rs]*16
+ local o,y=s.hd*1.3\1%128,48+split"3,1,2,1,3,3,4,1,1,3,3,3,3,2,4,1,3,3,3,2,2"[Z.rs]*16
  sspr(0,y,128,16,-o,45) sspr(0,y,128,16,128-o,45)
 end
 local function road(s)

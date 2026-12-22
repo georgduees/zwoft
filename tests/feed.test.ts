@@ -8,9 +8,11 @@ import { FEED, FeedZone } from '../src/host/feed';
 import { Host } from '../src/host/host';
 
 describe('feed zone', () => {
-  it('lies on the flattest stretch of every crit track, away from the line', () => {
+  it('lies on the flattest stretch of every circuit raced over laps, away from the line', () => {
+    // (one-lap climbs and stages have none: the musette comes from the second lap)
     for (const n of CRIT_TRACKS) {
       const t = trackOf(n)!;
+      if (t.crit!.laps < 2) continue;
       const at = feedZoneM(t);
       expect(at).toBeGreaterThan(100);
       expect(at).toBeLessThan(t.km * 1000 - 100);

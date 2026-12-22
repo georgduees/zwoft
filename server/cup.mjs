@@ -12,13 +12,14 @@
 
 
 /**
- * The cups: four circuits each (cart route numbers), about 5 minutes a race
- * and 20-25 minutes a cup; harder from cup to cup, the easier circuit first.
+ * The cups (cart route numbers): a circuit, a climb (finish on top), a
+ * stage (one stretch of road) and a circuit as the final; about 5 minutes
+ * a race and 20-25 minutes a cup, harder from cup to cup.
  */
 export const CUPS = [
-  { name: 'FLAT CUP', tracks: [5, 8, 9, 10] },
-  { name: 'ROLLING CUP', tracks: [11, 12, 13, 14] },
-  { name: 'HILL CUP', tracks: [15, 6, 4, 7] },
+  { name: 'FLAT CUP', tracks: [5, 17, 16, 10] },
+  { name: 'ROLLING CUP', tracks: [11, 19, 18, 14] },
+  { name: 'HILL CUP', tracks: [15, 21, 20, 7] },
 ];
 
 export const CUP = {
