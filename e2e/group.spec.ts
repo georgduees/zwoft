@@ -45,7 +45,7 @@ test('group ride from the GROUP tab with simulated riders around you', async ({ 
   await page.locator('#canvas').screenshot({ path: 'test-results/group-ride.png' });
 
   // finishing ends the group ride
-  await press(page, 'ArrowUp');
+  await press(page, 'Enter'); // pause
   await press(page, 'ArrowDown', 2);
   await press(page, 'x');
   await expect.poll(() => pin(page, PIN.CART_ID), { timeout: 20_000 }).toBe(3);

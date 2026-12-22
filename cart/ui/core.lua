@@ -89,6 +89,9 @@ function ui.active() return #ui.stack>0 end
 function ui.load(c,p) ui.ld={c,p,0} end
 -- returns true while ui owns input
 function ui.update()
+ -- enter/p is the carts' own pause, not
+ -- pico-8's menu
+ poke(0x5f30,1)
  ui.fr=(ui.fr or 0)+1
  local l=ui.ld
  if l then

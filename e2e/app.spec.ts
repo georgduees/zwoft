@@ -160,7 +160,7 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
   // the cart asks for a picture every 30 s by default; every second for the test
   await page.evaluate(() => { window.__zwoft!.host.recorder!.snapEveryS = 1; });
   await page.waitForTimeout(4000);
-  await press(page, 'ArrowUp'); // pause (with the keys)
+  await press(page, 'Enter'); // pause (with the keys)
   await page.waitForTimeout(300);
   await page.locator('#canvas').screenshot({ path: 'test-results/pause-keys.png' });
   await press(page, 'ArrowDown', 2);
@@ -292,9 +292,9 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
   // two slow pins, the bot drops past 3 m and the push ends
   let pushed: string | null = null;
   for (let i = 0; i < 5 && pushed === null; i++) {
-    await page.keyboard.down('ArrowDown');
+    await page.keyboard.down('x');
     for (let k = 0; k < 60 && pushed === null; k++) { await beside(); await page.waitForTimeout(50); pushed = await pushing(); }
-    await page.keyboard.up('ArrowDown');
+    await page.keyboard.up('x');
     await page.waitForTimeout(200);
   }
   expect(pushed).toBe('pushing');
@@ -306,7 +306,7 @@ test('CRIT against bots starts from the group tab', async ({ page }) => {
   expect(await page.evaluate(() => window.__zwoft!.host.physics.speedMps)).toBe(0);
   const strokes = () => page.evaluate(() => window.__zwoft!.host.crit.race!.riders.get(0)!.flat?.pumpAt ?? -1);
   const before = await strokes();
-  for (let i = 0; i < 6; i++) { await press(page, 'ArrowDown'); await page.waitForTimeout(400); }
+  for (let i = 0; i < 6; i++) { await press(page, 'x'); await page.waitForTimeout(400); }
   expect(await strokes()).not.toBe(before); // the strokes reached the referee (good or bad)
   // everybody over the line: the result comes as a host panel
   await page.evaluate(() => { const r = window.__zwoft!.host.crit.race!; for (const x of r.riders.values()) x.finished = r.t - x.id / 1000; });

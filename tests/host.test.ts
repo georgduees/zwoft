@@ -151,7 +151,7 @@ describe('Host with a simulated cart', () => {
       race(0); // used
       frames(2);
     }
-    expect(hints()).toEqual(Array(3).fill('tacks: v = spikes behind you'));
+    expect(hints()).toEqual(Array(3).fill('tacks: x = spikes behind you'));
   });
 
   it('names the podium of the last race against bots to the summary, nothing after a plain ride', () => {

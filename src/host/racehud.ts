@@ -12,6 +12,9 @@ import { encodeText } from '../bridge/mailbox';
 
 const C = { TXT: 7, RED: 8, ACC: 9, YEL: 10, SUB2: 6, GRN: 11, BLU: 12, SUB: 13 };
 const ITEMS = ['turbo', 'tacks', 'shield', 'draft', 'wind'];
+/** a timing press as the prompt shows it for STROKE_MS: [colour, word] by quality 0-2 */
+const STROKE: [number, string][] = [[C.RED, 'miss'], [C.YEL, 'good'], [C.GRN, 'perfect!']];
+const STROKE_MS = 700;
 /** effect bit 2^n: text, colour */
 const EFFECTS: [string, number][] = [
   ['turbo!', C.ACC], ['flat!', C.RED], ['shield', C.BLU], ['draft!', C.GRN],
@@ -32,7 +35,7 @@ const line = (colour: number, text: string) => String.fromCharCode(48 + colour) 
  * HUD blocks from the last RACE [phase, left, lap, laps, place, field, item, fx], ENERGY [%, bottles, bars],
  * PULL [bank %], your cup points (null: no cup) and each effect's share of time left (bit -> 0-1, a bar).
  */
-export function hudBlocks(race: number[], energy: number[] | null, pull: number[] | null, cupPoints: number | null = null, fxLeft: Record<number, number> = {}, repair: number[] | null = null, tacksAhead = false): string[][] {
+export function hudBlocks(race: number[], energy: number[] | null, pull: number[] | null, cupPoints: number | null = null, fxLeft: Record<number, number> = {}, repair: number[] | null = null, tacksAhead = false, stroke: number | null = null): string[][] {
   const [ph = 0, left = 0, lap = 0, laps = 0, place = 0, field = 0, item = 0, fx = 0] = race;
   const tile = ph > 2
     ? [line(C.ACC, `p${place}/${field}${cupPoints === null ? '' : ` ${cupPoints}pt`}`), line(C.TXT, `lap ${lap}/${laps}`)]
@@ -44,11 +47,13 @@ export function hudBlocks(race: number[], energy: number[] | null, pull: number[
     const share = fxLeft[i];
     return [line(c, share === undefined ? t : `${t} ${'='.repeat(Math.max(1, Math.ceil(share * BAR)))}`)];
   }));
-  const chip = item > 0 ? [line(C.ACC, `${ITEMS[item - 1]} v`)] : ph === 3 && (pull?.[0] ?? 0) > BOOST_PCT ? [line(C.GRN, 'boost v')] : [];
+  const chip = item > 0 ? [line(C.ACC, `${ITEMS[item - 1]} x`)] : ph === 3 && (pull?.[0] ?? 0) > BOOST_PCT ? [line(C.GRN, 'boost x')] : [];
   // REPAIR [flat % (255 none), tubes, 1 can throw / 2 feed zone]: the timing bar's prompt
   const [flat = 255, , can = 0] = repair ?? [];
+  // a timing press just made: how it went, right where you look (pump: with the tyre's %)
+  const hit = stroke === null ? null : line(STROKE[stroke]![0], `${STROKE[stroke]![1]}${flat <= 100 ? ` ${flat}%` : ''}`);
   const prompt = ph !== 3 || !repair || (flat > 100 && !can) ? []
-    : flat <= 100 ? [line(C.RED, `pump v ${flat}%`)] : [line(C.GRN, can > 1 ? 'food! v' : 'tube! v')];
+    : hit ? [hit] : flat <= 100 ? [line(C.RED, `pump x ${flat}%`)] : [line(C.GRN, can > 1 ? 'food! x' : 'tube! x')];
   // the kit panel's bars: pull bank (towing: how many sit on your wheel), energy (red: cracked)
   const kit = ph !== 3 ? [] : [
     pull ? line(C.GRN, (pull[1] ?? 0) > 0 ? `tow${pull[1]}` : 'pull') : '',
@@ -86,6 +91,8 @@ export class RaceHud {
   cupPoints: number | null = null;
   /** when each timed effect bit came on (ms) */
   private fxOn: Record<number, number> = {};
+  /** the last timing press (pump, tube, food): quality 0-2 and when (ms) */
+  private press: { q: number; at: number } | null = null;
   private sent = '';
 
   constructor(private readonly now: () => number = () => Date.now()) {}
@@ -106,10 +113,17 @@ export class RaceHud {
       this.fxOn[i] ??= t;
       fxLeft[i] = Math.max(0, 1 - (t - this.fxOn[i]!) / 1000 / s);
     }
-    const p = hudPayload(hudBlocks(this.race, this.energy, this.pull, this.cupPoints, fxLeft, this.repair, this.tacksAhead()));
+    const stroke = this.press && t - this.press.at < STROKE_MS ? this.press.q : null;
+    const p = hudPayload(hudBlocks(this.race, this.energy, this.pull, this.cupPoints, fxLeft, this.repair, this.tacksAhead(), stroke));
     if (p.join() === this.sent) return null;
     this.sent = p.join();
     return p;
+  }
+
+  /** A timing press (pump, tube, food) of quality q (0 miss, 1 good, 2 perfect): the prompt shows how it went. */
+  stroke(q: number): number[] | null {
+    this.press = { q: Math.max(0, Math.min(2, q)), at: this.now() };
+    return this.see('tick');
   }
 
   /** Tacks on your lane within TACKS_WARN_M ahead (the cart draws them, the HUD warns). */
@@ -123,6 +137,7 @@ export class RaceHud {
     this.tacks = [];
     this.cupPoints = null;
     this.fxOn = {};
+    this.press = null;
     this.sent = '';
   }
 }
