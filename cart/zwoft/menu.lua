@@ -1,10 +1,15 @@
 -- zwoft menu cart: tabs, pairing, route,
 -- ride history. rides start via load()
 local tbs={{"HOME","home"},{"TRAIN","chart"},{"GROUP","user"},{"ME","user"}}
--- menu messages: 6 lobby {route,riders,
--- code}, 11 events {route,minutes,code,name}
+-- menu messages: 1 hello (b[2]=1: first
+-- boot of this visit), 5 room status 4: an
+-- invite {4,route,id,code}, 6 lobby {route,
+-- riders,code}, 11 events {route,minutes,
+-- code,name}
 function br.h(t,b)
- if t==6 then
+ if t==1 then br.first=b[2]==1
+ elseif t==5 then br.inv=txt(b,4)
+ elseif t==6 then
   br.lob={}
   for i=0,b[1]-1 do
    local k=2+i*8

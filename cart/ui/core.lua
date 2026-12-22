@@ -6,7 +6,6 @@ ui={a={},m={},o={},t={},p={},ico={},
  cfg={},cd={},stack={},hk={},
  -- fi: fade-in steps left, ld: pending cart load {file,param,step}
  fi=16,
- bay=split"0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5",
  -- 1 dark (demake look: deep navy, navy
  -- cards, blue select, orange accent,
  -- dark grey for road and chip text)
@@ -128,11 +127,8 @@ function ui.draw()
  clip() fillp()
  -- dithered fade to BG (level f of 16)
  if f>0 then
-  local m=0
-  for i=0,15 do
-   if ui.bay[i+1]>=f then m+=2^(15-i) end
-  end
-  fillp(m+.5)
+  -- the 4x4 bayer patterns, level 1-17
+  fillp(split"32767,32735,24543,24415,23391,23390,23134,23130,6746,6730,2634,2570,522,520,8,0,0"[f]+.5)
   rectfill(0,0,127,127,BG)
   fillp()
  end
