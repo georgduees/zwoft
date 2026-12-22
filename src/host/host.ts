@@ -35,7 +35,7 @@ import { SKILLS } from '../../server/crit-bots.mjs';
 import { CritSession, ME, RACE_PROFILE, itemGrade, racePower } from './crit';
 import { DRAFT_CAP, fxPower } from '../../server/crit-bots.mjs';
 import { CRIT, Fx, Phase } from '../../server/crit.mjs';
-import { Energy, Food } from './energy';
+import { Energy } from './energy';
 import type { Ride } from '../record/ride';
 import type { RideStore } from '../record/store';
 
@@ -517,10 +517,16 @@ export class Host {
           this.itemFx = payload[1] !== 0;
           this.crit.start(this.itemFx, payload[2] === 1, SKILLS[payload[3] ?? 1] ?? 'NORMAL', payload[0] === CritAction.CUP ? payload[4] ?? 0 : null);
         } else if (payload[0] === CritAction.USE) {
-          // no item in hand: that was a boost
-          if (!this.heldItem && this.hud.pullPct > 0) this.coach.learn('boost');
-          if (this.crit.active) this.crit.use();
-          else this.group?.client.use();
+          // no item in hand: a BOOST, paid with a third of the energy bar
+          const boost = !this.heldItem;
+          const running = (this.raceFx & Fx.BOOST) !== 0;
+          if (boost && (this.racePhase !== Phase.RACE || running || !this.energy.boost())) {
+            if (this.racePhase === Phase.RACE && !running) this.toast('boost: needs 1/3 energy');
+          } else {
+            if (boost) this.coach.learn('boost');
+            if (this.crit.active) this.crit.use();
+            else this.group?.client.use();
+          }
         }
         // timing presses: the prompt shows how each went
         if (payload[0] === CritAction.PUMP || payload[0] === CritAction.THROW) this.sendHudNow(this.hud.stroke(payload[1] ?? 0));
@@ -534,7 +540,7 @@ export class Host {
           if (this.crit.active) this.crit.push();
           else this.group?.client.use(3);
         }
-        else if (payload[0] === CritAction.EAT) this.eat(payload[1] === 1 ? Food.BAR : Food.BOTTLE);
+        else if (payload[0] === CritAction.EAT) this.drink();
         else if (payload[0] === CritAction.STOP) this.crit.stop();
         else if (payload[0] === CritAction.FX) this.itemFx = payload[1] !== 0;
         break;
@@ -736,7 +742,7 @@ export class Host {
     this.crit.effort(this.stats.effort.rpe);
     const tip = this.coach.step({
       racing: this.racePhase === Phase.RACE, lane: cartLane(this.gpio) ?? 1, draft: this.draft,
-      energyPct: this.energy.pct, pullPct: this.hud.pullPct, item: this.heldItem > 0,
+      energyPct: this.energy.pct, item: this.heldItem > 0,
     });
     if (tip) this.toast(tip);
   }
@@ -750,7 +756,7 @@ export class Host {
     }
     if (!phase) return;
     if (scene === Scene.RIDING && dt > 0) {
-      this.energy.step(readU16(this.gpio, PIN.RIDER_POWER) / Math.max(50, this.profile.ftpW), dt, phase === Phase.RACE);
+      this.energy.step(readU16(this.gpio, PIN.RIDER_POWER) / Math.max(50, this.profile.ftpW), dt, phase === Phase.RACE, this.draft > 0.05);
     }
     // the feed zone: the timing bar (REPAIR flag 2) while the musette is in reach
     const f = this.feed.update(phase, readDistanceM(this.gpio), this.raceRoute);
@@ -786,22 +792,19 @@ export class Host {
   /** The track raced now: against bots the referee's, in a room the room's. */
   private get raceRoute(): number { return this.crit.active ? this.crit.race?.trackNo ?? 0 : this.group?.client.route ?? 0; }
 
-  /** A timing press at the feed zone: the musette (a bottle and a bar more) or nothing. */
+  /** A timing press at the feed zone: the musette (a bottle more) or nothing. */
   private grab(q: number): void {
     const hit = this.feed.grab(q, readDistanceM(this.gpio), this.raceRoute);
     this.sendRepair(this.lastRepair ?? [255, 1, 0]);
     if (!hit) { this.toast('musette dropped'); return; }
-    const got = this.energy.refill();
-    this.toast(got.bottle || got.bar ? `musette!${got.bottle ? ' +bottle' : ''}${got.bar ? ' +bar' : ''}` : 'musette: kit full');
+    this.toast(this.energy.refill() ? 'musette! +bottle' : 'musette: bottles full');
   }
 
-  /** A bottle (tap) or a bar (hold) from the cart, in the race only. */
-  private eat(kind: number): void {
+  /** A bottle from the cart (+25 % energy), in the race only. */
+  private drink(): void {
     if (this.racePhase !== Phase.RACE) return;
-    const bar = kind === Food.BAR;
     this.coach.learn('drink');
-    if (!this.energy.take(bar ? Food.BAR : Food.BOTTLE)) this.toast(bar ? 'no bars left' : 'no bottles left');
-    else this.toast(bar ? `bar: ${this.energy.bars} left` : `bottle: ${this.energy.bottles} left`);
+    this.toast(this.energy.drink() ? `bottle: ${this.energy.bottles} left` : 'no bottles left');
   }
 
   private driveTrainer(now: number): void {

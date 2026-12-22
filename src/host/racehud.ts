@@ -26,8 +26,8 @@ const FX_S: Record<number, number> = { 0: CRIT.fxS[1] ?? 5, 2: CRIT.fxS[4] ?? 8,
 const TACKS_WARN_M = 40;
 /** characters of a full time-left bar */
 const BAR = 5;
-/** the pull bank (%) a boost needs */
-const BOOST_PCT = 16;
+/** the energy (%) a boost needs: a third of the bar (src/host/energy.ts) */
+const BOOST_PCT = 34;
 
 const line = (colour: number, text: string) => String.fromCharCode(48 + colour) + text;
 
@@ -40,25 +40,23 @@ export function hudBlocks(race: number[], energy: number[] | null, pull: number[
   const tile = ph > 2
     ? [line(C.ACC, `p${place}/${field}${cupPoints === null ? '' : ` ${cupPoints}pt`}`), line(C.TXT, `lap ${lap}/${laps}`)]
     : [line(C.SUB, ph === 1 ? 'warm-up' : 'start'), line(C.TXT, left > 200 ? `${left - 200}m` : `${left}s`)];
-  if (ph === 3 && energy) tile.push(line(C.SUB, `${energy[1]}btl ${energy[2]}bar`));
+  if (ph === 3 && energy) tile.push(line(C.SUB, `${energy[1]} btl`));
   // tacks on your lane just ahead: the warning first
   const effects = (tacksAhead ? [line(C.RED, 'tacks! <>')] : []).concat(EFFECTS.flatMap(([t, c], i) => {
     if (!(fx & (1 << i))) return [];
     const share = fxLeft[i];
     return [line(c, share === undefined ? t : `${t} ${'='.repeat(Math.max(1, Math.ceil(share * BAR)))}`)];
   }));
-  const chip = item > 0 ? [line(C.ACC, `${ITEMS[item - 1]} x`)] : ph === 3 && (pull?.[0] ?? 0) > BOOST_PCT ? [line(C.GRN, 'boost x')] : [];
+  const chip = item > 0 ? [line(C.ACC, `${ITEMS[item - 1]} x`)] : ph === 3 && (energy?.[0] ?? 0) >= BOOST_PCT ? [line(C.GRN, 'boost x')] : [];
   // REPAIR [flat % (255 none), tubes, 1 can throw / 2 feed zone]: the timing bar's prompt
   const [flat = 255, , can = 0] = repair ?? [];
   // a timing press just made: how it went, right where you look (pump: with the tyre's %)
   const hit = stroke === null ? null : line(STROKE[stroke]![0], `${STROKE[stroke]![1]}${flat <= 100 ? ` ${flat}%` : ''}`);
   const prompt = ph !== 3 || !repair || (flat > 100 && !can) ? []
     : hit ? [hit] : flat <= 100 ? [line(C.RED, `pump x ${flat}%`)] : [line(C.GRN, can > 1 ? 'food! x' : 'tube! x')];
-  // the kit panel's bars: pull bank (towing: how many sit on your wheel), energy (red: cracked)
-  const kit = ph !== 3 ? [] : [
-    pull ? line(C.GRN, (pull[1] ?? 0) > 0 ? `tow${pull[1]}` : 'pull') : '',
-    energy ? line((energy[3] ?? 0) & 1 ? C.RED : C.YEL, 'fuel') : '',
-  ];
+  // the kit panel's one bar, energy (red: cracked); its name says who tows on your wheel
+  const towing = pull?.[1] ?? 0;
+  const kit = ph !== 3 || !energy ? [] : [line((energy[3] ?? 0) & 1 ? C.RED : C.YEL, towing > 0 ? `tow${towing}` : 'energy')];
   return [tile, effects, chip, prompt, kit];
 }
 
@@ -80,8 +78,6 @@ export class RaceHud {
   private race: number[] | null = null;
   private energy: number[] | null = null;
   private pull: number[] | null = null;
-  /** the pull bank (%) from the last PULL */
-  get pullPct(): number { return this.pull?.[0] ?? 0; }
   private repair: number[] | null = null;
   /** tacks on the road (TACKS: race metres, lane in the top bits) */
   private tacks: { m: number; lane: number }[] = [];

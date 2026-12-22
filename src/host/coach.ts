@@ -12,8 +12,8 @@ export const COACH = {
   startS: 8,
   /** energy (%) under which drinking is worth a tip */
   drinkPct: 70,
-  /** pull bank (%) a boost needs (as the race HUD) */
-  boostPct: 16,
+  /** energy (%) from which the boost tip comes (a boost costs a third) */
+  boostPct: 60,
 };
 
 export type Tip = 'lane' | 'wheel' | 'boost' | 'drink';
@@ -21,8 +21,8 @@ export type Tip = 'lane' | 'wheel' | 'boost' | 'drink';
 export const TIPS: Record<Tip, string> = {
   lane: 'tip: <> switch lane',
   wheel: 'tip: ride on a wheel = draft',
-  boost: 'tip: pull bar full, x = boost',
-  drink: 'tip: z drink, hold z = bar',
+  boost: 'tip: x = boost, 1/3 energy',
+  drink: 'tip: z = drink, +25% energy',
 };
 
 /** What the race looks like this second. */
@@ -33,8 +33,7 @@ export interface CoachState {
   /** slipstream share now (0-1) */
   draft: number;
   energyPct: number;
-  pullPct: number;
-  /** an item in hand (it takes V first) */
+  /** an item in hand (X fires it first) */
   item: boolean;
 }
 
@@ -87,7 +86,7 @@ export class Coach {
     if (s.draft > 0.05) this.learn('wheel');
     if (this.raceS < COACH.startS || this.raceS - this.lastTipS < COACH.gapS) return null;
     const due: Tip[] = [];
-    if (s.pullPct > COACH.boostPct && !s.item) due.push('boost');
+    if (s.energyPct >= COACH.boostPct && !s.item) due.push('boost');
     if (s.energyPct < COACH.drinkPct) due.push('drink');
     due.push('wheel', 'lane');
     const tip = due.find((t) => !this.learned(t) && !this.shown.has(t) && (this.saved.races[t] ?? 0) < COACH.maxRaces);

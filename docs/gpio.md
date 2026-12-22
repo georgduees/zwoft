@@ -96,9 +96,9 @@ after a user gesture. Keyboard keys count, gamepad buttons do not.
 | 9 | RESULT | count, then rider ids in finishing order (0 = you) | when a race ends | a rider joined your room |
 | 11 | EVENTS | count, then per event: route, minutes to start (0 now; > 180: 180 + hours), code (6), name (16, capitals) | before every LOBBY |
 | 10 | TACKS | count, then race metres as u16 little endian (up to 16) | when tacks are dropped or gone; the cart draws them on the road |
-| 12 | PULL | bank % (0-100), riders on your wheel | on change in a race (PULL/BOOST) |
+| 12 | PULL | bank % (0-100, for bots), riders on your wheel (the HUD names the bar `tow n`) | on change in a race |
 | 13 | REPAIR | flat % (255 = no flat), spare tubes, 1 = you can throw a tube now (2 = the feed zone: the musette is in reach; the throw press grabs it) | on change in a race |
-| 16 | ENERGY | your ENERGY % (0-100), bottles, bars, flags (1 cracked, 2 eating) | on change in races |
+| 16 | ENERGY | your ENERGY % (0-100), bottles, 0 (bars, gone), flags (1 cracked, 2 drinking) | on change in races |
 | 17 | DEBUG | 1 = print CPU load (`stat(1)` in %) and Lua memory (`stat(0)` in KB) bottom left | after HELLO when the page has `?debug=1` |
 | 18 | STATS | avg, max, NP, kJ, climb m (u16 LE each), W'bal %, best minute (u16), 6 zone shares %, RPE 1-10, load in RPE-minutes (u16) (src/record/effort.ts) | once a ridden second (ride and race cart); reset by HELLO of either |
 | 19 | CHART | 64 × watts / 4, then 64 × heart rate (0 = none): the ride in 64 means | to the summary cart after its HELLO |

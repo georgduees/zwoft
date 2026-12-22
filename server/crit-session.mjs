@@ -61,9 +61,14 @@ export class CritCore {
     t.share += Math.min(2, share) * dtS;
   }
 
-  /** The race's bonus by id: {help (capped), effort points} (cup.mjs). */
+  /** The race's bonus by id: {help (capped: tubes, pushes, towing), effort points} (cup.mjs). */
   bonus() {
-    return new Map([...this.tally].map(([id, t]) => [id, { help: Math.min(CUP.help.max, t.help), effort: effortPoints(t.s ? t.share / t.s : 0) }]));
+    const ids = new Set([...this.tally.keys(), ...this.race.riders.keys()]);
+    return new Map([...ids].map((id) => {
+      const t = this.tally.get(id) ?? { help: 0, s: 0, share: 0 };
+      const tow = Math.floor((this.race.riders.get(id)?.towS ?? 0) / CUP.help.towS);
+      return [id, { help: Math.min(CUP.help.max, t.help + tow), effort: effortPoints(t.s ? t.share / t.s : 0) }];
+    }));
   }
 
   /** (id) => whether that person pedals now (a flat is fixed on the spot); bots always do. */
@@ -115,7 +120,7 @@ export class CritCore {
     if (action === Action.PUSH) return this.count(this.race.push(id));
     if (action === Action.PUMP) return this.race.pump(id, q);
     if (action === Action.THROW) return this.count(this.race.throwTube(id, q));
-    return this.race.use(id);
+    return this.race.use(id, true);
   }
 
   /** RACE state for one person: phase, time left (wire), lap, laps, place, field, item, effects. */
