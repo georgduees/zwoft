@@ -2,9 +2,8 @@
 -- sprite sheet slots: 1-12 icons (drawn
 -- in colour 7, recoloured by pal),
 -- 13 = rounded corner base shape
-ui.ico={gear=1,heart=2,bolt=3,home=4,
- chart=5,cal=6,user=7,back=9,check=10,
- pin=11,note=16,screen=17,pause=18,sun=19,ruler=20}
+-- icon names -> sprite (gaps: no icon)
+for i,n in ipairs(split"gear,heart,bolt,home,chart,cal,user,,back,check,pin,,,,,note,screen,pause,sun,ruler") do ui.ico[n]=i end
 sset(105,0,7) sset(104,1,7) sset(105,1,7)
 
 -- rounded box: 2 rects + 4 mirrored
