@@ -192,7 +192,10 @@ ui.use{p={
     if Z.tab==3 then
      -- join a room or make a new code
      local e=s.gl[s.gs.s]
-     Z.gc=e[4] Z.gp=e[3] Z.gj=e[4] or e[5] Z.cr=e[6]
+     -- crit vs bots: pick the circuit (route
+     -- page); a quick race: a random one of
+     -- the 12 (an open race keeps its own)
+     Z.gc=e[4] Z.gp=e[3] Z.cr=e[6] Z.gj=e[4] or Z.cr!=1 and e[5]
      if not Z.gc and not Z.cr then
       Z.gc=""
       for i=1,5 do
@@ -200,7 +203,7 @@ ui.use{p={
        Z.gc..=sub("abcdefghjkmnpqrstuvwxyz23456789",k,k)
       end
      end
-     if (e[5] or 0)>0 then Z.rs=e[5] end
+     if (e[5] or 0)>0 then Z.rs=e[3]==33 and 4+rnd(12)\1 or e[5] end
     end
     ui.open(Z.tab==4 and "settings" or "pairing")
    end
@@ -273,9 +276,10 @@ ui.use{p={
  route={
   update=function(s)
    -- joining a room: its route is fixed
+   -- (crit vs bots: the circuits only)
    if not Z.gj then
-    if btnp(2) then Z.rs=(Z.rs-2)%#routes+1 end
-    if btnp(3) then Z.rs=Z.rs%#routes+1 end
+    local d=btnp(2) and -1 or btnp(3) and 1 or 0
+    if d!=0 then repeat Z.rs=(Z.rs+d-1)%#routes+1 until Z.cr!=1 or routes[Z.rs].c end
    end
    if btnp(4) then ui.back() end
    if btnp(5) then

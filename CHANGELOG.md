@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- QUICK RACE opens its race on a random one of the 12 circuits (an open race keeps its own).
+- CRIT VS BOTS: pick the circuit on the route page (⬆️⬇️, circuits only); before it was always CRIT CIRCUIT.
+
 ## [1.6.0] - 2026-12-22
 
 ### Changed

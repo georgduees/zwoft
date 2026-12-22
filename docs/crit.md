@@ -2,10 +2,13 @@
 
 Arcade circuit races, in two ways with the same rules:
 
-- **CRIT VS BOTS** (GROUP tab): you against seven bots, refereed in your
-  browser.
+- **CRIT VS BOTS** (GROUP tab): you against seven bots on the circuit
+  you pick on the route page (⬆️⬇️ steps through the 12 circuits),
+  refereed in your browser.
+- **QUICK RACE**: the next open public race, else a new one on a random
+  circuit.
 - **NEW CRIT RACE** / a CRIT room from the lobby: races with people. Every
-  room on the CRIT CIRCUIT (route 4) is a race; the room server referees
+  room on a circuit (routes 4-15) is a race; the room server referees
   and fills the field up to 8 with bots between races.
 
 - **Referee** `server/crit.mjs`: pure logic (no timers, no I/O, seeded
