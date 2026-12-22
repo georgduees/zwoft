@@ -64,6 +64,8 @@ export class CritSession {
   ftpW = 250;
   /** ?short=1: one lap a race, for trying things out */
   short = false;
+  /** the circuit picked in the menu (undefined: the default) */
+  private track: number | undefined;
   /** the bots' pace by your effort (a cup keeps it from race to race) */
   private pace = 1;
   private paceS = 0;
@@ -86,7 +88,9 @@ export class CritSession {
 
   /** `skill`: the bots' level (the cup's class); against bots alone they also close up to you (catch-up). */
   /** `cup`: index into CUPS (null: a single crit on a loop). */
-  start(itemFx: boolean, real = false, skill = 'NORMAL', cup: number | null = null): void {
+  /** `track`: the circuit picked in the menu (a crit track, else the default); a cup races its own. */
+  start(itemFx: boolean, real = false, skill = 'NORMAL', cup: number | null = null, track = 0): void {
+    this.track = trackOf(track)?.crit ? track : undefined;
     this.real = real;
     this.itemFx = itemFx;
     this.skill = skill;
@@ -98,9 +102,9 @@ export class CritSession {
     this.newRace();
   }
 
-  /** A new race: the cup's track (raced once), else the circuit on a loop. */
+  /** A new race: the cup's track (raced once), else the picked circuit on a loop. */
   private newRace(): void {
-    const track = this.cup?.track;
+    const track = this.cup?.track ?? this.track;
     this.core = new CritCore({ seed: this.seed(), botId0: CRIT_BOT_ID0, skill: this.skill, rubber: true, track, once: !!this.cup, laps: this.short ? 1 : undefined });
     this.core.pedaling = () => this.pedaling;
     this.core.bots.pace = this.pace;

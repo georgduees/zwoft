@@ -13,8 +13,8 @@ sensors (or with `?mock=1`) a demo rider pedals for you.
 |---|---|---|
 | TRAIN | a route alone, with companions, or a workout (ERG); RAMP TEST for your FTP | as long as you like |
 | GROUP | NEW PRIVATE / PUBLIC RIDE: a group ride (AUSFAHRT) with a room code | as long as you like |
-| GROUP | QUICK RACE: the next public race with people, else bots | about 5 min |
-| GROUP | CRIT VS BOTS: one race against seven bots | about 5 min |
+| GROUP | QUICK RACE: the next public race with people, else a new one on a random one of the 12 circuits | about 5 min |
+| GROUP | CRIT VS BOTS: one race against seven bots on the circuit you pick (⬆️⬇️ on the route page) | about 5 min |
 | GROUP | FLAT / ROLLING / HILL CUP: four tracks in a row against the same bots | about 20-25 min |
 | GROUP | NEW CRIT / CUP RACE: a race or cup room with people | as above |
 | ME | your rides, FIT/TCX, PICTURE, Strava; profile and settings | |
