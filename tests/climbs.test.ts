@@ -4,7 +4,7 @@ import { CUPS } from '../server/cup.mjs';
 import { CLIMB, ClimbCaller, climbsOf } from '../src/host/climbs';
 
 describe('climb messages', () => {
-  it('finds the climbs of the hill cup, none on the flat one', () => {
+  it('finds the climbs of the hill cup, none on the flat cup\'s circuits, the summit finish of a climb race', () => {
     for (const n of CUPS[2]!.tracks) {
       const c = climbsOf(trackOf(n)!);
       expect(c.length).toBeGreaterThan(0);
@@ -13,7 +13,10 @@ describe('climb messages', () => {
         expect(x.pct).toBeGreaterThanOrEqual(CLIMB.minPct - 1);
       }
     }
-    for (const n of CUPS[0]!.tracks) expect(climbsOf(trackOf(n)!)).toEqual([]);
+    for (const n of CUPS[0]!.tracks) if (trackOf(n)!.crit!.laps > 1) expect(climbsOf(trackOf(n)!)).toEqual([]);
+    // the climb race of the hill cup: one climb to the line on top
+    const sky = trackOf(CUPS[2]!.tracks[1]!)!;
+    expect(climbsOf(sky)).toEqual([{ fromM: 0, toM: sky.km * 1000, pct: 7 }]);
   });
 
   it('calls a climb once before it, then its top, again next lap', () => {
