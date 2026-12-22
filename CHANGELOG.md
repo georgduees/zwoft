@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-22
+
 ### Changed
 - One control scheme for rides and races: ⬆️⬇️ shift, ←→ data slot (ride) or lane (race), ❎ the action (BOOST, item, pump, tube, food; held: push), 🅾️ HUD size (ride) or drink/bar (race), Enter/P pause (PICO-8's own menu stays shut). HUD hints name the letters (`boost x`, `z drink`).
 - Resuming from pause no longer fires a held key.
