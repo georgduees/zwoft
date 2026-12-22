@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-22
+
+### Added
+- Pause menu lists the keys (ride: gear, data, HUD; race: lane, action, drink/bar).
+- Cup race result explains your points: total, then place, help and effort with its FTP band.
+
+### Changed
+- Engine: one shared sort, simpler pause input (race cart 126 tokens free).
+
 ## [1.2.0] - 2026-12-21
 
 ### Added

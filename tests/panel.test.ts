@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PANEL_W, cupResultLines, cupStandingsLines, fit, panelPayload, primeLines, resultLines } from '../src/host/panel';
+import { PANEL_W, cupPointsLines, cupResultLines, cupStandingsLines, fit, panelPayload, primeLines, resultLines } from '../src/host/panel';
 
 const long = (id: number) => (id === 7 ? 'ALEXANDRA-MARIA' : `R${id}`);
 const shown = (l: string) => l.replace(/^\*/, '');
@@ -10,12 +10,13 @@ describe('panels', () => {
     expect(fit(true, '3. ', 'ALEXANDRA-MARIA', ' 10')).toBe('*3. ALEXANDR. 10');
     const lines = [
       ...resultLines([7, 1], 1, long),
-      ...cupResultLines(['race 1/4'], [7, 1], 1, long, () => 10),
+      ...cupResultLines(['race 1/4', ...cupPointsLines(10, 3, 3, '95%+')], [7, 1], 1, long, () => 10),
       ...cupStandingsLines('cup 1/4', [[7, 30], [1, 28]], 1, long),
       ...primeLines({ sprint: [7, 13], climb: [1, 5] }, 1, long, { sprint: 'green', climb: 'dots' }),
     ];
     for (const l of lines) expect(shown(l).length).toBeLessThanOrEqual(PANEL_W);
     expect(lines).toContain('*2. you +10');
+    expect(cupPointsLines(6, 2, 0, '<70%')).toEqual(['*you +8 points', 'place+6 help+2', 'effort+0 <70%']);
   });
 
   it('keep you in a long result, last if you placed further back', () => {

@@ -93,14 +93,18 @@ local function hud_top(s,gr)
  A.text(dd(d),88,13,TXT)
  A.text(tm(s.et),88,20,SUB2)
 end
+-- t sorted by key k, biggest first
+local function srt(t,k)
+ for i=1,#t do for j=i+1,#t do
+  if t[j][k]>t[i][k] then t[i],t[j]=t[j],t[i] end
+ end end
+end
 -- everybody on the road, by distance: the
 -- companions in solo rides, the room in groups
 local function board(s)
  local lb={{"YOU",s.d}}
  for o in all(br.riders()) do add(lb,{br.nm[o.id] or "...",s.d+o.r/1000}) end
- for i=1,#lb do for j=1,#lb-i do
-  if lb[j][2]<lb[j+1][2] then lb[j],lb[j+1]=lb[j+1],lb[j] end
- end end
+ srt(lb,2)
  return lb
 end
 -- rider ticker (ahead, you, behind) and
@@ -326,9 +330,7 @@ local function road(s)
  if X.road then X.road(s,d) end
  -- other riders ahead, far ones first
  local l,nl=br.riders(),{}
- for i=1,#l do for j=i+1,#l do
-  if l[j].r>l[i].r then l[i],l[j]=l[j],l[i] end
- end end
+ srt(l,"r")
  for o in all(l) do
   local r=o.r
   if r>-2 and r<150 then
@@ -541,16 +543,15 @@ ui.use{p={
   update=function(s)
    ui.nav(s.m)
    br.ride(0,1,0,2)
-   if btnp(4) then ui.back() end
-   if btnp(5) then
-    local c=s.l[s.m.s]
-    if c=="RESUME" then ui.back()
-    elseif c=="SETTINGS" then ui.open("settings")
-    elseif c=="FINISH" then fin(s.ride)
-    else ui.load"zwoft.p8" end
-   end
+   local c=btnp(5) and s.l[s.m.s]
+   if btnp(4) or c=="RESUME" then ui.back()
+   elseif c=="SETTINGS" then ui.open"settings"
+   elseif c=="FINISH" then fin(s.ride)
+   elseif c then ui.load"zwoft.p8" end
   end,
   draw=function(s)
-   T.dialog(22,26,84,80,"PAUSED")
-   O.buttons(s.l,s.m,28,42,72,12,3)
+   T.dialog(14,8,100,112,"PAUSED")
+   O.buttons(s.l,s.m,28,22,72,12,3)
+   -- the keys (the ride cart has the settings)
+   print(ui.p.settings and "<> SHIFT GEAR\nX  DATA SLOT\nZ  HUD SIZE\n^  PAUSE" or "<> SWITCH LANE\nV  ACTION / BOOST\nX  DRINK, HOLD: BAR\n^  PAUSE",24,86,SUB)
   end}}}
