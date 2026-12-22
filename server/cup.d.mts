@@ -2,6 +2,7 @@ export const CUP: { points: number[]; help: { throw: number; push: number; max: 
 export const CUPS: { name: string; tracks: number[] }[];
 export interface Bonus { help: number; effort: number }
 export function effortPoints(share: number): number;
+export function effortBand(points: number): string;
 export interface CupScore { points: Map<number, number>; bonus: Map<number, Bonus>; retry: boolean; over: boolean }
 export class Cup {
   constructor(opts?: { tracks?: number[]; me?: number | null });

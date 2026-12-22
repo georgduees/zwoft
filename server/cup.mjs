@@ -38,6 +38,12 @@ export function effortPoints(share) {
   return CUP.effort.find(([at]) => share >= at)?.[1] ?? 0;
 }
 
+/** The FTP share an effort score stands for, short: "85%+", or below the lowest "<70%". */
+export function effortBand(points) {
+  const e = CUP.effort.find(([, p]) => p === points);
+  return e ? `${Math.round(e[0] * 100)}%+` : `<${Math.round(CUP.effort.at(-1)[0] * 100)}%`;
+}
+
 export class Cup {
   /** `me`: you against bots (a race you are not in is ridden again); null: a cup with people. */
   /** `tracks`: a cup's circuits (default: the rolling cup, as cup rooms race it). */

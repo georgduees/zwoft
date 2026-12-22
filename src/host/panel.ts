@@ -63,6 +63,11 @@ export function primeToast(type: string, id: number, place: number, points: numb
   return place === 1 ? `${nameOf(id)} takes the ${what}` : null;
 }
 
+/** Your points in a cup race, explained: the total, then place, help and effort (with the effort's FTP band). */
+export function cupPointsLines(place: number, help: number, effort: number, band: string): string[] {
+  return [`*you +${place + help + effort} points`, `place+${place} help+${help}`, `effort+${effort} ${band}`];
+}
+
 /** A cup race's finishing order with the points each place got. */
 export function cupResultLines(head: string[], ids: number[], me: number, nameOf: (id: number) => string, points: (id: number, i: number) => number): string[] {
   return [...head, ...ids.slice(0, 8).map((id, i) => {
