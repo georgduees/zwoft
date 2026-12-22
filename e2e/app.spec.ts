@@ -160,7 +160,9 @@ test('a ride is recorded, exported as FIT from the summary and listed after a re
   // the cart asks for a picture every 30 s by default; every second for the test
   await page.evaluate(() => { window.__zwoft!.host.recorder!.snapEveryS = 1; });
   await page.waitForTimeout(4000);
-  await press(page, 'ArrowUp'); // pause
+  await press(page, 'ArrowUp'); // pause (with the keys)
+  await page.waitForTimeout(300);
+  await page.locator('#canvas').screenshot({ path: 'test-results/pause-keys.png' });
   await press(page, 'ArrowDown', 2);
   await press(page, 'x'); // FINISH -> summary cart
   await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(3);

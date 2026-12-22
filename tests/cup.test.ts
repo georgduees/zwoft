@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Phase } from '../server/crit.mjs';
-import { CUP, CUPS, Cup, effortPoints } from '../server/cup.mjs';
+import { CUP, CUPS, Cup, effortBand, effortPoints } from '../server/cup.mjs';
 import { CritCore } from '../server/crit-session.mjs';
 import { gradeAt, trackOf } from '../server/tracks.mjs';
 import { C2H, CartId, CritAction, GPIO_SIZE, H2C, PIN, Scene } from '../src/bridge/layout';
@@ -114,7 +114,13 @@ describe('cup on the host', () => {
     expect(phase).toBe(Phase.RESULT);
     const result = panel();
     expect(result[0]).toBe('race 1/4');
-    expect(result[1]).toMatch(/^\*help\+\d effort\+\d$/);
+    // your points explained: total, then place, help and effort; the total is your line's
+    const [total, parts, effort] = result.slice(1, 4);
+    expect(parts).toMatch(/^place\+\d+ help\+\d$/);
+    expect(effort).toMatch(/^effort\+\d (<70%|\d+%\+)$/);
+    const sum = [...`${parts} ${effort}`.matchAll(/\+(\d+)/g)].reduce((a, m) => a + Number(m[1]), 0);
+    expect(total).toBe(`*you +${sum} points`);
+    expect(result.find((l) => / you /.test(l))).toContain(`+${sum}`);
     expect(result.find((l) => / you /.test(l))).toMatch(/^\*\d\. you \+\d+$/);
     frames(CUP.resultS * 10 + 5);
     expect(panel()[0]).toMatch(/^cup 1\/4/);
@@ -149,6 +155,7 @@ describe('mixed cup points', () => {
     expect(effortPoints(1)).toBe(3);
     expect(effortPoints(0.86)).toBe(2);
     expect(effortPoints(0.5)).toBe(0);
+    expect([0, 1, 2, 3].map(effortBand)).toEqual(['<70%', '70%+', '85%+', '95%+']);
   });
 
   it('the race core counts tubes and pushes (capped) and the effort over the race', () => {

@@ -41,6 +41,7 @@ it once and in at most three races (`src/host/coach.ts`).
 | ⬆️ / Click Y | pause (resume, settings, finish, discard) | pause |
 
 The HUD writes ⬇️ as `v`: `boost v` means press ⬇️ for BOOST.
+The pause menu lists the keys of the mode you are riding.
 
 ## The road
 
@@ -126,7 +127,8 @@ Everything here lives in the race; details in [crit.md](crit.md).
 
 Per race: place (10, 8, 6, 5, 4, 3, 2, 1), help (tube +2, push +1, at
 most 3) and effort (your mean watts against your FTP: 70 % +1, 85 % +2,
-95 % +3). No lives: every race counts. So a weaker rider who helps and
+95 % +3). After each race the result explains yours: `you +9 points`,
+`place+6 help+2`, `effort+1 70%+`. No lives: every race counts. So a weaker rider who helps and
 gives everything can beat a stronger one who rides only for the place.
 
 ## After the ride

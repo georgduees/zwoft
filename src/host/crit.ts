@@ -13,7 +13,7 @@
 
 import { Fx, Phase, type CritEvent, type CritRace } from '../../server/crit.mjs';
 import { Action, CritCore } from '../../server/crit-session.mjs';
-import { CUP, CUPS, Cup } from '../../server/cup.mjs';
+import { CUP, CUPS, Cup, effortBand } from '../../server/cup.mjs';
 import { trackOf } from '../../server/tracks.mjs';
 import { DRAFT_CAP, REF, draftFactor, fxGrade, fxPower, type CritBots } from '../../server/crit-bots.mjs';
 import { readU16, writeS16 } from '../bridge/live';
@@ -23,7 +23,7 @@ import { encodeText, type Sender } from '../bridge/mailbox';
 import type { RiderProfile } from '../physics/ride';
 import { readDistanceM, tacksPayload } from './group';
 import { PrimeTally } from './primes';
-import { JERSEYS, cupHead, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
+import { JERSEYS, cupHead, cupPointsLines, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
 
 export const CRIT_BOT_ID0 = 210;
 /** you in the referee */
@@ -203,7 +203,8 @@ export class CritSession {
     }
     // your bonus: helping and effort (mixed points, so any rider stays in it)
     const b = score.bonus.get(ME);
-    const head = [`race ${round}/${cup.races}`, `*help+${b?.help ?? 0} effort+${b?.effort ?? 0}`];
+    const place = CUP.points[order.indexOf(ME)] ?? 0;
+    const head = [`race ${round}/${cup.races}`, ...cupPointsLines(place, b?.help ?? 0, b?.effort ?? 0, effortBand(b?.effort ?? 0))];
     return cupResultLines(head, order, ME, (id) => this.nameOf(id), (id) => score.points.get(id) ?? 0);
   }
 
