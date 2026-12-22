@@ -9,6 +9,8 @@
 //   track            the track of the race to ride now (cart route number)
 //   score(order)     a race ended: {points, retry, over}
 //   standings()      everybody by points (ties: the last race decides)
+//   white()          the best mean effort (share of the own FTP)
+//   wins             race wins by rider id
 
 
 /**
@@ -58,6 +60,10 @@ export class Cup {
     /** the last scored order (breaks ties) */
     this.last = [];
     this.over = false;
+    /** race wins by id */
+    this.wins = new Map();
+    /** effort shares by id: [sum, races] */
+    this.shares = new Map();
   }
 
   get track() { return this.tracks[this.round]; }
@@ -79,6 +85,12 @@ export class Cup {
     const points = new Map(order.map((id, i) => [id, (CUP.points[i] ?? 0) + extra(id)]));
     for (const [id, p] of points) this.points.set(id, (this.points.get(id) ?? 0) + p);
     this.last = order;
+    if (order.length) this.wins.set(order[0], (this.wins.get(order[0]) ?? 0) + 1);
+    for (const [id, b] of bonus) {
+      if (!(b.share > 0)) continue;
+      const s = this.shares.get(id) ?? [0, 0];
+      this.shares.set(id, [s[0] + b.share, s[1] + 1]);
+    }
     this.round += 1;
     this.over = this.round >= this.tracks.length;
     return { points, bonus, retry: false, over: this.over };
@@ -88,6 +100,16 @@ export class Cup {
   standings() {
     const at = (id) => { const i = this.last.indexOf(id); return i < 0 ? 99 : i; };
     return [...this.points].sort((a, b) => b[1] - a[1] || at(a[0]) - at(b[0]));
+  }
+
+  /** The white jersey: the best mean effort over the cup's races, [id, % of the own FTP], or null. */
+  white() {
+    let out = null;
+    for (const [id, [sum, n]] of this.shares) {
+      const pct = Math.round((sum / n) * 100);
+      if (!out || pct > out[1]) out = [id, pct];
+    }
+    return out;
   }
 
   /** Your place in the standings (1-based), 0 when you have no points. */

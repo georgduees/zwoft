@@ -15,8 +15,8 @@ import { H2C, NetStatus, PIN, RIDER_BYTES, RIDER_SLOTS, RiderFlag, RoomAction, S
 import { encodeText, type Sender } from '../bridge/mailbox';
 import { draftFactor } from '../physics/draft';
 import { RoomClient, type CupStanding, type Peer } from '../net/room-client';
-import { PrimeTally } from './primes';
-import { JERSEYS, PANEL_LINES, cupHead, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
+import { PrimeTally, badgesOf } from './primes';
+import { PANEL_LINES, cupHead, jerseyLines, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
 import type { TransportFactory } from '../net/transport';
 
 export const SEND_EVERY_MS = 200;
@@ -110,6 +110,12 @@ export class GroupRide {
   /** sprint and climb points of this race, and of the cup (the jerseys) */
   private primes = new PrimeTally();
   private cupPrimes = new PrimeTally();
+  /** cup rooms: the jersey badges by rider id */
+  badges = new Map<number, number>();
+  /** cup rooms: your badges */
+  get myBadges(): number { return this.badges.get(this.client.id) ?? 0; }
+  /** cup rooms: race wins by rider id */
+  private wins = new Map<number, number>();
   private readonly now: () => number;
 
   /** Your cup points in a cup room (null: no cup). */
@@ -147,6 +153,7 @@ export class GroupRide {
         this.mailbox.send(H2C.RESULT, [Math.min(ids.length, 26), ...ids.slice(0, 26).map((id) => (id === this.client.id ? 0 : id))]);
         const cup = this.client.cup ? this.cupScore : null;
         if (cup) {
+          if (ids[0]) this.wins.set(ids[0], (this.wins.get(ids[0]) ?? 0) + 1);
           this.mailbox.send(H2C.PANEL, panelPayload([...cupResultLines([`race ${cup.round}/${cup.races}`], ids, this.client.id, this.nameOf, (id, i) => this.racePoints.get(id) ?? CUP.points[i] ?? 0), ...this.primeLines()], 30));
           this.standingsAt = this.now() + CUP.resultS * 1000;
         } else {
@@ -160,6 +167,7 @@ export class GroupRide {
         const before = new Map(this.cupScore?.standings ?? []);
         this.racePoints = new Map(cup.standings.map(([id, p]) => [id, p - (before.get(id) ?? 0)]));
         this.cupScore = cup;
+        this.badges = badgesOf(cup.standings, this.cupPrimes.leaders(), cup.white);
       },
       onPrime: (type, id, place, points) => {
         this.primes.add(type, id, points);
@@ -203,6 +211,8 @@ export class GroupRide {
       this.cupOver = false;
       this.cupScore = null;
       this.cupPrimes = new PrimeTally();
+      this.badges = new Map();
+      this.wins = new Map();
       this.client.join({ code, route, public: (pub & 1) === 1, real: (pub & 2) === 2, cup: (pub & 8) === 8, quick: (pub & 32) === 32, jersey, name: this.options.name() });
     } else if (action === RoomAction.LEAVE) {
       this.client.leave();
@@ -226,7 +236,7 @@ export class GroupRide {
       this.standingsAt = null;
       const cup = this.cupScore;
       const place = cup.standings.findIndex(([id]) => id === c.id) + 1;
-      const jerseys = primeLines(this.cupPrimes.leaders(), c.id, this.nameOf, JERSEYS);
+      const jerseys = jerseyLines(cup.standings, this.cupPrimes.leaders(), cup.white, cup.over ? this.wins : null, c.id, this.nameOf);
       this.mailbox.send(H2C.PANEL, panelPayload([...cupStandingsLines(cupHead(cup.round, cup.races, cup.over, place), cup.standings, c.id, this.nameOf), ...jerseys], 30));
     }
     g[PIN.NET] = c.status;
@@ -245,7 +255,7 @@ export class GroupRide {
       g[at] = n.peer.id;
       g[at + 1] = slotJersey(n.peer.jersey, laneOfFlags(n.peer.state?.flags ?? 0));
       writeS16(g, at + 2, n.rel * 10);
-      g[at + 4] = Math.min(255, Math.round((n.peer.state?.wattsPerKg ?? 0) * 10));
+      g[at + 4] = this.badges.get(n.peer.id) ?? 0;
       g[at + 5] = Math.min(127, Math.round((n.peer.state?.cadenceRpm ?? 0) / 2)) | ((n.peer.state?.flags ?? 0) & StateFlag.PAUSED ? RiderFlag.PAUSED : 0);
     }
     const riding = me.scene === Scene.RIDING;

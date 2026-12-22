@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Phase } from '../server/crit.mjs';
 import { CUP, CUPS, Cup, effortBand, effortPoints } from '../server/cup.mjs';
 import { CritCore } from '../server/crit-session.mjs';
+import { Badge, badgesOf } from '../src/host/primes';
+import { jerseyLines } from '../src/host/panel';
 import { gradeAt, trackOf } from '../server/tracks.mjs';
 import { C2H, CartId, CritAction, GPIO_SIZE, H2C, PIN, Scene } from '../src/bridge/layout';
 import { readU16, writeU16 } from '../src/bridge/live';
@@ -172,6 +174,32 @@ describe('mixed cup points', () => {
     (core.race as unknown as { phase: number }).phase = Phase.RACE;
     core.count([{ kind: 'throw', id: 0, to: 5, hit: true }, { kind: 'push', id: 0, to: 5 }, { kind: 'throw', id: 0, to: 6, hit: false }] as never);
     for (let i = 0; i < 60; i++) core.effort(0, 0.9, 1);
-    expect(core.bonus().get(0)).toEqual({ help: 3, effort: 2 });
+    expect(core.bonus().get(0)).toMatchObject({ help: 3, effort: 2 });
+    expect(core.bonus().get(0)!.share).toBeGreaterThan(0.85);
+  });
+});
+
+describe('cup jerseys', () => {
+  it('count race wins and the best mean effort (white)', () => {
+    const cup = new Cup({ me: null, tracks: [5, 17, 16, 10] });
+    cup.score([1, 2, 3], new Map([[1, { help: 0, effort: 2, share: 0.8 }], [2, { help: 0, effort: 3, share: 1.0 }]]));
+    cup.score([2, 1, 3], new Map([[1, { help: 0, effort: 2, share: 0.9 }], [2, { help: 0, effort: 2, share: 0.9 }]]));
+    cup.score([2, 3, 1]);
+    expect([...cup.wins]).toEqual([[1, 1], [2, 2]]);
+    expect(cup.white()).toEqual([2, 95]);
+  });
+
+  it('give each leader a badge: yellow, green, dots, white', () => {
+    const b = badgesOf([[7, 30], [8, 20]], { sprint: [8, 10], climb: [7, 6] }, [9, 92]);
+    expect(b.get(7)).toBe(Badge.YELLOW | Badge.DOTS);
+    expect(b.get(8)).toBe(Badge.GREEN);
+    expect(b.get(9)).toBe(Badge.WHITE);
+    expect(badgesOf([], { sprint: null, climb: null }, null).size).toBe(0);
+  });
+
+  it('list the jerseys under the standings, the wins at the end', () => {
+    const name = (id: number) => ['', 'bolt', 'fern'][id]!;
+    expect(jerseyLines([[0, 24], [1, 20]], { sprint: [1, 13], climb: null }, [0, 92], null, 0, name)).toEqual(['*yellow: you 24', 'green: bolt 13', '*white: you 92%']);
+    expect(jerseyLines([[2, 30]], { sprint: null, climb: [2, 8] }, null, new Map([[1, 1], [2, 2]]), 0, name)).toEqual(['yellow: fern 30', 'dots: fern 8', 'wins: fern 2']);
   });
 });

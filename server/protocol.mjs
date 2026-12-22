@@ -32,7 +32,8 @@
 //   PULL    0x8B bank % u8, riders on your wheel u8 (CRIT, on change)
 //   CUP     0x8D races done u8, races u8, over u8 (0/1), count u8, then
 //                per rider id u8 + points u8, best first (a cup race ended;
-//                sent before its RESULT)
+//                sent before its RESULT), then the white jersey: rider id u8
+//                (0: none) + mean effort % u8
 //   PRIME   0x8F type u8 (0 sprint, 1 climb), rider id u8, place u8,
 //                points u8: someone crossed a prime in the points (CRIT)
 //   TRACK   0x8E route u8: the cup's next race is on this track (0: the
@@ -129,7 +130,8 @@ export function encode(msg) {
     case MsgType.RULES: return Uint8Array.of(MsgType.RULES, (msg.real ? 1 : 0) | (msg.cup ? 2 : 0));
     case MsgType.CUP: {
       const st = msg.standings.slice(0, 32);
-      return Uint8Array.from([MsgType.CUP, msg.round & 0xff, msg.races & 0xff, msg.over ? 1 : 0, st.length, ...st.flatMap(([id, p]) => [id & 0xff, Math.min(255, p)])]);
+      const w = msg.white ?? [0, 0];
+      return Uint8Array.from([MsgType.CUP, msg.round & 0xff, msg.races & 0xff, msg.over ? 1 : 0, st.length, ...st.flatMap(([id, p]) => [id & 0xff, Math.min(255, p)]), w[0] & 0xff, Math.min(255, w[1])]);
     }
     case MsgType.TRACK: return Uint8Array.of(MsgType.TRACK, msg.route & 0xff);
     case MsgType.PRIME: return Uint8Array.of(MsgType.PRIME, msg.prime === 'climb' ? 1 : 0, msg.id, msg.place, msg.points);
@@ -169,8 +171,8 @@ export function decode(bytes) {
       case MsgType.ORDER: return b.length >= 2 && b.length === 2 + b[1] ? { type: MsgType.ORDER, ids: [...b.subarray(2)] } : null;
       case MsgType.RULES: return b.length === 2 ? { type: MsgType.RULES, real: (b[1] & 1) === 1, cup: (b[1] & 2) === 2 } : null;
       case MsgType.CUP:
-        return b.length >= 5 && b.length === 5 + b[4] * 2
-          ? { type: MsgType.CUP, round: b[1], races: b[2], over: b[3] === 1, standings: Array.from({ length: b[4] }, (_, i) => [b[5 + i * 2], b[6 + i * 2]]) } : null;
+        return b.length >= 7 && b.length === 7 + b[4] * 2
+          ? { type: MsgType.CUP, round: b[1], races: b[2], over: b[3] === 1, standings: Array.from({ length: b[4] }, (_, i) => [b[5 + i * 2], b[6 + i * 2]]), white: b[b.length - 2] ? [b[b.length - 2], b[b.length - 1]] : null } : null;
       case MsgType.TRACK: return b.length === 2 ? { type: MsgType.TRACK, route: b[1] } : null;
       case MsgType.PRIME: return b.length === 5 ? { type: MsgType.PRIME, prime: b[1] === 1 ? 'climb' : 'sprint', id: b[2], place: b[3], points: b[4] } : null;
       case MsgType.TACKS:

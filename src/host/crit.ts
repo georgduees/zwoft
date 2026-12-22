@@ -22,8 +22,8 @@ import { laneWeight } from '../../server/rules/lanes.mjs';
 import { encodeText, type Sender } from '../bridge/mailbox';
 import type { RiderProfile } from '../physics/ride';
 import { readDistanceM, tacksPayload } from './group';
-import { PrimeTally } from './primes';
-import { JERSEYS, cupHead, cupPointsLines, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
+import { PrimeTally, badgesOf } from './primes';
+import { cupHead, jerseyLines, cupPointsLines, cupResultLines, cupStandingsLines, panelPayload, primeLines, primeToast, resultLines } from './panel';
 
 export const CRIT_BOT_ID0 = 210;
 /** you in the referee */
@@ -59,6 +59,8 @@ export class CritSession {
   cup: Cup | null = null;
   /** the cup's sprint and climb points (the jerseys) */
   private cupPrimes = new PrimeTally();
+  /** cup: the jersey badges by rider id (from the second race on) */
+  badges = new Map<number, number>();
   private skill = 'NORMAL';
   /** your FTP: the cup's effort points measure your watts against it */
   ftpW = 250;
@@ -96,6 +98,7 @@ export class CritSession {
     this.skill = skill;
     this.cup = cup === null ? null : new Cup({ me: ME, tracks: (CUPS[cup] ?? CUPS[0]!).tracks });
     this.cupPrimes = new PrimeTally();
+    this.badges = new Map();
     this.podium = [];
     this.pace = 1;
     this.paceS = 0;
@@ -205,6 +208,7 @@ export class CritSession {
       if (r.sprint) this.cupPrimes.add('sprint', r.id, r.sprint);
       if (r.climb) this.cupPrimes.add('climb', r.id, r.climb);
     }
+    this.badges = badgesOf(cup.standings(), this.cupPrimes.leaders(), cup.white());
     // your bonus: helping and effort (mixed points, so any rider stays in it)
     const b = score.bonus.get(ME);
     const place = CUP.points[order.indexOf(ME)] ?? 0;
@@ -219,7 +223,7 @@ export class CritSession {
     if (!this.standingsShown && this.cupT! >= CUP.resultS) {
       this.standingsShown = true;
       const head = cupHead(cup.round, cup.races, cup.over, cup.placeOf(ME));
-      const jerseys = primeLines(this.cupPrimes.leaders(), ME, (id) => this.nameOf(id), JERSEYS);
+      const jerseys = jerseyLines(cup.standings(), this.cupPrimes.leaders(), cup.white(), cup.over ? cup.wins : null, ME, (id) => this.nameOf(id));
       this.mailbox.send(H2C.PANEL, panelPayload([...cupStandingsLines(head, cup.standings(), ME, (id) => this.nameOf(id)), ...jerseys], 30));
     }
     if (this.cupT! < CUP.resultS + CUP.standingsS) return false;
@@ -275,7 +279,7 @@ export class CritSession {
       this.gpio[at] = n.b.id;
       this.gpio[at + 1] = slotJersey(n.b.jersey, n.lane);
       writeS16(this.gpio, at + 2, n.rel * 10);
-      this.gpio[at + 4] = Math.min(255, Math.round(n.b.powerW / n.b.kg * 10));
+      this.gpio[at + 4] = this.badges.get(n.b.id) ?? 0;
       this.gpio[at + 5] = scene === Scene.RIDING && n.b.v > 0.5 ? Math.round(n.b.cadence / 2) : 0;
     }
     this.draft = scene !== Scene.RIDING ? 0 : this.fx & Fx.DRAFT ? DRAFT_CAP : draftFactor(near.map((n) => n.rel), near.map((n) => laneWeight(n.lane, myLane)));

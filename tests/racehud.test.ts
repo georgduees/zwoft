@@ -6,6 +6,8 @@ describe('race HUD text', () => {
     expect(hudBlocks([1, 230, 0, 2, 0, 8, 0, 0], null, null)[0]).toEqual(['=warm-up', '730m']);
     expect(hudBlocks([2, 3, 0, 2, 0, 8, 0, 0], null, null)[0]).toEqual(['=start', '73s']);
     expect(hudBlocks([3, 0, 1, 2, 4, 8, 0, 0], [80, 2, 0, 0], null)[0]).toEqual(['9p4/8', '7lap 1/2', '=2 btl']);
+    // cup jerseys you hold: a line in the first one's colour
+    expect(hudBlocks([3, 0, 1, 2, 4, 8, 0, 0], [80, 2, 0, 0], null, 12, {}, null, false, null, 1 | 8)[0]).toEqual(['9p4/8 12pt', '7lap 1/2', '=2 btl', ':yellow white']);
   });
 
   it('lists effects in their colours and picks the chip: item, else boost (a third of the energy)', () => {

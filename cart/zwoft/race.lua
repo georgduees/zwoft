@@ -35,11 +35,6 @@ local function hold(s,b)
  s[b]=d and n+1 or 0
  return d and n==29 and 2 or not d and n>0 and n<30 and 1
 end
--- the energy bar (0-100); its name left
--- of it comes from the host
-local function bar(y,v,c)
- rectfill(28,y+2,51,y+3,SUB2) rectfill(28,y+2,28+v*.23,y+3,c)
-end
 -- x/click z: at a flat pump, passing
 -- one throw your tube, else item/boost
 local function act(s)
@@ -89,7 +84,7 @@ X={
   local h=hold(s,5)
   if h==1 or br.key(6) then act(s) elseif h or br.key(7) then br.send(8,{7}) end
   -- o: a bottle
-  if btnp(4) then br.send(8,{9,0}) end
+  if btnp(4) then br.send(8,split"9,0") end
  end,
  -- the last 100 m: the camera rushes in (a
  -- copy of the screen, scaled up to 1.5x)
@@ -159,8 +154,10 @@ X={
    -- the energy bar bottom left (red:
    -- cracked), the item chip under it
    if ph==3 then
-    local e=br[16] or {0,0,0,0}
-    tile(0,84,54,9) bar(86,e[1],e[4]&1>0 and RED or YEL)
+    -- the energy bar (0-100), its name from
+    -- the host
+    local e=br[16] or split"0,0,0,0"
+    tile(0,84,54,9) rectfill(28,88,51,89,SUB2) rectfill(28,88,28+e[1]*.23,89,e[4]&1>0 and RED or YEL)
    end
    -- flat: pump timing; passing one: tube throw
    -- one action key, one prompt: pump or

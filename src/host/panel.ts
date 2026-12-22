@@ -56,6 +56,24 @@ export function primeLines(leaders: { sprint: [number, number] | null; climb: [n
 /** The cup's jerseys: green for the sprints, dots for the climbs (short: a panel line holds PANEL_W characters). */
 export const JERSEYS = { sprint: 'green', climb: 'dots' };
 
+/**
+ * The cup's jerseys under its standings: yellow (the leader), green, dots,
+ * white (best mean effort, % of the own FTP); after the last race also who
+ * won the most races ('wins: bolt 2').
+ */
+export function jerseyLines(standings: [number, number][], leaders: { sprint: [number, number] | null; climb: [number, number] | null }, white: [number, number] | null, wins: Map<number, number> | null, me: number, nameOf: (id: number) => string): string[] {
+  const who = (id: number) => (id === me ? 'you' : nameOf(id));
+  const out: string[] = [];
+  const lead = standings[0];
+  if (lead) out.push(fit(lead[0] === me, 'yellow: ', who(lead[0]), ` ${lead[1]}`));
+  out.push(...primeLines(leaders, me, nameOf, JERSEYS));
+  if (white) out.push(fit(white[0] === me, 'white: ', who(white[0]), ` ${white[1]}%`));
+  let most: [number, number] | null = null;
+  for (const [id, n] of wins ?? []) if (!most || n > most[1]) most = [id, n];
+  if (most) out.push(fit(most[0] === me, 'wins: ', who(most[0]), ` ${most[1]}`));
+  return out;
+}
+
 /** A prime as a toast: yours with the points, otherwise only who won it. */
 export function primeToast(type: string, id: number, place: number, points: number, me: number, nameOf: (id: number) => string): string | null {
   const what = type === 'sprint' ? 'sprint' : 'climb';
