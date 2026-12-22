@@ -91,15 +91,16 @@ The race cart only draws text the browser writes (H2C.HUD,
 `src/host/racehud.ts`), so new wording costs no cart tokens:
 
 - **Top left:** place and field, in a cup your points (`p3/8 14pt`), the
-  lap (`lap 2/3`) or the warm-up / start countdown, and your kit
-  (`2btl 2bar`).
+  lap (`lap 2/3`) or the warm-up / start countdown, and your bottles
+  (`2 btl`).
 - **Middle:** effects with a time-left bar (`turbo! ====`), tacks ahead
   on your lane (`tacks! <>`).
-- **Bottom left:** the kit panel with the bars `pull` / `tow n` (green)
-  and `fuel` (yellow, red when cracked), and the action chip (the item
-  you hold, or `boost x`).
-- **Centre:** one prompt with the timing bar when it is due: `pump v 40%`,
-  `tube! x` or `food! x`.
+- **Bottom left:** the one bar, `energy` (`tow n` while n riders sit on
+  your wheel; yellow, red when cracked), and the action chip (the item
+  you hold, or `boost x` with a third of the bar).
+- **Centre:** one prompt with the timing bar when it is due: `pump x 40%`,
+  `tube! x` or `food! x`; after a press for a moment how it went
+  (`miss`, `good`, `perfect!`).
 
 ## Fairness ARCADE or REAL
 
@@ -183,29 +184,31 @@ two bits of their u16 (metres + lane × 16384); GPIO pin 23 is your lane
 + 1 (cart → host), the rider slots carry lane + 1 in bits 6-7 of the
 jersey byte.
 
-## ENERGY and food
+## ENERGY: one bar
 
-People ride with the same W′ as the bots (`src/host/energy.ts`), relative
-to their own FTP, so it is the same in ARCADE and REAL: 18 kJ at the
-reference FTP (about a puncheur's), draining above FTP, refilling below
-(faster the emptier it is). Under 12 % you are **cracked**: the game
-counts at most 85 % of your FTP until 40 % is back. Only the game speed:
-the trainer never gets harder. Outside the race it only refills.
+People ride with one bar, the same W′ as the bots (`src/host/energy.ts`),
+relative to their own FTP, so it is the same in ARCADE and REAL: 18 kJ at
+the reference FTP (about a puncheur's), draining above FTP, refilling
+below (faster the emptier it is, **twice as fast in a slipstream**).
+Under 12 % you are **cracked**: the game counts at most 85 % of your FTP
+until 40 % is back. Only the game speed: the trainer never gets harder.
+Outside the race it only refills.
 
-Every race starts full, with **2 bottles** and **2 bars**: 🅾️ (the
-Click's B) tapped drinks a bottle (+2.5 kJ in 3 s: quick, little), held
-half a second eats a bar (+7 kJ over 20 s: slow, a lot). In races 🅾️ no
-longer sizes the HUD. The HUD shows the bar `fuel` under the
-PULL bar (yellow, red when cracked) and the kit as `2btl 2bar` under the
-place.
-Bots do not eat; they have their W′ and ride by it. Your host runs this
-for you alone, against bots and in rooms alike (H2C ENERGY, C2H CRIT 9).
+**BOOST** (❎ with no item) costs a third of the bar: +25 % game power for
+10 s (`PULL.boostS`); the host pays it and only then sends USE, the
+referee gives a person's BOOST without a bank (`race.use(id, true)`).
+
+Every race starts full with **2 bottles**: 🅾️ (the Click's B) drinks one,
++25 % of the bar in 3 s. In races 🅾️ no longer sizes the HUD. The HUD
+shows the bar `energy` (yellow, red when cracked) and `2 btl` under the
+place. Bots do not drink; they have their W′ and ride by it. Your host
+runs this for you alone, against bots and in rooms alike (H2C ENERGY,
+C2H CRIT 9; ENERGY keeps its 4 bytes, the bars byte is 0).
 
 **Feed zone:** once a lap from the second, on the flattest 60 m of the
 track (`feedZoneM` in `server/tracks.mjs`), a musette is held out. From
 25 m before to 5 m after, the timing bar shows `FOOD! X`: ❎ or the
-Click's Z in the green zone (`food! x`) grabs it (a bottle and a bar more, at most
-2 of each), outside it the musette drops; ride past and it is gone. The
+Click's Z in the green zone (`food! x`) grabs it (a bottle more, at most 2), outside it the musette drops; ride past and it is gone. The
 host shows it with the REPAIR message (flag 2) and takes that press as
 the grab, so the cart needs no new message.
 
@@ -228,19 +231,20 @@ In a cup the points add up over its races: the standings name the jersey holders
 ## PULL and BOOST
 
 Slipstream is physics: the rider on a wheel (up to 4 m) needs fewer watts
-for the same speed; that is there for everybody, people and bots. On top,
-the rider in front banks half of the aero watts the rider directly behind
-saves (≈ 40 J/s at 40 km/h on a close wheel, up to 1500 J). USE with no
-item in hand spends the whole bank as BOOST: +25 % game power for
-bank / 62.5 W seconds (full bank: 24 s), at least 250 J. A held item is
-always used first.
+for the same speed; that is there for everybody, people and bots, and
+for people it also refills the energy bar twice as fast.
 
-It regulates itself: pulling costs you but fills the bank, sitting in
-saves you but earns nothing; in a pace line everybody ahead of someone
-earns. The HUD shows the bank as a green bar named `pull`, `tow n`
-while n riders sit on your wheel, and the chip `boost x` when it can fire (wire: PULL 0x8b, cart
-H2C.PULL 0x0c). Bots: the rouleur and the diesel like to pull, and all
-use BOOST in their final or to bridge a gap when the bank is full.
+Leading is help: every 30 s with riders on your wheel is a help point in
+a cup (`CUP.help.towS`, with tubes and pushes at most 3 a race). The HUD
+names the energy bar `tow n` while n riders sit on your wheel (wire:
+PULL 0x8b, cart H2C.PULL 0x0c; its bank byte is for the bots).
+
+People pay BOOST from the energy bar (above). **Bots** keep a bank: the
+rider in front banks half of the aero watts the rider directly behind
+saves (≈ 40 J/s at 40 km/h, up to 1500 J), and USE with no item spends
+it all as BOOST, +25 % for bank / 62.5 W seconds (full: 24 s). The
+rouleur and the diesel like to pull, and all use BOOST in their final or
+to bridge a gap when the bank is full. A held item is always used first.
 
 ## Bots
 

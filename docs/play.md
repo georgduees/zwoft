@@ -25,8 +25,8 @@ lap, 2-3 laps) whose profile rolls up and down; within a cup the easier
 track comes first.
 
 In the first races short tips say what a key does when it is useful
-(`tip: <> switch lane`, `tip: ride on a wheel = draft`, `tip: pull bar
-full, x = boost`, `tip: z drink, hold z = bar`), each until you have done
+(`tip: <> switch lane`, `tip: ride on a wheel = draft`, `tip: x = boost,
+1/3 energy`, `tip: z = drink, +25% energy`), each until you have done
 it once and in at most three races (`src/host/coach.ts`).
 
 ## Keys
@@ -36,7 +36,7 @@ it once and in at most three races (`src/host/coach.ts`).
 | ⬆️ ⬇️ / Click +/- short | shift gear | shift gear |
 | ← → / Click +/- held | page the data slot | switch lane |
 | ❎ (X, V or M) / Click Z or A | | the action: pump, throw a tube, grab food, fire the item, else BOOST; held ½ s pushes the rider alongside |
-| 🅾️ (Z, C or N) / Click B | HUD FULL / MIN / CLEAN | tap: drink a bottle, hold ½ s: eat a bar |
+| 🅾️ (Z, C or N) / Click B | HUD FULL / MIN / CLEAN | drink a bottle (+25 % energy) |
 | Enter or P / Click Y | pause (resume, settings, finish, discard) | pause |
 
 The HUD names the keys by letter: `boost x` means press ❎ (X) for BOOST.
@@ -87,7 +87,7 @@ wheel and the slipstream show as DRAFT (bottom right, blue).
   slot in three pages (❎): HR and RPE, AVG and NP, W'bal and climb.
 
 In races the race HUD comes on top: place, lap, cup points, effects with
-a time-left bar, the kit panel (`pull`, `fuel`) and one prompt at a time
+a time-left bar, the energy bar (`energy` or `tow n`) and one prompt at a time
 ([crit.md](crit.md#the-race-hud)).
 
 ## Effort (RPE)
@@ -114,24 +114,25 @@ Everything here lives in the race; details in [crit.md](crit.md).
 
 - **Slipstream:** right behind a rider on your lane you need much less
   power; from the next lane half as much help, two lanes over none.
-- **Pull and BOOST:** riding in front with someone on your wheel fills
-  your green `pull` bar (`tow 2`: two riders behind you). ❎ with no
-  item spends it as BOOST: up to 24 s at +25 % power. Sitting in saves
-  energy but earns nothing.
-- **Fuel:** your yellow `fuel` bar is your W': it drains above FTP and
-  refills below. Empty means cracked (red, at most 85 % FTP counts) until
-  40 % is back. ❎ drinks (quick, little), held eats a bar (slow, a lot);
-  the feed zone once a lap hands out more (`food! v`).
-- **Helping:** throw your spare tube to a rider with a flat (`tube! v`),
-  or hold ❎ beside a rider to push them back into the bunch. Both score
-  help points in a cup.
+- **Energy, one bar:** the yellow `energy` bar bottom left drains above
+  your FTP (attacking, riding in the wind, pushing uphill) and refills
+  below it, **twice as fast in the slipstream**. Empty means cracked
+  (red, at most 85 % FTP counts) until 40 % is back.
+- **BOOST:** ❎ with no item: +25 % power for 10 s, costs a third of the
+  bar (the chip `boost x` shows when you have it).
+- **Drink:** 🅾️ drinks a bottle, +25 % in 3 s; two a race, the feed zone
+  once a lap hands out one more (`food! x`).
+- **Helping:** throw your spare tube to a rider with a flat (`tube! x`),
+  hold ❎ beside a rider to push them back into the bunch, or lead with
+  riders on your wheel (`tow 2`: two behind you). All score help points
+  in a cup.
 - **Items** from the boxes at 1/8, 3/8, 5/8 and 7/8 of a lap: TURBO,
   TACKS, SHIELD, DRAFT, WIND. With ITEM FX ON the trainer feels them.
 
 ## Cup points
 
-Per race: place (10, 8, 6, 5, 4, 3, 2, 1), help (tube +2, push +1, at
-most 3) and effort (your mean watts against your FTP: 70 % +1, 85 % +2,
+Per race: place (10, 8, 6, 5, 4, 3, 2, 1), help (tube +2, push +1,
++1 per 30 s leading with riders on your wheel; at most 3) and effort (your mean watts against your FTP: 70 % +1, 85 % +2,
 95 % +3). After each race the result explains yours: `you +9 points`,
 `place+6 help+2`, `effort+1 70%+`. No lives: every race counts. So a weaker rider who helps and
 gives everything can beat a stronger one who rides only for the place.

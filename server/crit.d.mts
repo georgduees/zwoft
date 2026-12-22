@@ -6,7 +6,7 @@ export const Fx: { TURBO: 1; FLAT: 2; SHIELD: 4; DRAFT: 8; WIND: 16; BOOST: 32; 
 export const CRIT: {
   lapM: number; laps: number; warmupS: number; countdownS: number; resultS: number; closeS: number; botCloseS: number;
   boxesM: number[]; fxS: Record<number, number>; tacksBackM: number; tacksS: number;
-  pull: { maxM: number; share: number; capJ: number; minJ: number; rateW: number; cda: number };
+  pull: { maxM: number; share: number; capJ: number; minJ: number; rateW: number; cda: number; boostS: number };
   lanes: { n: number; dodgeS: number; dodgeJ: number; push: { m: number; endM: number; maxS: number } };
   repair: { tubes: number; tubeS: number; patchS: number; graceS: number; pump: number[]; pumpGapS: number; helpM: number; helpPct: number; throwBackM: number; throwAheadM: number; throwJ: number; throwPct: number; motoS: number };
 };
@@ -17,7 +17,7 @@ export function leftWire(left: number): number;
 export interface CritRider {
   id: number; name: string; bot: boolean; m: number; item: number;
   fx: Map<number, number>; finished: number | null; racing: boolean;
-  bank?: number; towing?: number; tubes: number; flat: { pct: number; patch: boolean; pumpAt: number } | null;
+  bank?: number; towing?: number; towS?: number; tubes: number; flat: { pct: number; patch: boolean; pumpAt: number } | null;
   /** lane 0 left .. 2 right; the lane before the last switch and when */
   lane: number; laneFrom: number; laneT: number;
   push: { role: 'pushing' | 'pushed'; with: number } | null;
@@ -86,7 +86,7 @@ export class CritRace {
   pulls(field: unknown[], from: Map<number, number>, dtS: number): void;
   tick(t: number, distances: Map<number, number>): CritEvent[];
   start(): void;
-  use(id: number): CritEvent[];
+  use(id: number, paid?: boolean): CritEvent[];
   roll(id: number): number;
   give(rider: CritRider, fx: number): void;
 }

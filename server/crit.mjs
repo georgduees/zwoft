@@ -267,7 +267,7 @@ export class CritRace {
     this.firstHuman = null;
     this.hazards = [];
     for (const r of this.riders.values()) {
-      Object.assign(r, { m: 0, item: Item.NONE, finished: null, racing: true, bank: 0, towing: 0, tubes: CRIT.repair.tubes, flat: null, push: null });
+      Object.assign(r, { m: 0, item: Item.NONE, finished: null, racing: true, bank: 0, towing: 0, towS: 0, tubes: CRIT.repair.tubes, flat: null, push: null });
       r.fx.clear();
     }
     primes.reset(this);
@@ -294,13 +294,13 @@ export class CritRace {
     r.fx.set(fx, this.t + CRIT.fxS[fx]);
   }
 
-  /** The rider fires the held item. Returns the events (empty if nothing to use). */
-  use(id) {
+  /** The rider fires the held item, else BOOST (`paid`: a person's, paid from the energy bar; else the bank's). Returns the events (empty if nothing to use). */
+  use(id, paid = false) {
     const r = this.riders.get(id);
     if (!r || this.phase !== Phase.RACE || r.finished !== null) return [];
     if (r.item === Item.NONE) {
-      // BOOST: the banked pull, all at once
-      return pull.boost(this, r);
+      // BOOST: a person's paid one, or (bots) the banked pull, all at once
+      return paid ? pull.paidBoost(this, r) : pull.boost(this, r);
     }
     const item = r.item;
     r.item = Item.NONE;

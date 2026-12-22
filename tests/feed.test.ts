@@ -90,7 +90,6 @@ describe('feed zone on the host', () => {
     frames(20); // the HUD text (and the press's result) share the mailbox: a few frames more
     expect(host.feed.active).toBe(false);
     expect(host.energy.bottles).toBe(1);
-    expect(host.energy.bars).toBe(2);
     expect(repair()![2]).toBe(0);
     expect(host.crit.race!.riders.get(0)!.tubes).toBe(1); // the tube stayed with you
   });

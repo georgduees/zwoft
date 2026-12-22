@@ -5,15 +5,15 @@ describe('race HUD text', () => {
   it('shows the warm-up and start countdown, then place, lap and kit', () => {
     expect(hudBlocks([1, 230, 0, 2, 0, 8, 0, 0], null, null)[0]).toEqual(['=warm-up', '730m']);
     expect(hudBlocks([2, 3, 0, 2, 0, 8, 0, 0], null, null)[0]).toEqual(['=start', '73s']);
-    expect(hudBlocks([3, 0, 1, 2, 4, 8, 0, 0], [80, 2, 1, 0], null)[0]).toEqual(['9p4/8', '7lap 1/2', '=2btl 1bar']);
+    expect(hudBlocks([3, 0, 1, 2, 4, 8, 0, 0], [80, 2, 0, 0], null)[0]).toEqual(['9p4/8', '7lap 1/2', '=2 btl']);
   });
 
-  it('lists effects in their colours and picks the chip: item, else boost', () => {
-    const [, fx, chip] = hudBlocks([3, 0, 1, 2, 1, 8, 2, 0b1001], null, [50, 0]);
+  it('lists effects in their colours and picks the chip: item, else boost (a third of the energy)', () => {
+    const [, fx, chip] = hudBlocks([3, 0, 1, 2, 1, 8, 2, 0b1001], [80, 2, 0, 0], null);
     expect(fx).toEqual(['9turbo!', ';draft!']);
     expect(chip).toEqual(['9tacks x']);
-    expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], null, [50, 0])[2]).toEqual([';boost x']);
-    expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], null, [10, 0])[2]).toEqual([]);
+    expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], [34, 2, 0, 0], null)[2]).toEqual([';boost x']);
+    expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], [33, 2, 0, 0], null)[2]).toEqual([]);
   });
 
   it('encodes blocks with | and lines with newline, sending only changes', () => {
@@ -37,11 +37,12 @@ describe('race HUD text', () => {
     expect(String.fromCharCode(...p)).toContain('turbo! =|');
   });
 
-  it('names the kit bars, prompts pump or tube, and warns of tacks on your lane', () => {
+  it('names the energy bar (who tows on your wheel), prompts pump or tube, and warns of tacks on your lane', () => {
     const b = hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], [80, 1, 1, 1], [30, 2], null, {}, [40, 1, 0], true);
     expect(b[1]![0]).toBe('8tacks! <>');
     expect(b[3]).toEqual(['8pump x 40%']);
-    expect(b[4]).toEqual([';tow2', '8fuel']);
+    expect(b[4]).toEqual(['8tow2']);
+    expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], [80, 1, 0, 0], [0, 0])[4]).toEqual([':energy']);
     expect(hudBlocks([3, 0, 1, 2, 1, 8, 0, 0], null, null, null, {}, [255, 1, 2])[3]).toEqual([';food! x']);
     const hud = new RaceHud(() => 0);
     hud.see('race', [3, 0, 1, 2, 1, 8, 0, 0]);
