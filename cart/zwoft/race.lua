@@ -41,7 +41,7 @@ end
 local function bar(y,v,c)
  rectfill(22,y+2,39,y+3,SUB2) rectfill(22,y+2,22+v*.17,y+3,c)
 end
--- down/click z: at a flat pump, passing
+-- x/click z: at a flat pump, passing
 -- one throw your tube, else item/boost
 local function act(s)
  local rp=br[13]
@@ -49,7 +49,7 @@ local function act(s)
 end
 
 X={
- -- arrows switch lanes (engine: o+arrows shift)
+ -- left/right switch lanes (engine: up/down shift)
  ln=true,
  init=function(s)
   s.ln=1
@@ -70,7 +70,7 @@ X={
   end
   -- lanes 0-2: left/right, click +/- held;
   -- locked while pushing or pushed
-  if (br[8] and br[8][8] or 0)&192==0 and not btn(4) then
+  if (br[8] and br[8][8] or 0)&192==0 then
    s.ln=mid(0,s.ln+((btnp(1) or br.key(3)) and 1 or (btnp(0) or br.key(4)) and -1 or 0),2)
   end
   poke(0x5f97,s.ln+1)
@@ -84,13 +84,13 @@ X={
    s.lf=f
   end
   s.lx+=((s.ln-1)*21-s.lx)*.2
-  -- down: tap = act, hold .5 s = push
-  -- the rider alongside (on/off); click z
+  -- x: tap = act, hold .5 s = push the
+  -- rider alongside (on/off); click z
   -- likewise (host sends 6 tap, 7 hold)
-  local h=hold(s,3)
+  local h=hold(s,5)
   if h==1 or br.key(6) then act(s) elseif h or br.key(7) then br.send(8,{7}) end
-  -- x: tap = a bottle, hold .5 s = a bar
-  h=hold(s,5)
+  -- o: tap = a bottle, hold .5 s = a bar
+  h=hold(s,4)
   if h then br.send(8,{9,h-1}) end
  end,
  -- the last 100 m: the camera rushes in (a

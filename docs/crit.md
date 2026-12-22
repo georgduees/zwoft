@@ -97,9 +97,9 @@ The race cart only draws text the browser writes (H2C.HUD,
   on your lane (`tacks! <>`).
 - **Bottom left:** the kit panel with the bars `pull` / `tow n` (green)
   and `fuel` (yellow, red when cracked), and the action chip (the item
-  you hold, or `boost v`).
+  you hold, or `boost x`).
 - **Centre:** one prompt with the timing bar when it is due: `pump v 40%`,
-  `tube! v` or `food! v`.
+  `tube! x` or `food! x`.
 
 ## Fairness ARCADE or REAL
 
@@ -136,13 +136,13 @@ light. Everybody starts with one spare tube.
 - **Pedal on the spot** (cadence ≥ 20 rpm, or power without a cadence
   sensor): the spare tube is in after 10 s; without a spare you patch,
   20 s. After a repair you have 10 s without a new flat.
-- **Pump** (timing game): a pointer sweeps over a bar; ⬇️ / Click in the
+- **Pump** (timing game): a pointer sweeps over a bar; ❎ / Click in the
   green zone is a good stroke (+8 %), in the orange middle a perfect one
   (+12 %), outside a slip (−5 %); one stroke per 0.35 s. Good pumping
   fixes a tube in 3-4 s.
 - **Help by stopping:** each rider stopped within 5 m of you adds 4 %/s.
 - **Help by throwing your tube:** riding past a rider with a flat (10 m
-  behind to 5 m ahead) with your spare, the bar shows `tube! v`: hit it
+  behind to 5 m ahead) with your spare, the bar shows `tube! x`: hit it
   and he gets a tube (a patch job becomes a tube job, +10 %), you get
   500 J of PULL bank and ride on; miss and the tube is lost.
 - SHIELD still fixes a flat at once (roadside service).
@@ -158,7 +158,7 @@ often on EASY: good sports).
 
 The road has three lanes (left, middle, right; the idea comes from
 pZwift). ← / → or a long press on the Click's +/- switches lanes; in a
-race the arrows steer, so shifting on the keyboard is 🅾️ + ← / →.
+race ← / → steer, ⬆️ / ⬇️ shift, as in a ride.
 People start in the middle lane, bots spread over all three.
 
 - **Tacks lie on one lane**, the lane of whoever dropped them; only riders
@@ -168,7 +168,7 @@ People start in the middle lane, bots spread over all three.
 - **Slipstream by lane:** full behind a rider on your lane, half from the
   next lane, none two lanes over. The PULL bank counts the same way.
 - **Pushing:** riding alongside someone on the next lane (within 1.5 m),
-  hold ⬇️ (or the Click's Z) for half a second: you push them on. They
+  hold ❎ (or the Click's Z) for half a second: you push them on. They
   get power ×1.15 and the trainer 1 % lighter; you give power ×0.85 and
   1 % heavier. Neither of you can switch lanes (so no dodging tacks)
   while it lasts; it ends when you come apart (3 m), after 12 s, at a
@@ -192,10 +192,10 @@ reference FTP (about a puncheur's), draining above FTP, refilling below
 counts at most 85 % of your FTP until 40 % is back. Only the game speed:
 the trainer never gets harder. Outside the race it only refills.
 
-Every race starts full, with **2 bottles** and **2 bars**: ❎ (the
-Click's A) tapped drinks a bottle (+2.5 kJ in 3 s: quick, little), held
-half a second eats a bar (+7 kJ over 20 s: slow, a lot). In races ❎ no
-longer pages the data slot. The HUD shows the bar `fuel` under the
+Every race starts full, with **2 bottles** and **2 bars**: 🅾️ (the
+Click's B) tapped drinks a bottle (+2.5 kJ in 3 s: quick, little), held
+half a second eats a bar (+7 kJ over 20 s: slow, a lot). In races 🅾️ no
+longer sizes the HUD. The HUD shows the bar `fuel` under the
 PULL bar (yellow, red when cracked) and the kit as `2btl 2bar` under the
 place.
 Bots do not eat; they have their W′ and ride by it. Your host runs this
@@ -203,8 +203,8 @@ for you alone, against bots and in rooms alike (H2C ENERGY, C2H CRIT 9).
 
 **Feed zone:** once a lap from the second, on the flattest 60 m of the
 track (`feedZoneM` in `server/tracks.mjs`), a musette is held out. From
-25 m before to 5 m after, the timing bar shows `FOOD! V`: ⬇️ or the
-Click's Z in the green zone (`food! v`) grabs it (a bottle and a bar more, at most
+25 m before to 5 m after, the timing bar shows `FOOD! X`: ❎ or the
+Click's Z in the green zone (`food! x`) grabs it (a bottle and a bar more, at most
 2 of each), outside it the musette drops; ride past and it is gone. The
 host shows it with the REPAIR message (flag 2) and takes that press as
 the grab, so the cart needs no new message.
@@ -238,7 +238,7 @@ always used first.
 It regulates itself: pulling costs you but fills the bank, sitting in
 saves you but earns nothing; in a pace line everybody ahead of someone
 earns. The HUD shows the bank as a green bar named `pull`, `tow n`
-while n riders sit on your wheel, and the chip `boost v` when it can fire (wire: PULL 0x8b, cart
+while n riders sit on your wheel, and the chip `boost x` when it can fire (wire: PULL 0x8b, cart
 H2C.PULL 0x0c). Bots: the rouleur and the diesel like to pull, and all
 use BOOST in their final or to bridge a gap when the bank is full.
 
@@ -337,7 +337,7 @@ does (`tacks: v = spikes behind you`). Odds depend on your place (front third, m
 
 The trainer offset is capped at ±3 %, only applies during the race,
 expires with the effect and is off with the setting **ITEM FX = OFF**.
-**One action key** (⬇️ or the Click's Z) does what is due, and the screen
+**One action key** (❎ or the Click's Z) does what is due, and the screen
 shows only that one prompt: with a flat it pumps, passing a rider with a
 flat it throws your tube, else it fires your item, else BOOST from the
 pull bank. Held ½ s it pushes the rider alongside.

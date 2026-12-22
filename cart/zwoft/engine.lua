@@ -423,17 +423,19 @@ ui.use{p={
    s.lx=0 s.hd=0 s.lu=0 s.bf=0 s.pt={} s.sk=0 s.hs=0 s.ho=0
    -- no lane unless the race cart sets one
    poke(0x5f97,0)
-   s.bl=100 s.av=0 s.kj=0 s.el=0 s.mx=0 br.st=nil
+   s.bl=100 s.av=0 s.el=0 br.st=nil
    X.init(s) mood(s)
   end,
   update=function(s)
-   if btnp(4) then s.hud=(s.hud+1)%3 mood(s) end
-   -- x: data slot pages (races: eat/drink)
-   if btnp(5) and not X.ln then s.pg=s.pg%3+1 end
-   -- shift: click +/- or left/right (races:
-   -- o + left/right, arrows switch lanes)
-   local k=not X.ln or btn(4)
-   local sh=(br.key(1) or k and btnp(1)) and 1 or (br.key(2) or k and btnp(0)) and -1 or 0
+   -- rides: o hud size, left/right the data
+   -- slot pages (races: o drink, x action,
+   -- left/right lanes)
+   if not X.ln then
+    if btnp(4) then s.hud=(s.hud+1)%3 mood(s) end
+    s.pg=(s.pg+(btnp(1) and 0 or btnp(0) and -2 or -1))%3+1
+   end
+   -- shift: up/down or click +/-
+   local sh=(br.key(1) or btnp(2)) and 1 or (br.key(2) or btnp(3)) and -1 or 0
    if sh!=0 then
     local n=mid(1,s.ge+sh,24)
     if n!=s.ge then
@@ -442,8 +444,11 @@ ui.use{p={
     end
    end
    s.gf=max(s.gf-1,0)
-   -- up or click y: pause
-   if btnp(2) or br.key(5) then ui.open("pause",s) return end
+   -- enter/p (ui.update keeps pico-8's own
+   -- menu shut) or click y: pause; held o/x
+   -- don't fire on resume (hold counters
+   -- past a tap)
+   if btnp(6) or br.key(5) then s[4],s[5]=99,99 ui.open("pause",s) return end
    if X.update(s) then return end
    poke4(0x5f8c,s.d)
    s.et+=1/60
@@ -459,12 +464,12 @@ ui.use{p={
    if flr(s.et)!=s.dq then
     s.dq=flr(s.et) mood(s)
     -- the ride's numbers from the host (H2C.STATS):
-    -- avg, max, np, kj, climb, w'bal, best minute
+    -- avg, (max), np, (kj), climb, w'bal, best minute
     -- (u16 le), zone shares, rpe (1-10)
     local b=br.st
     if b then
      local function u(i) return b[i]+b[i+1]*256 end
-     s.av,s.mx,s.np,s.kj,s.el,s.bl,s.bm,s.zt,s.rp=u(1),u(3),u(5),u(7),u(9),b[11],u(12),{unpack(b,14,19)},b[20]
+     s.av,s.np,s.el,s.bl,s.bm,s.zt,s.rp=u(1),u(5),u(9),b[11],u(12),{unpack(b,14,19)},b[20]
     end
     s.wt=flr(s.sw) s.dv=flr(dk(s.v)) s.dh=flr(s.hr) s.de=flr(s.el)
     s.lb=board(s)
@@ -550,7 +555,7 @@ ui.use{p={
    ui.nav(s.m)
    br.ride(0,1,0,2)
    local c=btnp(5) and s.l[s.m.s]
-   if btnp(4) or c=="RESUME" then ui.back()
+   if btnp(4) or btnp(6) or c=="RESUME" then ui.back()
    elseif c=="SETTINGS" then ui.open"settings"
    elseif c=="FINISH" then fin(s.ride)
    elseif c then ui.load"zwoft.p8" end
@@ -559,5 +564,5 @@ ui.use{p={
    T.dialog(14,8,100,112,"PAUSED")
    O.buttons(s.l,s.m,28,22,72,12,3)
    -- the keys (the ride cart has the settings)
-   print(ui.p.settings and "<> SHIFT GEAR\nX  DATA SLOT\nZ  HUD SIZE\n^  PAUSE" or "<> SWITCH LANE\nV  ACTION / BOOST\nX  DRINK, HOLD: BAR\n^  PAUSE",24,86,SUB)
+   print(ui.p.settings and "UP/DN GEAR\nLT/RT DATA\nZ     HUD SIZE\nENTER PAUSE" or "UP/DN GEAR\nLT/RT LANE\nX     ACTION, HOLD PUSH\nZ     DRINK, HOLD BAR\nENTER PAUSE",20,86,SUB)
   end}}}

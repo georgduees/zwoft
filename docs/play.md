@@ -26,21 +26,22 @@ track comes first.
 
 In the first races short tips say what a key does when it is useful
 (`tip: <> switch lane`, `tip: ride on a wheel = draft`, `tip: pull bar
-full, v = boost`, `tip: x drink, hold x = bar`), each until you have done
+full, x = boost`, `tip: z drink, hold z = bar`), each until you have done
 it once and in at most three races (`src/host/coach.ts`).
 
 ## Keys
 
 | Key (keyboard / Zwift Click) | Ride | Race |
 |---|---|---|
-| ← → / Click +/- short | shift gear | switch lane (shift: 🅾️ + ← →) |
-| Click +/- held | switch lane | switch lane |
-| ⬇️ / Click Z | | the action: pump, throw a tube, grab food, fire the item, else BOOST; held ½ s pushes the rider alongside |
-| ❎ (X) / Click A | page the data slot | tap: drink a bottle, hold ½ s: eat a bar |
-| 🅾️ (Z) | HUD FULL / MIN / CLEAN | |
-| ⬆️ / Click Y | pause (resume, settings, finish, discard) | pause |
+| ⬆️ ⬇️ / Click +/- short | shift gear | shift gear |
+| ← → / Click +/- held | page the data slot | switch lane |
+| ❎ (X, V or M) / Click Z or A | | the action: pump, throw a tube, grab food, fire the item, else BOOST; held ½ s pushes the rider alongside |
+| 🅾️ (Z, C or N) / Click B | HUD FULL / MIN / CLEAN | tap: drink a bottle, hold ½ s: eat a bar |
+| Enter or P / Click Y | pause (resume, settings, finish, discard) | pause |
 
-The HUD writes ⬇️ as `v`: `boost v` means press ⬇️ for BOOST.
+The HUD names the keys by letter: `boost x` means press ❎ (X) for BOOST.
+Every timing press (pump, tube, food) shows how it went for a moment:
+`miss`, `good` or `perfect!` (pumping: with the tyre's %).
 The pause menu lists the keys of the mode you are riding.
 
 ## The road
@@ -114,7 +115,7 @@ Everything here lives in the race; details in [crit.md](crit.md).
 - **Slipstream:** right behind a rider on your lane you need much less
   power; from the next lane half as much help, two lanes over none.
 - **Pull and BOOST:** riding in front with someone on your wheel fills
-  your green `pull` bar (`tow 2`: two riders behind you). ⬇️ with no
+  your green `pull` bar (`tow 2`: two riders behind you). ❎ with no
   item spends it as BOOST: up to 24 s at +25 % power. Sitting in saves
   energy but earns nothing.
 - **Fuel:** your yellow `fuel` bar is your W': it drains above FTP and
@@ -122,7 +123,7 @@ Everything here lives in the race; details in [crit.md](crit.md).
   40 % is back. ❎ drinks (quick, little), held eats a bar (slow, a lot);
   the feed zone once a lap hands out more (`food! v`).
 - **Helping:** throw your spare tube to a rider with a flat (`tube! v`),
-  or hold ⬇️ beside a rider to push them back into the bunch. Both score
+  or hold ❎ beside a rider to push them back into the bunch. Both score
   help points in a cup.
 - **Items** from the boxes at 1/8, 3/8, 5/8 and 7/8 of a lap: TURBO,
   TACKS, SHIELD, DRAFT, WIND. With ITEM FX ON the trainer feels them.
