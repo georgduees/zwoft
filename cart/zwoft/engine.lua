@@ -564,5 +564,5 @@ ui.use{p={
    T.dialog(14,8,100,112,"PAUSED")
    O.buttons(s.l,s.m,28,22,72,12,3)
    -- the keys (the ride cart has the settings)
-   print(ui.p.settings and "UP/DN GEAR\nLT/RT DATA\nZ     HUD SIZE\nENTER PAUSE" or "UP/DN GEAR\nLT/RT LANE\nX     ACTION, HOLD PUSH\nZ     DRINK, HOLD BAR\nENTER PAUSE",20,86,SUB)
+   print(ui.p.settings and "UP/DN GEAR\nLT/RT DATA\nZ     HUD SIZE\nENTER PAUSE" or "UP/DN GEAR\nLT/RT LANE\nX     ACTION, HOLD PUSH\nZ     DRINK\nENTER PAUSE",20,86,SUB)
   end}}}

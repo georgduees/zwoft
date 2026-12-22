@@ -24,8 +24,8 @@ export const CUPS = [
 export const CUP = {
   /** points for places 1..8 */
   points: [10, 8, 6, 5, 4, 3, 2, 1],
-  /** helping: a tube that reached a rider with a flat, a push; at most `max` a race */
-  help: { throw: 2, push: 1, max: 3 },
+  /** helping: a tube that reached a rider with a flat, a push, `towS` seconds with riders on your wheel; at most `max` a race */
+  help: { throw: 2, push: 1, towS: 30, max: 3 },
   /** effort: [share of the own FTP over the race, points], best first */
   effort: [[0.95, 3], [0.85, 2], [0.7, 1]],
   /** between races: seconds with the race result, then with the standings */

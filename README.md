@@ -9,7 +9,7 @@ Status: 1.0.0, stable: solo rides with companions, group
 rides (AUSFAHRT), crit races against bots and people on a pseudo-3D road
 (ARCADE or REAL look, tilting horizon, climbs called out 200 m ahead) with
 light moods, power-ups, lanes, flats with a pump game and thrown tubes,
-ENERGY with bottles and bars, QUICK RACE, three cups of four ~5-minute
+one ENERGY bar (BOOST costs a third, bottles refill), QUICK RACE, three cups of four ~5-minute
 tracks with mixed points (place, help, effort) against bots and in rooms,
 a ramp test for FTP, a calculated effort (RPE) from heart rate and power,
 scheduled events, watching rooms and races live (watch.html), FIT/TCX

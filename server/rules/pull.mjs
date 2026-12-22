@@ -1,6 +1,8 @@
 // PULL and BOOST (a CritRace rule, docs/crit.md): who gives slipstream
-// banks part of the watts the rider on the wheel saves; USE without an
-// item spends the bank as BOOST.
+// banks part of the watts the rider on the wheel saves (the bots spend
+// the bank as BOOST) and counts the seconds with riders on the wheel
+// (towS: help points in a cup). People pay their BOOST from their energy
+// bar on the host (src/host/energy.ts): a fixed boostS.
 
 import { Fx } from '../crit-defs.mjs';
 import { laneWeight } from './lanes.mjs';
@@ -10,7 +12,7 @@ import { laneWeight } from './lanes.mjs';
  * wheel saves (J, up to capJ); USE with no item spends it all as BOOST
  * (+25 % for bank / rateW seconds, at least minJ).
  */
-export const PULL = { maxM: 4, share: 0.5, capJ: 1500, minJ: 250, rateW: 62.5, cda: 0.32 };
+export const PULL = { maxM: 4, share: 0.5, capJ: 1500, minJ: 250, rateW: 62.5, cda: 0.32, boostS: 10 };
 
 /**
  * Slipstream bookkeeping: every rider on a wheel (up to pull.maxM) saves
@@ -36,6 +38,7 @@ export function pulls(race, field, from, dtS) {
     front.bank = Math.min(P.capJ, (front.bank ?? 0) + P.share * savedW * dtS);
     front.towing++;
   }
+  for (const r of live) if (r.towing) r.towS = (r.towS ?? 0) + dtS;
 }
 
 
@@ -53,4 +56,12 @@ export function boost(race, r) {
   r.bank = 0;
   r.fx.set(Fx.BOOST, race.t + bank / PULL.rateW);
   return [{ kind: 'boost', id: r.id, s: bank / PULL.rateW }];
+}
+
+
+/** A person's BOOST, paid from the energy bar on the host: boostS seconds. Returns the events (empty while one runs). */
+export function paidBoost(race, r) {
+  if (race.fxOf(r.id) & Fx.BOOST) return [];
+  r.fx.set(Fx.BOOST, race.t + PULL.boostS);
+  return [{ kind: 'boost', id: r.id, s: PULL.boostS }];
 }

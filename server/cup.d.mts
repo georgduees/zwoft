@@ -1,4 +1,4 @@
-export const CUP: { points: number[]; help: { throw: number; push: number; max: number }; effort: [number, number][]; resultS: number; standingsS: number };
+export const CUP: { points: number[]; help: { throw: number; push: number; towS: number; max: number }; effort: [number, number][]; resultS: number; standingsS: number };
 export const CUPS: { name: string; tracks: number[] }[];
 export interface Bonus { help: number; effort: number }
 export function effortPoints(share: number): number;

@@ -1,11 +1,12 @@
-// ENERGY for people in races (docs/crit.md): the same W' model as the bots
-// (server/crit-bots.mjs), relative to your own FTP, so ARCADE and REAL feel
-// the same. It drains above FTP and refills below (faster the emptier it
-// is); under CRACK you are cracked: your game power is capped at 85 % FTP
-// until RECOVER is back. Never the trainer: only the game speed.
-// Food: a bottle is quick and small, a bar slow and big. Everybody starts
-// each race with BOTTLES bottles and BARS bars; the host runs this for you
-// alone (against bots and in rooms alike), the cart shows it (H2C.ENERGY).
+// ENERGY for people in races (docs/crit.md): one bar, the same W' model
+// as the bots (server/crit-bots.mjs), relative to your own FTP, so ARCADE
+// and REAL feel the same. It drains above FTP and refills below (faster
+// the emptier it is, twice as fast in the slipstream); BOOST costs a
+// third. Under CRACK you are cracked: your game power is capped at 85 %
+// FTP until RECOVER is back. Never the trainer: only the game speed.
+// Bottles: +25 % each, BOTTLES a race, one more from the feed zone's
+// musette. The host runs this for you alone (against bots and in rooms
+// alike), the cart shows it (H2C.ENERGY).
 
 export const ENERGY = {
   /** W' at the reference FTP (250 W): about a puncheur bot's */
@@ -15,30 +16,28 @@ export const ENERGY = {
   recover: 0.4,
   /** cracked: game power capped at this share of FTP */
   crackedFtp: 0.85,
+  /** refilling in the slipstream: times as fast */
+  draft: 2,
+  /** BOOST: this share of the bar (= PULL.boostShare, server/rules/pull.mjs) */
+  boost: 1 / 3,
   bottles: 2,
-  bars: 2,
-  bottle: { j: 2500, s: 3 },
-  bar: { j: 7000, s: 20 },
+  /** a bottle: a quarter of the bar over s seconds */
+  bottle: { j: 4500, s: 3 },
 } as const;
-
-export const Food = { BOTTLE: 0, BAR: 1 } as const;
-export type FoodKind = (typeof Food)[keyof typeof Food];
 
 export class Energy {
   /** W' left, J (reference FTP) */
   w: number = ENERGY.wPrimeJ;
   cracked = false;
   bottles: number = ENERGY.bottles;
-  bars: number = ENERGY.bars;
-  /** food being taken in: J per second and seconds left */
+  /** bottles being drunk: J per second and seconds left */
   private feeding: { jps: number; left: number }[] = [];
 
-  /** Full tank and fresh kit (a race starts). */
+  /** Full bar and fresh bottles (a race starts). */
   reset(): void {
     this.w = ENERGY.wPrimeJ;
     this.cracked = false;
     this.bottles = ENERGY.bottles;
-    this.bars = ENERGY.bars;
     this.feeding = [];
   }
 
@@ -46,11 +45,11 @@ export class Energy {
   get pct(): number { return Math.round((this.w / ENERGY.wPrimeJ) * 100); }
   get eating(): boolean { return this.feeding.length > 0; }
 
-  /** `rel`: your power / your FTP; `racing`: drains only in the race, else only refills. */
-  step(rel: number, dtS: number, racing = true): void {
+  /** `rel`: your power / your FTP; `racing`: drains only in the race, else only refills; `draft`: in a slipstream (refills faster). */
+  step(rel: number, dtS: number, racing = true, draft = false): void {
     const over = (racing ? rel - 1 : Math.min(rel - 1, 0)) * ENERGY.refFtpW;
     const max = ENERGY.wPrimeJ;
-    this.w -= (over > 0 ? over : over * 0.6 * (1 - this.w / max / 2)) * dtS;
+    this.w -= (over > 0 ? over : over * 0.6 * (1 - this.w / max / 2) * (draft ? ENERGY.draft : 1)) * dtS;
     for (const f of this.feeding) {
       const s = Math.min(dtS, f.left);
       this.w += f.jps * s;
@@ -62,23 +61,26 @@ export class Energy {
     else if (this.w > max * ENERGY.recover) this.cracked = false;
   }
 
-  /** The musette: a bottle and a bar more, at most the starting kit. */
-  /** The musette: a bottle and a bar, up to the starting kit. Returns what was added. */
-  refill(): { bottle: boolean; bar: boolean } {
-    const bottle = this.bottles < ENERGY.bottles;
-    const bar = this.bars < ENERGY.bars;
-    if (bottle) this.bottles++;
-    if (bar) this.bars++;
-    return { bottle, bar };
+  /** The musette: a bottle, up to the starting number. Returns whether one was added. */
+  refill(): boolean {
+    if (this.bottles >= ENERGY.bottles) return false;
+    this.bottles++;
+    return true;
   }
 
-  /** Takes a bottle or a bar if you have one; false if not. */
-  take(kind: FoodKind): boolean {
-    const food = kind === Food.BAR ? ENERGY.bar : ENERGY.bottle;
-    if (kind === Food.BAR ? this.bars <= 0 : this.bottles <= 0) return false;
-    if (kind === Food.BAR) this.bars -= 1;
-    else this.bottles -= 1;
-    this.feeding.push({ jps: food.j / food.s, left: food.s });
+  /** Drinks a bottle if you have one; false if not. */
+  drink(): boolean {
+    if (this.bottles <= 0) return false;
+    this.bottles -= 1;
+    this.feeding.push({ jps: ENERGY.bottle.j / ENERGY.bottle.s, left: ENERGY.bottle.s });
+    return true;
+  }
+
+  /** BOOST is paid from the bar: true (and paid) if a third is left. */
+  boost(): boolean {
+    const cost = ENERGY.wPrimeJ * ENERGY.boost;
+    if (this.w < cost) return false;
+    this.w -= cost;
     return true;
   }
 
@@ -87,8 +89,8 @@ export class Energy {
     return this.cracked ? Math.min(watts, ftpW * ENERGY.crackedFtp) : watts;
   }
 
-  /** H2C.ENERGY payload: pct, bottles, bars, flags (1 cracked, 2 eating). */
+  /** H2C.ENERGY payload: pct, bottles, 0 (bars, gone), flags (1 cracked, 2 drinking). */
   payload(): number[] {
-    return [this.pct, this.bottles, this.bars, (this.cracked ? 1 : 0) | (this.eating ? 2 : 0)];
+    return [this.pct, this.bottles, 0, (this.cracked ? 1 : 0) | (this.eating ? 2 : 0)];
   }
 }

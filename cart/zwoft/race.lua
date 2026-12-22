@@ -6,11 +6,11 @@
 -- race messages, kept as br[type]: 8 race
 -- {phase,left,lap,
 -- laps,place,field,item,fx}, 10 tacks,
--- 12 pull {bank %,towing}, 13 repair {flat %
+-- 13 repair {flat %
 -- (255 none),tubes,can throw; 2 feed zone}, 14 panel {top
 -- y,lines; '*' first = highlight}, 15 track
 -- {route; 0 = the cup is over}, 16 energy
--- {%,bottles,bars,flags: 1 cracked}, 21 hud:
+-- {%,bottles,0,flags: 1 cracked}, 21 hud:
 -- the host's text (src/host/racehud.ts),
 -- blocks tile|effects|chip
 function br.h(t,b)
@@ -35,11 +35,10 @@ local function hold(s,b)
  s[b]=d and n+1 or 0
  return d and n==29 and 2 or not d and n>0 and n<30 and 1
 end
--- a bar under the race tile (0-100)
--- a bar in the race kit panel (0-100); its
--- name left of it comes from the host
+-- the energy bar (0-100); its name left
+-- of it comes from the host
 local function bar(y,v,c)
- rectfill(22,y+2,39,y+3,SUB2) rectfill(22,y+2,22+v*.17,y+3,c)
+ rectfill(28,y+2,51,y+3,SUB2) rectfill(28,y+2,28+v*.23,y+3,c)
 end
 -- x/click z: at a flat pump, passing
 -- one throw your tube, else item/boost
@@ -89,9 +88,8 @@ X={
   -- likewise (host sends 6 tap, 7 hold)
   local h=hold(s,5)
   if h==1 or br.key(6) then act(s) elseif h or br.key(7) then br.send(8,{7}) end
-  -- o: tap = a bottle, hold .5 s = a bar
-  h=hold(s,4)
-  if h then br.send(8,{9,h-1}) end
+  -- o: a bottle
+  if btnp(4) then br.send(8,{9,0}) end
  end,
  -- the last 100 m: the camera rushes in (a
  -- copy of the screen, scaled up to 1.5x)
@@ -158,13 +156,11 @@ X={
   if rc then
    local ph,l=rc[1],rc[2]
    if ph==2 then A.big(l,64,70,ACC) end
-   -- race kit in one panel bottom left (tow,
-   -- kit, pull and energy bars, item chip)
-   -- pull bank: slipstream you gave; energy
-   -- (red: cracked)
+   -- the energy bar bottom left (red:
+   -- cracked), the item chip under it
    if ph==3 then
     local e=br[16] or {0,0,0,0}
-    tile(0,84,42,23) bar(86,(br[12] or {0})[1],GRN) bar(93,e[1],e[4]&1>0 and RED or YEL)
+    tile(0,84,54,9) bar(86,e[1],e[4]&1>0 and RED or YEL)
    end
    -- flat: pump timing; passing one: tube throw
    -- one action key, one prompt: pump or
@@ -188,7 +184,7 @@ X={
    -- (4: the pump or tube prompt, 5: the
    -- kit bars' names)
    ls(h[1],2,29) ls(h[2],64,64,1) ls(h[4],36,47) ls(h[5],2,86)
-   if not pv and #h[3]>0 then A.chip(sub(h[3],2),2,99,ord(h[3])-48) end
+   if not pv and #h[3]>0 then A.chip(sub(h[3],2),2,95,ord(h[3])-48) end
   end
   -- a text panel from the host (results,
   -- standings): '*' first = highlight

@@ -357,6 +357,16 @@ describe('PULL: slipstream given is banked as BOOST', () => {
     expect(race.use(2)).toEqual([]); // nothing banked
     expect(fxPower(Fx.BOOST)).toBe(1.25);
   });
+
+  it('gives a person BOOST paid from the energy bar (no bank needed), and counts the seconds towing', () => {
+    const race = ride(1, 30);
+    race.riders.get(2)!.item = Item.NONE;
+    expect(race.use(2, true)).toEqual([{ kind: 'boost', id: 2, s: CRIT.pull.boostS }]);
+    expect(race.fxOf(2) & Fx.BOOST).toBeTruthy();
+    expect(race.use(2, true)).toEqual([]); // one at a time
+    expect(race.riders.get(1)!.towS).toBeGreaterThan(20); // rider 1 led for most of the 30 s
+    expect(race.riders.get(2)!.towS ?? 0).toBe(0);
+  });
 });
 
 describe('flats are repaired: pedal, pump, help, a thrown tube', () => {

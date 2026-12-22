@@ -3,7 +3,7 @@ import { Phase } from '../server/crit.mjs';
 import { C2H, CartId, CritAction, GPIO_SIZE, H2C, PIN, Scene } from '../src/bridge/layout';
 import { writeU16 } from '../src/bridge/live';
 import { Mailbox, type Message } from '../src/bridge/mailbox';
-import { ENERGY, Energy, Food } from '../src/host/energy';
+import { ENERGY, Energy } from '../src/host/energy';
 import { Host } from '../src/host/host';
 
 describe('ENERGY', () => {
@@ -33,30 +33,43 @@ describe('ENERGY', () => {
     expect(e.w).toBeGreaterThan(9000);
   });
 
-  it('a bottle is quick and small, a bar slow and big; two of each', () => {
-    const bottle = new Energy();
-    bottle.w = 5000;
-    expect(bottle.take(Food.BOTTLE)).toBe(true);
-    bottle.step(1, ENERGY.bottle.s);
-    expect(bottle.w).toBeCloseTo(5000 + ENERGY.bottle.j, 0);
-    const bar = new Energy();
-    bar.w = 5000;
-    bar.take(Food.BAR);
-    bar.step(1, 3);
-    expect(bar.w - 5000).toBeLessThan(ENERGY.bottle.j);
-    expect(bar.eating).toBe(true);
-    bar.step(1, ENERGY.bar.s);
-    expect(bar.w).toBeCloseTo(5000 + ENERGY.bar.j, 0);
-    expect(bar.take(Food.BAR)).toBe(true);
-    expect(bar.take(Food.BAR)).toBe(false);
-    expect(bar.payload().slice(1, 3)).toEqual([2, 0]);
-    bar.reset();
-    expect(bar.payload()).toEqual([100, 2, 2, 0]);
+  it('refills twice as fast in the slipstream', () => {
+    const wind = new Energy();
+    const wheel = new Energy();
+    wind.w = wheel.w = 9000;
+    wind.step(0.7, 10);
+    wheel.step(0.7, 10, true, true);
+    expect(wheel.w - 9000).toBeCloseTo((wind.w - 9000) * ENERGY.draft, 0);
+  });
+
+  it('BOOST costs a third of the bar, only with a third left', () => {
+    const e = new Energy();
+    expect(e.boost()).toBe(true);
+    expect(e.pct).toBe(67);
+    expect(e.boost()).toBe(true);
+    expect(e.boost()).toBe(true);
+    expect(e.pct).toBe(0);
+    expect(e.boost()).toBe(false);
+  });
+
+  it('a bottle gives a quarter of the bar over 3 s; two a race', () => {
+    const e = new Energy();
+    e.w = 5000;
+    expect(e.drink()).toBe(true);
+    e.step(1, 1);
+    expect(e.eating).toBe(true);
+    e.step(1, ENERGY.bottle.s);
+    expect(e.w).toBeCloseTo(5000 + ENERGY.wPrimeJ / 4, 0);
+    expect(e.drink()).toBe(true);
+    expect(e.drink()).toBe(false);
+    expect(e.payload().slice(1, 3)).toEqual([0, 0]);
+    e.reset();
+    expect(e.payload()).toEqual([100, 2, 0, 0]);
   });
 });
 
 describe('ENERGY on the host', () => {
-  it('fills up at the countdown, drains in the race, caps your game power when cracked, eats on request', () => {
+  it('fills up at the countdown, drains in the race, caps your game power when cracked, drinks on request', () => {
     const gpio = new Array<number>(GPIO_SIZE).fill(0);
     let now = 0;
     const host = new Host(gpio, undefined, { now: () => now });
@@ -81,18 +94,18 @@ describe('ENERGY on the host', () => {
     expect(phase).toBe(Phase.RACE);
     frames(30);
     // full at the start (2 x FTP for 3 s since), fresh kit
-    expect(got.filter((g) => g.type === H2C.ENERGY).some((g) => g.payload.join() === '100,2,2,0')).toBe(true);
+    expect(got.filter((g) => g.type === H2C.ENERGY).some((g) => g.payload.join() === '100,2,0,0')).toBe(true);
     expect(energy()![0]).toBeGreaterThan(90);
-    expect(energy()!.slice(1, 3)).toEqual([2, 2]);
+    expect(energy()!.slice(1, 3)).toEqual([2, 0]);
     // 250 J/s over FTP: empty in ~65 s
     frames(700);
     expect(host.energy.cracked).toBe(true);
     expect(energy()![3]! & 1).toBe(1);
-    // a bar: one less, and eating
-    cart.send(C2H.CRIT, [CritAction.EAT, 1]);
+    // a bottle: one less, and drinking
+    cart.send(C2H.CRIT, [CritAction.EAT, 0]);
     frames(5);
-    expect(host.energy.bars).toBe(1);
-    expect(energy()![2]).toBe(1);
+    expect(host.energy.bottles).toBe(1);
+    expect(energy()![1]).toBe(1);
     expect(energy()![3]! & 2).toBe(2);
     // cracked, 500 W count as 212 W; with a full tank they count again
     // (mean speed over 20 s each, the course goes up and down)
@@ -105,12 +118,12 @@ describe('ENERGY on the host', () => {
     expect(fresh).toBeGreaterThan(cracked * 1.08);
   });
 
-  it('the musette adds a bottle and a bar up to the starting kit and says what it added', () => {
+  it('the musette adds a bottle up to the starting two', () => {
     const e = new Energy();
     e.reset();
-    expect(e.refill()).toEqual({ bottle: false, bar: false });
-    expect(e.take(Food.BOTTLE)).toBe(true);
-    expect(e.refill()).toEqual({ bottle: true, bar: false });
-    expect([e.bottles, e.bars]).toEqual([ENERGY.bottles, ENERGY.bars]);
+    expect(e.refill()).toBe(false);
+    expect(e.drink()).toBe(true);
+    expect(e.refill()).toBe(true);
+    expect(e.bottles).toBe(ENERGY.bottles);
   });
 });
