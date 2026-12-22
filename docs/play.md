@@ -51,6 +51,10 @@ height and bends. What shows the terrain:
 - **Elevation:** setting LOOK. ARCADE (default) draws hills 5x higher
   and makes climbs and descents over 2 % wind in serpentines; REAL draws
   them as they are. The trainer always gets the real grade.
+- **Effects (LOOK ARCADE only):** on climbs over 5 % the air above the
+  horizon shimmers (heat haze). In a race, BOOST and TURBO leave two blue
+  afterimages, and on the last lap the camera rushes in over the last
+  100 m. LOOK REAL switches all three off.
 - **Horizon:** it tilts with the grade. Uphill it sinks and the road
   climbs into the sky, downhill it rises and the road drops away. Past
   160 m the road goes on as a pale ribbon up the hills.

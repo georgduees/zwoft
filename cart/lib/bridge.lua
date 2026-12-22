@@ -69,8 +69,8 @@ function txt(b,i,j)
  for k=i,j or #b do s..=chr(b[k]) end
  return s
 end
--- host messages: 1 hello (b[2]=1: first
--- boot of this visit -> br.first), 2 device (kinds 4-5 =
+-- host messages (1 hello and 5 invites go
+-- to the menu's br.h): 2 device (kinds 4-5 =
 -- click pods), 3 toast, 4 controller
 -- event (1/2 shift up/down, 3/4 lane
 -- right/left, 5 y, 6 z), 5 room
@@ -80,12 +80,11 @@ end
 -- cart's own br.h(t,b) (menu: lobby,
 -- events; race: race state, panels)
 function br.msg(t,b)
- if t==1 then br.first=b[2]==1
- elseif t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
+ if t==2 then br.dev[b[1]+1]={b[2],txt(b,3)}
  elseif t==3 then br.toast=txt(b,1) br.tt=120
  elseif t==4 then add(br.inp,b[1])
- elseif t==5 then
-  if b[1]==4 then br.inv=txt(b,4) else br.net={b[1],b[2],txt(b,4)} end
+ elseif t==5 and b[1]<4 then
+  br.net={b[1],b[2],txt(b,4)}
  elseif t==7 then br.nm[b[1]]=sub(txt(b,3),1,7)
  elseif t==17 then br.dbg=b[1]>0
  elseif t==18 then br.st=b
@@ -93,14 +92,14 @@ function br.msg(t,b)
  end
 end
 -- nearest other riders (group ride):
--- id, jersey, r = metres ahead (- behind),
--- w = w/kg, c = cadence, p = paused
+-- id, jersey, lane, r = metres ahead (-
+-- behind), c = cadence (w/kg and paused in
+-- the slot are not drawn)
 function br.riders()
  local l={}
  for i=0,5 do
   local a=g+28+i*6
-  local f=peek(a+5)
-  if peek(a)>0 then add(l,{id=peek(a),j=peek(a+1)&63,l=peek(a+1)\64,r=%(a+2)/10,w=peek(a+4)/10,c=(f&127)*2,p=f>127}) end
+  if peek(a)>0 then add(l,{id=peek(a),j=peek(a+1)&63,l=peek(a+1)\64,r=%(a+2)/10,c=peek(a+5)%128*2}) end
  end
  return l
 end

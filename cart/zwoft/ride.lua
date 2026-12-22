@@ -25,11 +25,15 @@ X={
   -- 75% of it the new ftp; only past the
   -- warm-up and 3 steps of the ramp
   if Z.wk==#wks and s.et>s.wb[1]+3*s.wb[3] then s.rf=s.bm end
-  -- a race room: on to the race cart
+  -- a race room: on to the race cart; a
+  -- group: the room's route wins (link joins)
   local n=br.net
-  if s.gc and n and n[1]==2 and routes[n[2]] and routes[n[2]].c then
-   ui.load("zwoft-race.p8",n[2]..",0,"..s.gc..","..(s.ar[4] or 0)..",0")
-   return true
+  if s.gc and n and n[1]==2 and routes[n[2]] then
+   if routes[n[2]].c then
+    ui.load("zwoft-race.p8",n[2]..",0,"..s.gc..","..(s.ar[4] or 0)..",0")
+    return true
+   end
+   if n[2]!=Z.rs and s.d<.05 then Z.rs=n[2] s.r=routes[Z.rs] end
   end
  end,
  -- workouts set the watts; nil when done

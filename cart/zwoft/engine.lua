@@ -196,6 +196,9 @@ local function mood(s)
  poke(0x5f60,unpack(split(lm[m])))
  poke(0x5f70,unpack(split(hm[s.hud+1])))
 end
+-- two-colour fills as literals (core.lua
+-- roles): 0xec blu/onacc, 0xc4 hill/blu,
+-- 0x23 grass/dark
 local hz={0x5050,0x5a5a}
 -- sky, clouds, hills: redrawn every 3rd frame
 -- into 0x8000 (pZwift), copied in between;
@@ -205,7 +208,7 @@ local function sky(s)
  -- haze: sky fades to cream towards the horizon
  for i=0,1 do
   fillp(hz[i+1]+.1)
-  rectfill(0,47+i*4,127,50+i*4,BLU|ONACC<<4)
+  rectfill(0,47+i*4,127,50+i*4,0xec)
  end
  fillp()
  -- sun by the light (day high, gold low and
@@ -216,7 +219,7 @@ local function sky(s)
  if m!=4 then
   circfill(s.sx,s.sy,split"5,7,8,0,4"[m],split"10,9,8,0,14"[m])
   -- bright core; the moon a crescent
-  if m<4 then circfill(s.sx,s.sy,3,split"14,10,9"[m]) else circfill(s.sx+2,s.sy-1,3,BLU) end
+  circfill(s.sx+m\5*2,s.sy-m\5,3,split"14,10,9,0,12"[m])
  end
  for i=0,4 do
   local x,y=(i*37-s.d*60-s.hd*.3-t()*.5)%170-20,30+i*7%13
@@ -233,7 +236,7 @@ local function sky(s)
  -- (you look over them), down low they rise
  local a=mid(-4,(prof(s.r,s.d/s.r.k%1)-.5)*s.r.a*24,8)
  fillp(0x5a5a)
- for x=0,127 do line(x,60,x,s.r.hh[(x*2+s.hd\2+99)%256]-5+a/2,HILL|BLU<<4) end
+ for x=0,127 do line(x,60,x,s.r.hh[(x*2+s.hd\2+99)%256]-5+a/2,0xc4) end
  fillp()
  -- near hills with a dark rim (cartoon),
  -- the high peaks snow-capped
@@ -257,9 +260,14 @@ local function road(s)
  -- it sinks (you look up the road), downhill
  -- it rises. the sky is drawn 12 rows down
  -- into its buffer, so it can slide +-10
- s.ho+=(mid(-10,gm(r,u)*2.5,10)-s.ho)*.1
+ local g=gm(r,u)
+ s.ho+=(mid(-10,g*2.5,10)-s.ho)*.1
  if s.bf%3==1 then poke(0x5f55,0x80) camera(0,-12) sky(s) camera() poke(0x5f55,0x60) end
- memcpy(0x6000,0x8000+(12-s.ho\1)*64,3904)
+ -- heat haze (f-zero) on climbs over 5%
+ -- (look arcade): the rows above the
+ -- horizon wobble 2 px
+ g=lk>1 and g>5
+ for y=0,60 do memcpy(0x6000+y*64,0x8000+(y+12-s.ho\1)*64+(g and y>34 and sin(t()+y/7)\1 or 0),64) end
  rectfill(0,61,127,127,GRASS)
  local x,dx,top,cam=0,-cu(r,b)*f,128,el(r,u)+6.5
  for i=0,90 do
@@ -285,7 +293,7 @@ local function road(s)
     -- grass bands every 4 m (dithered darker:
     -- fits every light mood), red/white curbs
     fillp(m%2<1 and 0 or 0x5a5a)
-    rectfill(0,v,127,v,GRASS|DARK<<4)
+    rectfill(0,v,127,v,0x23)
     fillp()
     rectfill(c-h,v,c+h,v,m%2<1 and kc or ONACC)
     rectfill(c-h+2,v,c+h-2,v,m%2<1 and DARK or SUB2)
@@ -436,9 +444,6 @@ ui.use{p={
    s.gf=max(s.gf-1,0)
    -- up or click y: pause
    if btnp(2) or br.key(5) then ui.open("pause",s) return end
-   -- group: the room's route wins (link joins)
-   local n=br.net
-   if s.gc and n and n[1]==2 and n[2]>0 and n[2]!=Z.rs and s.d<.05 then Z.rs=n[2] s.r=routes[Z.rs] end
    if X.update(s) then return end
    poke4(0x5f8c,s.d)
    s.et+=1/60
@@ -494,6 +499,7 @@ ui.use{p={
    camera(rnd(k)-k/2,rnd(k)-k/2)
    road(s)
    camera()
+   if X.post then X.post(s) end
    -- lens flare (out run): the road runs
    -- into a day or golden sun
    local fx=64-s.sx

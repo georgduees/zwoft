@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-22
+
+### Added
+- Heat haze above the horizon on climbs over 5 % (LOOK ARCADE).
+- Race: BOOST and TURBO leave two afterimages; the last 100 m of the last lap zoom in.
+
+### Changed
+- Token savings for the effects: folded colour constants, precomputed fade patterns, icon names from a string, menu-only messages handled in the menu cart, unused rider fields dropped.
+
 ## [1.3.0] - 2026-12-22
 
 ### Added

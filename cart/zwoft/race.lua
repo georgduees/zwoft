@@ -93,15 +93,27 @@ X={
   h=hold(s,5)
   if h then br.send(8,{9,h-1}) end
  end,
+ -- the last 100 m: the camera rushes in (a
+ -- copy of the screen, scaled up to 1.5x)
+ post=function(s)
+  local rc,k=br[8],s.r.k
+  local z=(k-s.d%k)*10
+  if lk>1 and rc and rc[1]==3 and rc[3]==rc[4] and z<1 then
+   memcpy(0xa000,0x6000,8192) poke(0x5f54,0xa0)
+   z=84+z*44 sspr(64-z/2,80-z*.62,z,z,0,0,128,128)
+   poke(0x5f54,0)
+  end
+ end,
  power=function(s,tw) return tw end,
  mode=function() return 1 end,
  -- countdown: on the start line
  hold=function() return br[8] and br[8][1]==2 end,
  -- start/finish gantry, item boxes, tacks
  road=function(s,d)
+  local rc,k=br[8],s.r.k
   -- (boxes at 1/8, 3/8, 5/8, 7/8 of a lap)
   for b in all(split"0,.125,.375,.625,.875") do
-   local z=(b*s.r.k-d%s.r.k)%s.r.k*1000
+   local z=(b*k-d%k)%k*1000
    if z<150 then
     local y,p,cx,wd=at(d,z)
     if b==0 then
@@ -131,6 +143,12 @@ X={
     -- a strip of spikes (sprite)
     sspr(64,50,16,4,cx+(l-1)*wd*.55-wd*.27,y-p*5,wd*.54,max(2,p*8))
    end
+  end
+  -- boost or turbo: two ghosts trail you
+  if lk>1 and rc and rc[1]==3 and rc[8]&33>0 then
+   pal(split"12,12,12,12,12,12,12,12,12,12,12,12,12,12,12")
+   for i=12,6,-6 do spr(32,56+s.lx,92-i,2,2) end
+   pal(split"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15")
   end
  end,
  -- place + lap (or warm-up), countdown, pull
