@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-22
+
 ### Changed
 - Races: one ENERGY bar instead of PULL and FUEL. It drains above FTP and refills below, twice as fast in the slipstream. BOOST (X with no item) costs a third of it: +25 % for 10 s. Z drinks a bottle (+25 %, two a race, one more from the feed zone); bars are gone.
 - Leading with riders on your wheel scores a help point per 30 s in a cup (with tubes and pushes at most 3).
