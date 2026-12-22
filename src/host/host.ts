@@ -515,7 +515,7 @@ export class Host {
         if (payload[0] === CritAction.START || payload[0] === CritAction.CUP) {
           this.companions.stop();
           this.itemFx = payload[1] !== 0;
-          this.crit.start(this.itemFx, payload[2] === 1, SKILLS[payload[3] ?? 1] ?? 'NORMAL', payload[0] === CritAction.CUP ? payload[4] ?? 0 : null);
+          this.crit.start(this.itemFx, payload[2] === 1, SKILLS[payload[3] ?? 1] ?? 'NORMAL', payload[0] === CritAction.CUP ? payload[4] ?? 0 : null, this.route);
         } else if (payload[0] === CritAction.USE) {
           // no item in hand: a BOOST, paid with a third of the energy bar
           const boost = !this.heldItem;
