@@ -117,3 +117,20 @@ describe('the public service survives', () => {
     await until(() => stravaGot === 3);
   });
 });
+
+describe('messages to a rider', () => {
+  it('go out together, in order, and before a close', async () => {
+    const c = await connect();
+    let chunks = 0;
+    c.s.on('data', () => { chunks++; });
+    c.s.write(frame(join('BATCH')));
+    await until(() => c.got.some((m) => m.type === MsgType.WELCOME));
+    const { conn } = api.rooms.rooms.get('BATCH')!.riders.get(1) as { conn: { send(b: Uint8Array): void; close(): void } };
+    chunks = 0;
+    for (let id = 1; id <= 100; id++) conn.send(encode({ type: MsgType.GONE, id }));
+    conn.close();
+    await until(() => c.closed);
+    expect(c.got.flatMap((m) => (m.type === MsgType.GONE ? [m.id] : []))).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
+    expect(chunks).toBeLessThan(5);
+  });
+});
