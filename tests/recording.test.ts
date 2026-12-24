@@ -65,6 +65,31 @@ describe('Recorder', () => {
     expect((await store.list())[0]?.status).toBe('recovered');
   });
 
+  it('names every ride by its own route, though the title comes after the start', () => {
+    const { rec, run } = setup();
+    run(riding, 1);
+    rec.setTitle('HARBOR FLATS');
+    run(riding, 5);
+    run({ ...riding, scene: Scene.SUMMARY }, 1);
+    expect(rec.last?.title).toBe('HARBOR FLATS');
+    run({ ...riding, scene: Scene.MENU }, 1);
+    run(riding, 1); // the next ride starts, its PROFILE message still under way
+    rec.setTitle('QUARRY HILL');
+    expect(rec.ride?.title).toBe('QUARRY HILL');
+  });
+
+  it('records nothing while the cart stands still, and saves before the page may be killed', async () => {
+    const { store, rec, run } = setup();
+    run(riding, 15);
+    run({ ...riding, asleep: true }, 600);
+    const saved = (await store.list())[0];
+    expect(saved?.samples).toHaveLength(rec.ride!.samples.length);
+    expect(saved?.samples.length).toBeLessThanOrEqual(16);
+    run(riding, 15);
+    expect(rec.ride?.samples.length).toBeLessThanOrEqual(31);
+    expect(rec.ride?.samples.at(-1)?.distanceM).toBeLessThanOrEqual(301);
+  });
+
   it('drops a ride discarded from the pause menu', async () => {
     const { store, rec, run } = setup();
     run(riding, 25);

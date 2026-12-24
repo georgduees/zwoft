@@ -31,7 +31,7 @@ declare global {
     p8_give_focus?: () => void;
     p8_update_gamepads?: () => void;
     p8_is_running?: boolean;
-    pico8_state?: { clicked_outside?: boolean };
+    pico8_state?: { clicked_outside?: boolean; is_paused?: number };
     __zwoft?: { host: Host; gpio: number[]; mockLog?: MockLog; mockClick?: MockClick; mockRadio?: MockRadio };
   }
 }
@@ -371,6 +371,8 @@ const host = new Host(gpio, bluetooth, {
   short: params.has('short'),
   onDevices: renderDevices,
   onScreenshot: screenshot,
+  // the player draws by animation frames: none in a hidden page, and its own pause button stops the cart too
+  asleep: () => document.hidden || Boolean(window.pico8_state?.is_paused),
   buttons: window.pico8_buttons,
   onControllerLocked: () => $('#zw-click-locked')?.removeAttribute('hidden'),
   onChooserClosed: refocusCart,
