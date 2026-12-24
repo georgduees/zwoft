@@ -37,13 +37,26 @@ export class Link<C extends Disconnectable> {
 
   /** First connection; rejects if it fails (no retry). */
   async start(): Promise<C> {
-    const connection = await this.open(() => this.dropped());
+    return this.connect(false);
+  }
+
+  /** One attempt. A drop before it is up makes this attempt fail; it must not start a second reconnect. */
+  private async connect(again: boolean): Promise<C> {
+    let up = false;
+    let lost = false;
+    const connection = await this.open(() => {
+      if (up) this.dropped();
+      else lost = true;
+    });
     if (this.stopped) {
       connection.disconnect();
       throw new Error('Link stopped while connecting.');
     }
+    if (lost) throw new Error('Connection lost while connecting.');
+    up = true;
+    this.attempt = 0;
     this.connection = connection;
-    this.events.up(connection, false);
+    this.events.up(connection, again);
     return connection;
   }
 
@@ -72,15 +85,7 @@ export class Link<C extends Disconnectable> {
     this.attempt++;
     this.timer = this.schedule(() => {
       if (this.stopped) return;
-      this.open(() => this.dropped()).then((connection) => {
-        if (this.stopped) {
-          connection.disconnect();
-          return;
-        }
-        this.attempt = 0;
-        this.connection = connection;
-        this.events.up(connection, true);
-      }, () => {
+      this.connect(true).catch(() => {
         if (!this.stopped) this.retry();
       });
     }, ms);

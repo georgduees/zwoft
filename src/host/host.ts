@@ -273,8 +273,10 @@ export class Host {
       const device = known.find((d) => d.id === ids[kind]);
       if (!device || this.links[kind]) return;
       this.setDevice(kind, DeviceState.CONNECTING, device.name ?? kind, device.id);
-      if (await inRange(device)) await this.connect(kind, device);
-      else if (!this.links[kind]) this.setDevice(kind, DeviceState.NONE, '');
+      const awake = await inRange(device);
+      if (this.links[kind]) return; // paired by hand meanwhile
+      if (awake) await this.connect(kind, device);
+      else this.setDevice(kind, DeviceState.NONE, '');
     }));
   }
 
@@ -307,7 +309,10 @@ export class Host {
     }
     this.stopSensor(kind);
     this.setDevice(kind, DeviceState.CONNECTING, known?.name ?? '');
-    const device = known ?? await this.choose(() => pickDevice(kind, bluetooth), (state) => this.setDevice(kind, state, ''));
+    const device = known ?? await this.choose(() => pickDevice(kind, bluetooth), (state) => {
+      // a remembered sensor may have come back (restore) behind the open chooser
+      if (!this.links[kind]) this.setDevice(kind, state, '');
+    });
     if (!device) return;
     const link = new Link<Connection>(
       (onDrop) => openSensor(kind, device, (data) => this.hub.push(kind, data, this.now()), onDrop),
@@ -325,6 +330,7 @@ export class Host {
         },
       },
     );
+    this.links[kind]?.stop();
     this.links[kind] = link;
     try {
       await link.start();

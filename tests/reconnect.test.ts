@@ -51,6 +51,30 @@ describe('Link', () => {
     await vi.advanceTimersByTimeAsync(20_000);
     expect(t.opens).toHaveLength(1);
   });
+
+  it('treats a drop during the handshake as one failed attempt, not a second reconnect loop', async () => {
+    const opens: number[] = [];
+    let dropInHandshake = true;
+    let drop: () => void = () => {};
+    const link = new Link(async (onDrop) => {
+      opens.push(Date.now());
+      drop = onDrop;
+      // as openSensor: the disconnect event fires, then the pending GATT call rejects
+      if (dropInHandshake) { onDrop(); throw new Error('GATT server disconnected'); }
+      return { disconnect: () => {} };
+    }, { up: () => {}, down: () => {} });
+    await expect(link.start()).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(opens).toHaveLength(1); // the first connection failed for good: nothing goes on behind the UI
+
+    dropInHandshake = false;
+    await link.start();
+    dropInHandshake = true;
+    drop();
+    await vi.advanceTimersByTimeAsync(RETRY_MS[0] + RETRY_MS[1] + RETRY_MS[2] + RETRY_MS[3]);
+    expect(opens).toHaveLength(2 + 4); // one loop, not one more per failure
+    link.stop();
+  });
 });
 
 describe('Host reconnects', () => {
@@ -109,6 +133,7 @@ describe('Host reconnects', () => {
 });
 
 describe('Host.restore', () => {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const store = () => {
     const data = new Map<string, string>();
     return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); }, data };
@@ -141,6 +166,26 @@ describe('Host.restore', () => {
     bluetooth.radio.drop('mock-hr');
     const host = new Host(new Array<number>(GPIO_SIZE).fill(0), bluetooth, { paired });
     await host.restore();
+    expect(host.devices.hr.state).toBe(DeviceState.NONE);
+  });
+
+  it('keeps one link when a sensor is paired by hand while the remembered one comes back', async () => {
+    const bluetooth = createMockBluetooth();
+    const paired = store();
+    paired.setItem('zwoft.paired', JSON.stringify({ hr: 'mock-hr' }));
+    const device = await bluetooth.requestDevice({ filters: [{ services: [0x180d] }] });
+    let choose: (d: BluetoothDevice) => void = () => {};
+    const host = new Host(new Array<number>(GPIO_SIZE).fill(0), {
+      getDevices: async () => [device],
+      requestDevice: () => new Promise((resolve) => { choose = resolve; }),
+    }, { paired });
+    const byHand = host.connect('hr'); // the chooser is open
+    await host.restore();
+    choose(device);
+    await byHand;
+    host.disconnect('hr');
+    await wait(RETRY_MS[0] + 200);
+    expect(device.gatt?.connected).toBe(false); // no forgotten link brings it back
     expect(host.devices.hr.state).toBe(DeviceState.NONE);
   });
 
