@@ -10,7 +10,7 @@ import {
 import { openClick, pickClick, type ClickConnection } from '../ble/zwift-click';
 import {
   cartLane,
-  C2H, CartId, CritAction, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, NetStatus, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
+  C2H, CartId, CritAction, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, H2C_STATES, HostFlag, NetStatus, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
 import { readRideState, readU16, writeSensors, writeU16, type LiveSensors } from '../bridge/live';
 import { Mailbox, decodeText, encodeText, type Sender } from '../bridge/mailbox';
@@ -180,7 +180,7 @@ export class Host {
     private readonly bluetooth: BluetoothLike | undefined,
     private readonly options: HostOptions = {},
   ) {
-    this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H);
+    this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H, H2C_STATES);
     this.group = options.group ? new GroupRide(gpio, this.raceBox, { toast: (t) => this.toast(t), now: options.now, ...options.group }) : null;
     this.companions = new Companions(gpio, this.mailbox);
     this.hud = new RaceHud(() => this.now());

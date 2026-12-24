@@ -59,6 +59,28 @@ describe('Mailbox', () => {
     expect(host.pending).toBe(1);
   });
 
+  it('replaces a waiting state by a newer one, keeps other messages and finishes one under way', () => {
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    const host = new Mailbox(gpio, PIN.H2C, PIN.C2H, new Set([8, 21]));
+    const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+    const long = (v: number) => new Array<number>(40).fill(v);
+    host.send(21, long(0));
+    host.poll(); // its first chunk is out; now the page is hidden for 10 minutes of a race
+    for (let s = 1; s <= 600; s++) {
+      host.send(8, [s & 0xff]);
+      host.send(21, long(s & 0xff));
+      if (s % 200 === 0) host.send(3, [s / 200]);
+    }
+    expect(host.pending).toBeLessThanOrEqual(8); // was 1800 frames: a minute of old news at 30 a second
+    const { atCart } = run(host, cart);
+    expect(atCart).toEqual([
+      { type: 21, payload: long(0) },
+      { type: 8, payload: [600 & 0xff] },
+      { type: 21, payload: long(600 & 0xff) },
+      { type: 3, payload: [1] }, { type: 3, payload: [2] }, { type: 3, payload: [3] },
+    ]);
+  });
+
   it('lets a newly loaded cart resync without losing later messages', () => {
     const { gpio, host, cart } = pair();
     host.send(1, [1]);
