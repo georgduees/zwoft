@@ -318,7 +318,10 @@ export class Host {
       (onDrop) => openSensor(kind, device, (data) => this.hub.push(kind, data, this.now()), onDrop),
       {
         up: (connection, again) => {
-          if (kind === 'trainer') this.control.reset();
+          if (kind === 'trainer') {
+            this.control.reset();
+            this.commanding = null;
+          }
           this.setDevice(kind, DeviceState.CONNECTED, connection.name, connection.deviceId);
           if (again) this.toast(`${kind} back`);
           else this.remember(kind, device.id);
@@ -816,10 +819,23 @@ export class Host {
 
   private driveTrainer(now: number): void {
     const trainer = this.connection('trainer') as TrainerConnection | null;
-    if (!trainer) return;
+    // one command at a time: a trainer that stops answering (5 s timeout each) must not
+    // pile up old grades and ride them out later
+    if (!trainer || this.commanding === trainer) return;
     const command = this.control.next(readRideState(this.gpio), now);
     if (!command) return;
     const sent = command.kind === 'power' ? trainer.setTargetPower(command.watts) : trainer.setGrade(command.gradePct, command.crr, command.windMps);
-    sent.catch((error: unknown) => this.options.log?.('trainer command failed', error));
+    this.commanding = trainer;
+    const done = (ok: boolean) => {
+      if (this.commanding !== trainer) return; // an answer from before a reconnect
+      this.commanding = null;
+      this.control.result(ok);
+    };
+    sent.then(() => done(true), (error: unknown) => {
+      this.options.log?.('trainer command failed', error);
+      done(false);
+    });
   }
+  /** the trainer connection that has a command unanswered */
+  private commanding: TrainerConnection | null = null;
 }
