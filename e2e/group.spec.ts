@@ -38,7 +38,11 @@ test('group ride from the GROUP tab with simulated riders around you', async ({ 
   await page.locator('#canvas').screenshot({ path: 'test-results/group-ride.png' });
 
   // finishing ends the group ride
-  await press(page, 'Enter'); // pause
+  // pause, held long: PICO-8's own menu (RESET CART) must not open over the game's
+  await page.keyboard.down('Enter');
+  await page.waitForTimeout(1000);
+  await page.keyboard.up('Enter');
+  await page.waitForTimeout(150);
   await press(page, 'ArrowDown', 2);
   await press(page, 'x');
   await expect.poll(() => pin(page, PIN.CART_ID), { timeout: 20_000 }).toBe(3);
