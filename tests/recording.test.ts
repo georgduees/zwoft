@@ -61,7 +61,9 @@ describe('Recorder', () => {
     const saved = (await store.list())[0];
     expect(saved?.status).toBe('recording');
     expect(saved?.samples.length).toBeGreaterThanOrEqual(SAVE_EVERY_S * 3);
-    expect(await recoverRides(store)).toBe(1);
+    const { recovered, rides } = await recoverRides(store);
+    expect(recovered).toBe(1);
+    expect(rides).toEqual(await store.list());
     expect((await store.list())[0]?.status).toBe('recovered');
   });
 

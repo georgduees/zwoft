@@ -144,18 +144,21 @@ export class Recorder {
   }
 }
 
-/** On page load: rides still "recording" were cut off by a crash or reload. */
-export async function recoverRides(store: RideStore): Promise<number> {
-  let n = 0;
+/** On page load: rides still "recording" were cut off by a crash or reload. Returns all rides, so the page reads them once. */
+export async function recoverRides(store: RideStore): Promise<{ recovered: number; rides: Ride[] }> {
+  let recovered = 0;
+  const rides: Ride[] = [];
   for (const ride of await store.list()) {
-    if (ride.status !== 'recording') continue;
-    if (!ride.samples.length) {
-      await store.delete(ride.id);
-      continue;
+    if (ride.status === 'recording') {
+      if (!ride.samples.length) {
+        await store.delete(ride.id);
+        continue;
+      }
+      ride.status = 'recovered';
+      await store.put(ride);
+      recovered++;
     }
-    ride.status = 'recovered';
-    await store.put(ride);
-    n++;
+    rides.push(ride);
   }
-  return n;
+  return { recovered, rides };
 }
