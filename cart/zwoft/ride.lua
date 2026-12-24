@@ -33,7 +33,7 @@ X={
     ui.load("zwoft-race.p8",n[2]..",0,"..s.gc..","..(s.ar[4] or 0)..",0")
     return true
    end
-   if n[2]!=Z.rs and s.d<.05 then Z.rs=n[2] s.r=routes[Z.rs] end
+   if n[2]!=Z.rs and s.d<.05 then Z.rs=n[2] s.r=routes[Z.rs] s.hk=nil end
   end
  end,
  -- workouts set the watts; nil when done
