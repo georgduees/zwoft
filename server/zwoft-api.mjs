@@ -44,6 +44,10 @@ export const VERSION = '0.14.0';
 /** ping interval; connections silent for 3 intervals are dropped */
 export const PING_MS = 20_000;
 const MAX_UPLOAD = 25 * 1024 * 1024;
+/** request bodies held in memory at once (rides are well under 5 MB): the host is shared */
+export const MAX_BODIES = 100 * 1024 * 1024;
+/** open room connections: 20 full rooms */
+export const MAX_CONNECTIONS = 1000;
 
 /** Reads KEY=VALUE lines (comments and blanks ignored). */
 export function readEnvFile(file) {
@@ -78,18 +82,25 @@ const json = (res, status, body, headers = {}) => {
   res.end(JSON.stringify(body));
 };
 
-function readBody(req, limit) {
+/** Reads a request body; `hold(n)` books its bytes and says whether there is room for them. */
+function readBody(req, limit, hold) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
       if (size > limit) { reject(Object.assign(new Error('too large'), { status: 413 })); req.destroy(); return; }
+      if (!hold(c.length)) { reject(Object.assign(new Error('busy, try again'), { status: 503 })); req.destroy(); return; }
       chunks.push(c);
     });
     req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
+}
+
+/** The request's URL, or null when it is none ("//" throws). */
+function requestUrl(req) {
+  return URL.canParse(req.url ?? '/', 'http://local') ? new URL(req.url ?? '/', 'http://local') : null;
 }
 
 /** Only return to pages of Zwoft itself. */
@@ -220,24 +231,35 @@ const tokens = (t) => ({
 });
 
 export function createServer(config = loadConfig()) {
-  config = { siteUrl: 'https://zwoft.startlist.eu/', ...config };
+  config = { siteUrl: 'https://zwoft.startlist.eu/', maxBodies: MAX_BODIES, ...config };
   const configured = Boolean(config.clientId && config.clientSecret);
 
   async function strava(pathname, init) {
-    const response = await fetch(`${config.stravaBase}${pathname}`, init);
+    // an answer that never comes must not hold the ride in memory for long
+    const response = await fetch(`${config.stravaBase}${pathname}`, { ...init, signal: AbortSignal.timeout(60_000) });
     const text = await response.text();
     let body;
     try { body = JSON.parse(text); } catch { body = { message: text.slice(0, 200) }; }
     return { status: response.status, body };
   }
 
+  /** bytes of request bodies in memory, over all requests */
+  let bodies = 0;
   const results = resultStore(config.resultsFile);
   const rooms = new Rooms({ schedule: scheduleReader(config.eventsFile), onResult: (r) => results.add(r) });
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://local');
+    const url = requestUrl(req);
+    if (!url) { json(res, 400, { error: 'bad request' }); return; }
     const origin = req.headers.origin;
     const cors = origin && config.allowedOrigins.includes(origin)
       ? { 'access-control-allow-origin': origin, vary: 'Origin' } : {};
+    let held = 0;
+    const hold = (n) => {
+      if (bodies + n > config.maxBodies) return false;
+      bodies += n;
+      held += n;
+      return true;
+    };
     try {
       if (req.method === 'OPTIONS') {
         res.writeHead(204, { ...cors, 'access-control-allow-methods': 'GET,POST', 'access-control-allow-headers': 'authorization,content-type', 'access-control-max-age': '600' });
@@ -326,7 +348,7 @@ export function createServer(config = loadConfig()) {
         return;
       }
       if (req.method === 'POST' && url.pathname === '/strava/refresh') {
-        const body = JSON.parse((await readBody(req, 4096)).toString() || '{}');
+        const body = JSON.parse((await readBody(req, 4096, hold)).toString() || '{}');
         if (!body.refresh_token) { json(res, 400, { error: 'refresh_token missing' }, cors); return; }
         const r = await strava('/oauth/token', {
           method: 'POST', headers: { 'content-type': 'application/json' },
@@ -341,7 +363,7 @@ export function createServer(config = loadConfig()) {
         return;
       }
       if (req.method === 'POST' && url.pathname === '/strava/upload') {
-        const data = await readBody(req, MAX_UPLOAD);
+        const data = await readBody(req, MAX_UPLOAD, hold);
         const type = url.searchParams.get('type') === 'tcx' ? 'tcx' : 'fit';
         const form = new FormData();
         form.set('file', new Blob([data]), `ride.${type}`);
@@ -364,16 +386,24 @@ export function createServer(config = loadConfig()) {
       }
       json(res, 404, { error: 'not found' }, cors);
     } catch (error) {
+      if (res.headersSent) { res.destroy(); console.error(error); return; }
       json(res, error.status ?? 500, { error: error.status ? error.message : 'server error' }, cors);
       if (!error.status) console.error(error);
+    } finally {
+      bodies -= held;
     }
   });
 
   server.on('upgrade', (req, socket) => {
+    // node hands the socket over without a listener: a reset would end the process
+    socket.on('error', () => socket.destroy());
     const origin = req.headers.origin;
-    const path = new URL(req.url ?? '/', 'http://local').pathname;
-    if (path !== '/rooms/ws' || (origin && !config.allowedOrigins.includes(origin))) {
+    if (requestUrl(req)?.pathname !== '/rooms/ws' || (origin && !config.allowedOrigins.includes(origin))) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      return;
+    }
+    if (conns.size >= MAX_CONNECTIONS) {
+      socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
       return;
     }
     const conn = acceptWebSocket(req, socket);
