@@ -1,16 +1,9 @@
 // A dropped connection in a race room (mock mode: the in-page room server): the page
 // reconnects by itself and gets its seat back, still racing.
 import { expect, test, type Page } from '@playwright/test';
+import { press } from './keys';
 
 const pin = (page: Page, index: number) => page.evaluate((i) => window.pico8_gpio[i] ?? 0, index);
-const press = async (page: Page, key: string, times = 1) => {
-  for (let i = 0; i < times; i++) {
-    await page.keyboard.down(key);
-    await page.waitForTimeout(120);
-    await page.keyboard.up(key);
-    await page.waitForTimeout(150);
-  }
-};
 const client = (page: Page) => page.evaluate(() => {
   const c = window.__zwoft!.host.group!.client;
   return { id: c.id, status: c.status, phase: c.race?.[0] ?? 0, place: c.race?.[4] ?? 0, peers: c.peers.size };

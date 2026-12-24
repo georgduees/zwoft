@@ -1,16 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { press } from './keys';
 
 const pin = (page: Page, index: number) => page.evaluate((i) => window.pico8_gpio[i] ?? 0, index);
 const u16 = async (page: Page, index: number) => (await pin(page, index)) | ((await pin(page, index + 1)) << 8);
-const press = async (page: Page, key: string, times = 1) => {
-  for (let i = 0; i < times; i++) {
-    // hold long enough to span several cart frames even under load
-    await page.keyboard.down(key);
-    await page.waitForTimeout(120);
-    await page.keyboard.up(key);
-    await page.waitForTimeout(150);
-  }
-};
 
 test('page carries OpenGraph metadata', async ({ page }) => {
   await page.goto('./');
