@@ -56,5 +56,8 @@ describe('ride links', () => {
     const idat = tiny.indexOf('IDAT');
     const raw = zlib.inflateSync(tiny.subarray(idat + 4, tiny.length - 16));
     expect([...raw]).toEqual([0, 255, 0, 77]);
+    // a row like the one above is sent as "the same" (filter 2)
+    const two = encodePng(1, 2, new Uint8Array([255, 0, 77, 255, 0, 77]));
+    expect([...zlib.inflateSync(two.subarray(two.indexOf('IDAT') + 4, two.length - 16))]).toEqual([0, 255, 0, 77, 2, 0, 0, 0]);
   });
 });

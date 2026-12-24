@@ -25,10 +25,16 @@ function chunk(type, data) {
 
 /** PNG bytes of `rgb` (width × height × 3 bytes, row by row). */
 export function encodePng(width, height, rgb) {
-  const raw = Buffer.alloc((width * 3 + 1) * height);
+  const row = width * 3;
+  const pixels = Buffer.from(rgb.buffer, rgb.byteOffset, row * height);
+  const raw = Buffer.alloc((row + 1) * height);
   for (let y = 0; y < height; y++) {
-    raw[y * (width * 3 + 1)] = 0;
-    Buffer.from(rgb.buffer, rgb.byteOffset + y * width * 3, width * 3).copy(raw, y * (width * 3 + 1) + 1);
+    const from = y * row;
+    const to = y * (row + 1) + 1;
+    // a row like the one above is all zeros with filter 2 (Up): most rows here are, and pack fast
+    const same = y > 0 && Buffer.compare(pixels.subarray(from - row, from), pixels.subarray(from, from + row)) === 0;
+    raw[to - 1] = same ? 2 : 0;
+    if (!same) pixels.copy(raw, to, from, from + row);
   }
   const head = Buffer.alloc(13);
   head.writeUInt32BE(width, 0);
@@ -38,7 +44,7 @@ export function encodePng(width, height, rgb) {
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', head),
-    chunk('IDAT', zlib.deflateSync(raw, { level: 9 })),
+    chunk('IDAT', zlib.deflateSync(raw, { level: 6 })),
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
@@ -62,17 +68,21 @@ export function paintPng(gw, gh, px, draw) {
     }
   };
   draw(fill);
+  // every grid row becomes `px` equal picture rows: scale it once, copy the rest
   const w = gw * px;
-  const big = new Uint8Array(w * gh * px * 3);
-  for (let y = 0; y < gh * px; y++) {
-    const gy = Math.floor(y / px);
-    for (let x = 0; x < w; x++) {
-      const s = (gy * gw + Math.floor(x / px)) * 3;
-      const d = (y * w + x) * 3;
-      big[d] = grid[s];
-      big[d + 1] = grid[s + 1];
-      big[d + 2] = grid[s + 2];
+  const row = w * 3;
+  const big = new Uint8Array(row * gh * px);
+  for (let gy = 0; gy < gh; gy++) {
+    const at = gy * px * row;
+    for (let x = 0, d = at; x < gw; x++) {
+      const s = (gy * gw + x) * 3;
+      for (let k = 0; k < px; k++, d += 3) {
+        big[d] = grid[s];
+        big[d + 1] = grid[s + 1];
+        big[d + 2] = grid[s + 2];
+      }
     }
+    for (let k = 1; k < px; k++) big.copyWithin(at + k * row, at, at + row);
   }
   return encodePng(w, gh * px, big);
 }
