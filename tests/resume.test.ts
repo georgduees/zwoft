@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { CRIT, Phase } from '../server/crit.mjs';
+import { CRIT, Item, Phase } from '../server/crit.mjs';
 import { CRIT_ROUTE } from '../server/crit-bots.mjs';
 import { MsgType, decode, encode, type NetMessage, type RiderState } from '../server/protocol.mjs';
 import { AWAY_S, Rooms, SILENT_MS } from '../server/rooms.mjs';
@@ -204,5 +204,59 @@ describe('a connection that dies without a close', () => {
     expect(transports).toHaveLength(2);
     expect(joins[1]).toMatchObject({ resume: true });
     client.leave();
+  });
+});
+
+describe('what a rider missed while the connection was gone', () => {
+  it('the race state comes again on RESUME: an item, a flat, the tacks', () => {
+    const r = racing();
+    r.ben.close();
+    r.run(1, false);
+    const ben = r.race().riders.get(r.benId)!;
+    ben.item = Item.SHIELD;
+    r.run(1, false); // this change went nowhere
+    r.ben = r.join('BEN', true);
+    r.m.ben = ben.m + 1;
+    r.run(0.4);
+    expect(r.ben.of(MsgType.RACE)[0]!.race.slice(0, 7)).toEqual([Phase.RACE, 0, 1, 2, expect.any(Number), 8, Item.SHIELD]);
+    expect(r.ben.of(MsgType.REPAIR)).toHaveLength(1);
+    expect(r.ben.of(MsgType.TACKS)).toHaveLength(1);
+  });
+
+  it('a rider who finished keeps place and seat until the race ends', () => {
+    const r = racing();
+    r.race().riders.get(1)!.m = 100;
+    r.m.ben = 3300;
+    r.run(0.4);
+    expect(r.race().riders.get(r.benId)!.finished).not.toBeNull();
+    r.ben.close();
+    r.run(5, false);
+    r.ben = r.join('BEN', true);
+    expect(r.ben.of(MsgType.WELCOME)[0]!.id).toBe(r.benId);
+    r.m.anna = 3300;
+    r.run(0.4);
+    expect(r.ben.of(MsgType.RESULT)[0]!.ids.slice(0, 2)).toEqual([r.benId, 1]);
+  });
+
+  it('a connection that hangs over the start does not win the race with the warm-up distance', () => {
+    let now = 0;
+    const rooms = new Rooms({ now: () => now });
+    const [anna, ben] = ['ANNA', 'BEN'].map((name) => {
+      const c = new FakeConn();
+      rooms.attach(c);
+      c.say({ type: MsgType.JOIN, code: 'RSUME', route: CRIT_ROUTE, jersey: 0, public: false, name });
+      return c;
+    });
+    const race = () => rooms.rooms.get('RSUME')!.crit!.race;
+    while (race().phase !== Phase.RACE) {
+      now += 200;
+      anna!.say({ type: MsgType.STATE, state: state(0) });
+      // Ben rode 5 km in the warm-up; nothing comes from him from a second before the line-up on
+      if (now < (CRIT.warmupS - 1) * 1000) ben!.say({ type: MsgType.STATE, state: state(5000) });
+      rooms.tick();
+    }
+    now += 200;
+    rooms.tick();
+    expect(race().riders.get(2)).toMatchObject({ m: 0, finished: null });
   });
 });

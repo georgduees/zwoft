@@ -163,7 +163,9 @@ function resultStore(file) {
     all: () => list,
     get: (key) => list.find((r) => r.key === key) ?? null,
     add(record) {
-      list = [...list.filter((r) => r.key !== record.key), record].slice(-MAX_RESULTS);
+      // a start has one race: a room opened again later (by its link) does not replace the result
+      if (list.some((r) => r.key === record.key)) return;
+      list = [...list, record].slice(-MAX_RESULTS);
       if (!file) return;
       try {
         fs.mkdirSync(path.dirname(file), { recursive: true });

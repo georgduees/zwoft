@@ -28,6 +28,10 @@ export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const NEAR_M = 300;
 export const FAR_EVERY_MS = 1000;
 export const MAX_WATCHERS = 100;
+/** race bots have ids from here on, people below */
+const BOT_ID0 = 200;
+/** who a seat belongs to: the same name and jersey */
+const seatName = (r) => `${r.name}/${r.jersey}`;
 /** rooms at once: every race room costs the host CPU (bots, referee) */
 export const MAX_ROOMS = 300;
 
@@ -87,7 +91,7 @@ export class Rooms {
       return;
     }
     this.leave(rider);
-    if (msg.resume && this.resume(rider, msg)) return;
+    if (this.resume(rider, msg)) return;
     if (msg.watch) {
       this.watch(rider, msg.code);
       return;
@@ -101,7 +105,7 @@ export class Rooms {
     if (!room) {
       const schedule = this.schedule();
       const ev = schedule ? findEvent(schedule, msg.code, this.now()) : null;
-      room = { code: msg.code, route: msg.route, public: msg.public, created: this.now(), riders: new Map(), watchers: new Set(), crit: null, event: null, cup: null };
+      room = { code: msg.code, route: msg.route, public: msg.public, created: this.now(), riders: new Map(), watchers: new Set(), crit: null, event: null, cup: null, seats: new Map(), trackAt: -Infinity, cupAt: -Infinity };
       if (ev) {
         room.route = ev.event.route;
         room.public = true;
@@ -130,8 +134,7 @@ export class Rooms {
       if (!room.riders.size) this.rooms.delete(room.code);
       return;
     }
-    let id = 1;
-    while (room.riders.has(id)) id++;
+    const id = this.seat(room, msg);
     Object.assign(rider, { room, id, jersey: msg.jersey, name: msg.name, state: null, lastFar: new Map() });
     rider.conn.send(encode({ type: MsgType.WELCOME, id, route: room.route, code: room.code }));
     const hello = encode({ type: MsgType.PEER, id, jersey: rider.jersey, name: rider.name });
@@ -151,6 +154,19 @@ export class Rooms {
         rider.conn.send(encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b) }));
       }
     }
+  }
+
+  /** An id for a newcomer. Points go by id: nobody gets the id of who finished the race under way and
+   * left, nor (in a cup) of anybody who rode in it, but who comes back gets the own one again. */
+  seat(room, msg) {
+    const taken = (id) => room.riders.has(id) || room.crit?.race.riders.has(id);
+    const who = seatName(msg);
+    for (const [id, name] of room.seats) if (name === who && !taken(id)) return id;
+    let id = 1;
+    while (taken(id) || room.seats.has(id)) id++;
+    if (id >= BOT_ID0) for (id = 1; taken(id);) id++; // a cup with 200 visitors: ids are used again
+    if (room.cup) room.seats.set(id, who);
+    return id;
   }
 
   /** A spectator: the room's riders, bots and race, without being one. */
@@ -231,7 +247,12 @@ export class Rooms {
     if (result) {
       if (room.cup) this.cupScore(room, result);
       this.broadcast(room, encode({ type: MsgType.RESULT, ids: result }));
-      if (room.event) this.onResult(eventResult(room, race));
+      if (room.event) this.eventOver(room);
+    }
+    // the line-up: a connection that hangs over the start must not begin the race with the
+    // warm-up's distance (often beyond the finish)
+    if (race.phase === Phase.COUNTDOWN && events.some((e) => e.kind === 'phase')) {
+      for (const r of humans) if (r.state) r.state = { ...r.state, distanceM: 0 };
     }
     // a cup between races: result, standings, then the next track
     if (room.cup && c.cupT !== undefined) {
@@ -268,10 +289,17 @@ export class Rooms {
 
   /** A race core for the room's track: once for events and cups, else on a loop. */
   critCore(room, ev, real) {
-    const core = new CritCore({ seed: this.now() & 0xffff, track: room.route, once: !!ev || !!room.cup, botId0: 200, strength: ev?.pen ? PEN_STRENGTH[ev.pen] ?? 1 : 1 });
+    const core = new CritCore({ seed: this.now() & 0xffff, track: room.route, once: !!ev || !!room.cup, botId0: BOT_ID0, strength: ev?.pen ? PEN_STRENGTH[ev.pen] ?? 1 : 1 });
     // a flat is fixed by pedalling on the spot: cadence (or power) from the riders' states
     core.pedaling = (id) => { const h = room.riders.get(id); return !h || (h.state?.cadenceRpm ?? 0) >= 20 || (h.state?.powerW ?? 0) > 20; };
     return Object.assign(core, { last: this.now(), real });
+  }
+
+  /** An event race ended: its result, if any person finished it or rode to its end. */
+  eventOver(room) {
+    const { race } = room.crit;
+    const ids = race.phase === Phase.RACE ? race.order().filter((id) => race.riders.get(id).racing) : race.result;
+    if (ids.some((id) => race.riders.get(id) && !race.riders.get(id).bot)) this.onResult(eventResult(room, race, ids));
   }
 
   /** A cup race ended: points to everybody (before the RESULT). */
@@ -288,7 +316,10 @@ export class Rooms {
     if (room.cup.over) {
       this.broadcast(room, encode({ type: MsgType.TRACK, route: 0 }));
       room.cup = new Cup();
+      room.cupAt = this.now();
+      room.seats = new Map([...room.riders.values()].map((r) => [r.id, seatName(r)]));
     }
+    room.trackAt = this.now();
     room.route = room.cup.track;
     // the old field goes; the new race fills its own on the next tick
     for (const b of old.bots.list) this.broadcast(room, encode({ type: MsgType.GONE, id: b.id }));
@@ -319,14 +350,19 @@ export class Rooms {
     for (const w of rider.room.watchers) w.conn.send(bytes);
   }
 
-  /** A connection closed. On a group ride, or in a race they are still racing in, the rider
-   * stays AWAY_S as if still riding (at the last speed, nobody sees them go) and can resume;
-   * otherwise (warm-up, result, spectators) they leave. */
+  /** Whether a rider whose connection dropped keeps the seat: on a group ride, in a race they
+   * race in (until it ends), and in a cup, between its races too (the points are worth it). */
+  keeps(room, id) {
+    if (!room.crit || room.cup) return true;
+    const { race } = room.crit;
+    return race.phase === Phase.RACE && !!race.riders.get(id)?.racing;
+  }
+
+  /** A connection closed. Who keeps the seat stays AWAY_S as if still riding (at the last speed,
+   * nobody sees them go) and can resume; the others (warm-up, result, spectators) leave. */
   drop(rider) {
     const room = rider.room;
-    const r = room?.crit?.race.riders.get(rider.id);
-    const racing = !!r && room.crit.race.phase === Phase.RACE && r.racing && r.finished === null;
-    if (!room || rider.watch || (room.crit && !racing)) {
+    if (!room || rider.watch || !this.keeps(room, rider.id)) {
       this.leave(rider);
       return;
     }
@@ -334,19 +370,25 @@ export class Rooms {
     rider.conn = OFFLINE;
   }
 
-  /** A page reconnecting (JOIN RESUME): its seat back if it is still away in that room. */
+  /** A page reconnecting (JOIN RESUME): its seat back if it is still away in that room. A reloaded page
+   * (no RESUME) starts anew, but between a cup's races it takes its seat (the points) too. */
   resume(rider, msg) {
     const room = this.rooms.get(msg.code);
     // away, or silent: the server may not have noticed the drop yet (the page notices first)
     const now = this.now();
-    const old = room && [...room.riders.values()].find((o) => (o.away || now - (o.seen ?? 0) > 1000) && o.name === msg.name && o.jersey === msg.jersey);
-    if (!old) return false;
+    const old = room && [...room.riders.values()].find((o) => (o.away || (msg.resume && now - (o.seen ?? 0) > 1000)) && o.name === msg.name && o.jersey === msg.jersey);
+    if (!old || msg.watch) return false;
+    const race = room.crit?.race;
+    if (!msg.resume && !(room.cup && !(race.phase === Phase.RACE && race.riders.get(old.id)?.racing))) return false;
     // the old connection is done: its late close must not touch the seat
     old.room = null;
     old.conn.close();
     Object.assign(rider, { room, id: old.id, jersey: old.jersey, name: old.name, state: old.state, lastFar: old.lastFar, away: null });
     room.riders.set(rider.id, rider);
     rider.conn.send(encode({ type: MsgType.WELCOME, id: rider.id, route: room.route, code: room.code }));
+    // the cup went on (or ended) meanwhile
+    if (room.cupAt >= old.seen) rider.conn.send(encode({ type: MsgType.TRACK, route: 0 }));
+    else if (room.trackAt >= old.seen) rider.conn.send(encode({ type: MsgType.TRACK, route: room.route }));
     for (const other of room.riders.values()) {
       if (other === rider) continue;
       rider.conn.send(encode({ type: MsgType.PEER, id: other.id, jersey: other.jersey, name: other.name }));
@@ -354,8 +396,10 @@ export class Rooms {
     }
     const c = room.crit;
     if (c) {
+      // what changed meanwhile went nowhere: send the whole race state again
+      c.sent.delete(rider.id);
       rider.conn.send(encode({ type: MsgType.RULES, real: c.real, cup: !!room.cup }));
-      if (c.race.tacks.length) rider.conn.send(encode({ type: MsgType.TACKS, at: c.race.tacks }));
+      rider.conn.send(encode({ type: MsgType.TACKS, at: c.race.tacks }));
       for (const b of c.bots.list) {
         rider.conn.send(encode({ type: MsgType.PEER, id: b.id, jersey: b.jersey, name: b.name }));
         rider.conn.send(encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b) }));
@@ -380,17 +424,21 @@ export class Rooms {
     return best;
   }
 
-  /** Away riders ride on at their last speed; after AWAY_S (or once their race is over) they leave. */
+  /** Away riders ride on at their last speed (in a cup between races they stand); after AWAY_S, or
+   * when they no longer keep the seat, they leave. */
   stepAway(room, dt, now) {
     for (const r of [...room.riders.values()]) {
       // a silent connection is dead (no close from the network): close it, the rider is dropped
       if (!r.away && r.state && now - (r.seen ?? now) > SILENT_MS) r.conn.close();
       if (!r.away) continue;
-      const racer = room.crit?.race.riders.get(r.id);
-      const raceOver = room.crit && (!racer || racer.finished !== null || room.crit.race.phase !== Phase.RACE);
-      if (now - r.away.since > AWAY_S * 1000 || raceOver) {
+      if (now - r.away.since > AWAY_S * 1000 || !this.keeps(room, r.id)) {
         this.leave(r);
         continue;
+      }
+      const racer = room.crit?.race.riders.get(r.id);
+      if (room.crit && (room.crit.race.phase !== Phase.RACE || !racer?.racing || racer.finished !== null)) {
+        r.away.v = 0;
+        if (r.state) r.state = { ...r.state, speedKmh: 0, powerW: 0, flags: laneFlags(laneOfFlags(r.state.flags)) };
       }
       if (r.state) this.relay(r, { ...r.state, distanceM: r.state.distanceM + r.away.v * dt });
     }
@@ -407,6 +455,8 @@ export class Rooms {
     }
     room.riders.delete(rider.id);
     room.crit?.leave(rider.id);
+    // the last one leaves an event race: who finished it before still gets the result
+    if (room.event && !room.riders.size && room.crit?.race.phase === Phase.RACE) this.eventOver(room);
     const gone = encode({ type: MsgType.GONE, id: rider.id });
     for (const other of room.riders.values()) {
       other.conn.send(gone);
@@ -439,11 +489,11 @@ export class Rooms {
 }
 
 /** What an event race leaves behind: who, in which order, how fast. */
-function eventResult(room, race) {
+function eventResult(room, race, ids) {
   const e = room.event;
   return {
     key: resultKey(e.id, e.start, e.pen), id: e.id, name: e.name, pen: e.pen, route: room.route, start: e.start, fair: e.fair,
-    riders: race.result.map((id, i) => {
+    riders: ids.map((id, i) => {
       const r = race.riders.get(id);
       return {
         place: i + 1, name: r?.name ?? '?', bot: !!r?.bot,
