@@ -78,6 +78,15 @@ const CHANNEL_NAMES: Record<number, string> = {
 
 const valueOf = (event: Event): DataView => (event.target as BluetoothRemoteGATTCharacteristic).value as DataView;
 
+/** FTMS result: another app took the control of the trainer */
+const NOT_PERMITTED = 5;
+
+class FtmsRejected extends Error {
+  constructor(command: number, readonly result: number) {
+    super(`FTMS command ${command} rejected (result ${result}).`);
+  }
+}
+
 /** Serialises FTMS control point writes and waits for each response (0x80 opcode result). */
 function controlPoint(characteristic: BluetoothRemoteGATTCharacteristic, source: string) {
   let queue: Promise<unknown> = Promise.resolve();
@@ -94,7 +103,7 @@ function controlPoint(characteristic: BluetoothRemoteGATTCharacteristic, source:
           }
           if (value.byteLength < 3 || value.getUint8(0) !== 0x80 || value.getUint8(1) !== bytes[0]) return;
           if (value.getUint8(2) === 1) resolve();
-          else reject(new Error(`FTMS command ${bytes[0]} rejected (result ${value.getUint8(2)}).`));
+          else reject(new FtmsRejected(bytes[0] ?? 0, value.getUint8(2)));
         };
         characteristic.addEventListener('characteristicvaluechanged', listener);
         timer = setTimeout(() => reject(new Error(`FTMS command ${bytes[0]} timed out.`)), 5000);
@@ -186,12 +195,23 @@ export async function openSensor(
       const send = controlPoint(cp, base.name);
       await send(requestControl());
       await send(startOrResume());
+      // control lost to another app (or a trainer restart): take it back once and repeat
+      const command = async (bytes: Uint8Array) => {
+        try {
+          await send(bytes);
+        } catch (error) {
+          if (!(error instanceof FtmsRejected) || error.result !== NOT_PERMITTED) throw error;
+          await send(requestControl());
+          await send(startOrResume());
+          await send(bytes);
+        }
+      };
       const trainer: TrainerConnection = {
         ...base,
         kind: 'trainer',
         capabilities,
-        setTargetPower: (watts) => send(setTargetPower(watts)),
-        setGrade: (gradePct, crr = 0.004, windMps = 0, cw = 0.51) => send(setSimulation({ gradePct, crr, windMps, cw })),
+        setTargetPower: (watts) => command(setTargetPower(watts)),
+        setGrade: (gradePct, crr = 0.004, windMps = 0, cw = 0.51) => command(setSimulation({ gradePct, crr, windMps, cw })),
       };
       return trainer;
     }
