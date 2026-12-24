@@ -76,9 +76,25 @@ export function stepSpeed(v, powerW, gradePct, draft, dtS, body = REF_BODY) {
 // --- slipstream (mirrors src/physics/draft.ts) ---
 export const DRAFT_CAP = 0.36;
 export function draftFactor(gaps, weights) {
-  const shares = gaps.map((g, i) => (g > 0 && g <= 15 ? 0.25 * Math.exp(-Math.max(g - 0.5, 0) / 6) * (weights?.[i] ?? 1) : 0))
-    .filter((d) => d > 0).sort((a, b) => b - a);
-  return shares.length ? Math.min(shares[0] + 0.04 * (shares.length - 1), DRAFT_CAP) : 0;
+  let best = 0;
+  let n = 0;
+  for (let i = 0; i < gaps.length; i++) {
+    const g = gaps[i];
+    if (!(g > 0 && g <= 15)) continue;
+    const share = 0.25 * Math.exp(-Math.max(g - 0.5, 0) / 6) * (weights?.[i] ?? 1);
+    if (!(share > 0)) continue;
+    n++;
+    if (share > best) best = share;
+  }
+  return n ? Math.min(best + 0.04 * (n - 1), DRAFT_CAP) : 0;
+}
+
+/** Metres to the nearest rider ahead of bot `b` (Infinity: nobody). */
+function gapAhead(b, list, humans) {
+  let best = Infinity;
+  for (const o of list) if (o.m - b.m > 0 && o.m - b.m < best) best = o.m - b.m;
+  for (const m of humans) if (m - b.m > 0 && m - b.m < best) best = m - b.m;
+  return best;
 }
 
 /** What an effect does to game speed (power factor) and the trainer (% grade). */
@@ -212,7 +228,11 @@ export class CritBots {
     this.t += dtS;
     const lead = humans.length ? humans.reduce((a, b) => a + b, 0) / humans.length : 0;
     const [r0, r1] = this.skill.react;
-    for (const [i, b] of this.list.entries()) {
+    const riders = this.list.map((b) => race.riders.get(b.id));
+    const gaps = [];
+    const weights = [];
+    for (let i = 0; i < this.list.length; i++) {
+      const b = this.list[i];
       if (race.phase === Phase.COUNTDOWN) {
         // on the grid behind the line, standing; each reacts to GO in its own time
         Object.assign(b, { m: -2 - (i % 4) * 2 - Math.floor(i / 4) * 3, v: 0, powerW: 0, w: b.wPrimeJ, cracked: false, attackUntil: 0 });
@@ -228,10 +248,15 @@ export class CritBots {
         b.powerW = b.ftpW * 0.65 * (1 + Math.max(-0.3, Math.min(0.3, (lead - b.m) / 100))) * wave;
       }
       const fx = race.fxOf(b.id);
-      const others = this.list.filter((o) => o !== b);
-      const gaps = [...others.map((o) => o.m - b.m), ...humans.map((m) => m - b.m)];
-      const lane = race.riders.get(b.id)?.lane;
-      const weights = [...others.map((o) => laneWeight(race.riders.get(o.id)?.lane, lane)), ...humans.map((_, i) => laneWeight(humanLanes[i], lane))];
+      const lane = riders[i]?.lane;
+      gaps.length = weights.length = 0;
+      // only who is close enough ahead for a slipstream (draftFactor)
+      const near = (m, theirs) => {
+        const g = m - b.m;
+        if (g > 0 && g <= 15) { gaps.push(g); weights.push(laneWeight(theirs, lane)); }
+      };
+      for (let k = 0; k < this.list.length; k++) near(this.list[k].m, riders[k]?.lane);
+      for (let k = 0; k < humans.length; k++) near(humans[k], humanLanes[k]);
       const draft = fx & Fx.DRAFT ? DRAFT_CAP : draftFactor(gaps, weights);
       if (race.phase === Phase.RACE) this.steer(b, dtS, humans, humanLanes);
       // a flat: stand and fix it (pedalling is counted by the referee), pump on the beat of the skill
@@ -315,8 +340,8 @@ export class CritBots {
     if (prime === 'sprint' && (b.type === 'sprinter' || b.type === 'puncheur')) p *= 1 + (BOT_TYPES[b.type].sprint - 1) * 0.6;
     else if (prime === 'climb' && b.type === 'climber') p *= 1.2;
     // the bunch: the nearest rider ahead
-    const ahead = [...this.list.filter((o) => o !== b).map((o) => o.m), ...humans].map((m) => m - b.m).filter((g) => g > 0).sort((x, y) => x - y)[0];
-    if (!attacking && !sprinting && ahead !== undefined) {
+    const ahead = gapAhead(b, this.list, humans);
+    if (!attacking && !sprinting) {
       if (ahead > WHEEL_M && ahead < CHASE_M && fresh > 0.25) p *= 1 + Math.min(0.2, ahead / 80); // close the gap
       else if (ahead <= WHEEL_M) p *= b.attack === 'long' || b.type === 'diesel' ? 0.97 : 0.88; // sit in (rouleur and diesel like to pull)
     }
@@ -338,7 +363,6 @@ export class CritBots {
     const race = this.race;
     const events = [];
     if (race.phase !== Phase.RACE) return events;
-    const all = () => [...humans, ...this.list.map((o) => o.m)];
     for (const b of this.list) {
       const item = race.riders.get(b.id)?.item ?? Item.NONE;
       // a spare tube for somebody with a flat: sometimes, and more often on the lower levels (good sports)
@@ -348,7 +372,7 @@ export class CritBots {
       }
       if (item === Item.NONE) {
         b.useAt = null;
-        this.useBoost(b, all());
+        this.useBoost(b, humans);
         continue;
       }
       if (b.useAt === null) {
@@ -359,8 +383,9 @@ export class CritBots {
       if (this.t < b.useAt) continue;
       const fx = race.fxOf(b.id);
       const left = race.laps * race.lapM - b.m;
-      const ahead = all().map((m) => m - b.m).filter((g) => g > 0).sort((x, y) => x - y)[0] ?? Infinity;
-      const behind = all().some((m) => b.m - m > 3 && b.m - m < 25);
+      const ahead = gapAhead(b, this.list, humans);
+      const close = (m) => b.m - m > 3 && b.m - m < 25;
+      const behind = humans.some(close) || this.list.some((o) => close(o.m));
       const leading = race.placeOf(b.id) === 1;
       const grade = gradeAt(race.track, b.m);
       const t = BOT_TYPES[b.type];
@@ -387,12 +412,12 @@ export class CritBots {
   }
 
   /** BOOST from the banked pull: in the final, to bridge a gap, or when the bank is full. */
-  useBoost(b, all) {
+  useBoost(b, humans) {
     const race = this.race;
     const { pct } = race.pullOf(b.id);
     if (pct * CRIT.pull.capJ / 100 < CRIT.pull.minJ) return;
     const left = race.laps * race.lapM - b.m;
-    const ahead = all.map((m) => m - b.m).filter((g) => g > 0).sort((x, y) => x - y)[0] ?? Infinity;
+    const ahead = gapAhead(b, this.list, humans);
     const clever = this.random() < this.skill.tactic;
     const go = clever
       ? left < BOT_TYPES[b.type].sprintM + 100 || (pct >= 95 && ahead > 5 && ahead < 40)

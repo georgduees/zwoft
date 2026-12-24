@@ -149,6 +149,24 @@ describe('CRIT referee', () => {
   });
 });
 
+describe('CRIT places', () => {
+  it('placeOf counts what order() sorts, ties too', () => {
+    const random = rng(3);
+    for (let k = 0; k < 200; k++) {
+      const race = new CritRace();
+      for (let id = 1; id <= 9; id++) {
+        race.join(id);
+        const r = race.riders.get(id)!;
+        r.m = Math.floor(random() * 4);
+        r.racing = random() < 0.8;
+        r.finished = random() < 0.4 ? Math.floor(random() * 3) : null;
+      }
+      expect([...race.riders.keys()].map((id) => race.placeOf(id))).toEqual([...race.riders.keys()].map((id) => race.order().indexOf(id) + 1));
+    }
+    expect(new CritRace().placeOf(1)).toBe(0);
+  });
+});
+
 describe('CRIT race end', () => {
   it('waits for the people: 45 s after the first person, at most 3 min after the first bot', () => {
     const { race, step } = racing();

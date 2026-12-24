@@ -72,6 +72,17 @@ export function rng(seed) {
   };
 }
 
+/** order(): who races before who warms up, finishers by time, then by distance */
+function byRank(a, b) {
+  if (a.racing !== b.racing) return a.racing ? -1 : 1;
+  if (a.finished !== null || b.finished !== null) {
+    if (a.finished === null) return 1;
+    if (b.finished === null) return -1;
+    return a.finished - b.finished;
+  }
+  return b.m - a.m;
+}
+
 export class CritRace {
   /** `once`: an event race, which stays in its result instead of starting again. */
   /** `track`: the cart route number of a crit track; laps and lap length come from it unless given. */
@@ -139,19 +150,21 @@ export class CritRace {
 
   /** Race order: finishers by time, then by distance; warm-up riders last. */
   order() {
-    return [...this.riders.values()].sort((a, b) => {
-      if (a.racing !== b.racing) return a.racing ? -1 : 1;
-      if (a.finished !== null || b.finished !== null) {
-        if (a.finished === null) return 1;
-        if (b.finished === null) return -1;
-        return a.finished - b.finished;
-      }
-      return b.m - a.m;
-    }).map((r) => r.id);
+    return [...this.riders.values()].sort(byRank).map((r) => r.id);
   }
 
+  /** The place in order() (1-based, 0: not here), counted without sorting. */
   placeOf(id) {
-    return this.order().indexOf(id) + 1;
+    const me = this.riders.get(id);
+    if (!me) return 0;
+    let place = 1;
+    let after = false; // equal riders rank as they joined
+    for (const r of this.riders.values()) {
+      if (r === me) { after = true; continue; }
+      const d = byRank(r, me);
+      if (d < 0 || (d === 0 && !after)) place++;
+    }
+    return place;
   }
 
   /**
