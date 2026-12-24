@@ -188,14 +188,14 @@ ui.use{p={
    elseif btnp(5) then
     dset(60,Z.tab) dset(61,s.ts.s)
     Z.wk=Z.tab==2 and s.ts.s or 0
-    Z.gc=nil Z.gj=nil Z.cr=nil
+    Z.gc=nil Z.gj=nil Z.cr=nil Z.li=nil
     if Z.tab==3 then
      -- join a room or make a new code
      local e=s.gl[s.gs.s]
      -- crit vs bots: pick the circuit (route
      -- page); a quick race: a random one of
      -- the 12 (an open race keeps its own)
-     Z.gc=e[4] Z.gp=e[3] Z.cr=e[6] Z.gj=e[4] or Z.cr!=1 and e[5]
+     Z.li=e[5]==0 Z.gc=e[4] Z.gp=e[3] Z.cr=e[6] Z.gj=e[4] or Z.cr!=1 and e[5]
      if not Z.gc and not Z.cr then
       Z.gc=""
       for i=1,5 do
@@ -285,8 +285,11 @@ ui.use{p={
    if btnp(5) then
     dset(63,Z.rs)
     -- hand route, workout, room code and
-    -- public flag to the ride cart
-    ui.load((Z.cr==1 or routes[Z.rs].c) and "zwoft-race.p8" or "zwoft-ride.p8",Z.rs..","..Z.wk..","..(Z.gc or "")..","..(Z.gp or 0)..","..(Z.cr or 0))
+    -- public flag to the ride cart. circuits
+    -- go to the race cart, but not workouts (it
+    -- has none) nor a link's room: its route is
+    -- not known yet, the ride cart hands over
+    ui.load((Z.cr==1 or routes[Z.rs].c and Z.wk<1 and not Z.li) and "zwoft-race.p8" or "zwoft-ride.p8",Z.rs..","..Z.wk..","..(Z.gc or "")..","..(Z.gp or 0)..","..(Z.cr or 0))
    end
   end,
   draw=function(s)

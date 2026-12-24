@@ -6,7 +6,7 @@
 -- X.init(s), X.power(s,tw) -> target watts
 -- (nil: the ride is over), X.update(s),
 -- X.mode(s) -> trainer mode, X.road(s,d),
--- X.draw(s)
+-- X.draw(s), X.nm() -> ride title or nil
 local slots={{"HR","RPE"},{"AVG","NP"},{"W'BAL","UP"}}
 -- jersey colours (setting JERSEY)
 local jc={ACC,BLU,RED,GRN,YEL,ONACC,TXT}
@@ -138,8 +138,10 @@ local function hud_bottom(s)
  -- rpe: green to 4, yellow to 7, then red
  A.text(sl[2].." "..s.db[s.pg],85,119,s.pg<2 and split"11,11,11,11,10,10,10,8,8,8"[s.db[1]] or TXT)
  if s.pg==1 then
-  -- lub-dub: strong pulse, then a weaker one, at the real hr
-  local p=(t()*s.hr/60)%1
+  -- lub-dub: strong pulse, then a weaker one, at
+  -- the real hr (30 redraws a second)
+  local p=s.hb
+  s.hb=(p+s.hr/1800)%1
   A.icon("heart",115,109,RED,.8+.3*max(p<.14 and 1-p/.14 or 0,p>=.2 and p<.34 and .6*(1-(p-.2)/.14) or 0))
  end
 end
@@ -437,12 +439,12 @@ ui.use{p={
    -- rider profile for the host physics
    -- + ride title (workout or route name)
    local pf={ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff",ui.get"ftp"\5,ui.get"snap",ui.get"bots",Z.rs}
-   local nm=Z.wk>0 and wks[Z.wk][1] or s.r.n
+   local nm=X.nm and X.nm() or s.r.n
    for i=1,min(#nm,21) do add(pf,ord(nm,i)) end
    br.send(5,pf)
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1} s.np=0
-   s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
-   s.lx=0 s.hd=0 s.lu=0 s.bf=0 s.pt={} s.sk=0 s.hs=0 s.ho=0
+   s.dw=0 s.dv=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
+   s.lx=0 s.hd=0 s.lu=0 s.bf=0 s.pt={} s.sk=0 s.hs=0 s.ho=0 s.c=0 s.hb=0
    -- no lane unless the race cart sets one
    poke(0x5f97,0)
    s.bl=100 s.av=0 s.el=0 br.st=nil
@@ -469,8 +471,9 @@ ui.use{p={
    -- enter/p (ui.update keeps pico-8's own
    -- menu shut) or click y: pause; held o/x
    -- don't fire on resume (hold counters
-   -- past a tap)
-   if btnp(6) or br.key(5) then s[4],s[5]=99,99 ui.open("pause",s) return end
+   -- past a tap); no s.dq: the light and the
+   -- readouts are back with the first frame
+   if btnp(6) or br.key(5) then s[4],s[5],s.dq=99,99 ui.open("pause",s) return end
    if X.update(s) then return end
    poke4(0x5f8c,s.d)
    s.et+=1/60
@@ -493,10 +496,10 @@ ui.use{p={
      local function u(i) return b[i]+b[i+1]*256 end
      s.av,s.np,s.el,s.bl,s.bm,s.zt,s.rp=u(1),u(5),u(9),b[11],u(12),{unpack(b,14,19)},b[20]
     end
-    s.wt=flr(s.sw) s.dv=flr(dk(s.v)) s.dh=flr(s.hr) s.de=flr(s.el)
+    s.wt=flr(s.sw) s.dv=flr(dk(s.v))
     s.lb=board(s)
-    s.da={s.dh,flr(s.av),flr(s.bl)}
-    s.db={s.rp or 1,flr(s.np),s.de.."M"}
+    s.da={flr(s.hr),flr(s.av),flr(s.bl)}
+    s.db={s.rp or 1,flr(s.np),flr(s.el).."M"}
    end
    -- watts run to the new value (odometer)
    local dw=(s.wt or 0)-s.dw
@@ -508,7 +511,12 @@ ui.use{p={
    -- speed: host physics, else a rough stand-in
    local v=br.on() and br.spd() or max(8,20+s.w/ftp()*15-gr*1.5)
    s.v=v
-   s.d+=v/3600/60
+   -- a frame is only some 9 of the smallest
+   -- steps of a number: s.c carries what the
+   -- division drops (else 25 km/h rides 23)
+   s.c+=v/3600
+   local q=s.c/60
+   s.d+=q s.c-=q*60
    if X.hold and X.hold(s) then s.d=0 end
    local z=zr(s.w/ftp())
    -- zone change: bounce the power number

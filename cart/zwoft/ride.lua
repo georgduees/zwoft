@@ -36,6 +36,8 @@ X={
    if n[2]!=Z.rs and s.d<.05 then Z.rs=n[2] s.r=routes[Z.rs] s.hk=nil end
   end
  end,
+ -- a workout names the ride
+ nm=function() return Z.wk>0 and wks[Z.wk][1] end,
  -- workouts set the watts; nil when done
  power=function(s,tw)
   if Z.wk==0 then return tw end
