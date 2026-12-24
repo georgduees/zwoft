@@ -42,6 +42,11 @@ zwoft-release.timer ──┘ every 1 min             ~/bin/zwoft-deploy (forced
   passed (`~/.cache/zwoft-green`, 30 days). A commit with exactly the same
   files (a release branch merged into `main`) skips the checks.
   `FORCE_CHECK=1` runs them anyway.
+- **Push the release branch first:** the worker also checks new commits on
+  `release/*` and `hotfix/*` (only checks, never deploys; `main` goes first).
+  Once it logs `precheck of release/X.Y.Z: ok`, merge into `main` and push:
+  with the same files it goes live right after the worker sees it. A failed
+  precheck is reported like a failed release.
 
 ## By hand
 
