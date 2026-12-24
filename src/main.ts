@@ -16,6 +16,7 @@ import { encodeRideCard } from '../server/ride-card.mjs';
 import { site } from '../site.config.ts';
 import { Host, type DeviceInfo } from './host/host';
 import { KeepAwake } from './host/keep-awake';
+import { PauseButtonTap, tapPauseKeys } from './host/short-pause';
 import { parseRoomCode } from './host/room-code';
 import { Rooms } from '../server/rooms.mjs';
 import { CRIT_TRACKS } from '../server/tracks.mjs';
@@ -406,12 +407,16 @@ setInterval(() => host.tick(performance.now()), 1000 / 60);
 // re-apply the Click buttons right after it. It reschedules itself through
 // the global name, so wrapping the global is enough.
 const pollGamepads = window.p8_update_gamepads;
+const pauseTap = new PauseButtonTap();
 if (pollGamepads) {
   window.p8_update_gamepads = () => {
     pollGamepads();
     host.applyButtons();
+    if (window.pico8_buttons) pauseTap.apply(window.pico8_buttons, performance.now());
   };
 }
+// a long press must not open PICO-8's own menu over the game
+tapPauseKeys(window, document);
 window.__zwoft = { host, gpio, mockLog, mockClick, mockRadio };
 // the screen stays on while riding
 const keepAwake = new KeepAwake(navigator.wakeLock);
