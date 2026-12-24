@@ -1,10 +1,10 @@
 import { EventEmitter } from 'node:events';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CRIT, Phase } from '../server/crit.mjs';
 import { CRIT_ROUTE } from '../server/crit-bots.mjs';
 import { MsgType, decode, encode, type NetMessage, type RiderState } from '../server/protocol.mjs';
 import { AWAY_S, Rooms, SILENT_MS } from '../server/rooms.mjs';
-import { RoomClient, SILENT_MS as CLIENT_SILENT_MS } from '../src/net/room-client';
+import { CONNECT_MS, RETRY_MS, RoomClient, SILENT_MS as CLIENT_SILENT_MS } from '../src/net/room-client';
 import type { Transport } from '../src/net/transport';
 
 class FakeConn extends EventEmitter {
@@ -204,5 +204,30 @@ describe('a connection that dies without a close', () => {
     expect(transports).toHaveLength(2);
     expect(joins[1]).toMatchObject({ resume: true });
     client.leave();
+  });
+
+  it('gives up on a connection that never opens and tries again, until it is in or leaves', async () => {
+    vi.useFakeTimers();
+    try {
+      const transports: Transport[] = [];
+      const client = new RoomClient(() => {
+        const t: Transport = { send: () => {}, close: () => {}, onopen: () => {}, onmessage: () => {}, onclose: () => {} };
+        transports.push(t);
+        return t;
+      });
+      client.join({ code: 'RSUME', route: 4, name: 'BEN', jersey: 2, public: false });
+      await vi.advanceTimersByTimeAsync(CONNECT_MS + RETRY_MS[0]! + 10);
+      expect(transports).toHaveLength(2);
+      transports[1]!.onmessage(encode({ type: MsgType.WELCOME, id: 3, route: 4, code: 'RSUME' }));
+      await vi.advanceTimersByTimeAsync(CONNECT_MS * 5);
+      expect(transports).toHaveLength(2);
+      client.leave();
+      client.join({ code: 'OTHER', route: 4, name: 'BEN', jersey: 2, public: false });
+      client.leave();
+      await vi.advanceTimersByTimeAsync(CONNECT_MS * 5);
+      expect(transports).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

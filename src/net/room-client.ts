@@ -41,6 +41,8 @@ export interface Peer {
 export const RETRY_MS = [1000, 2000, 5000, 10000];
 /** a CRIT room sends the race state every second: this long (ms) without a word, the connection is dead */
 export const SILENT_MS = 5000;
+/** no WELCOME this long (ms) after connecting: try again (browsers wait minutes; the seat is kept 60 s) */
+export const CONNECT_MS = 10_000;
 /** how far a peer's position is extrapolated without news */
 export const EXTRAPOLATE_MAX_MS = 2000;
 
@@ -88,6 +90,8 @@ export class RoomClient {
   /** when the server was last heard */
   private heard = 0;
   private retry: ReturnType<typeof setTimeout> | null = null;
+  /** gives up on a connection that never gets us into the room */
+  private hanging: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly factory: TransportFactory,
@@ -107,6 +111,7 @@ export class RoomClient {
     this.request = null;
     if (this.retry) clearTimeout(this.retry);
     this.retry = null;
+    clearTimeout(this.hanging);
     if (this.transport) {
       this.transport.send(encode({ type: MsgType.LEAVE }));
       const t = this.transport;
@@ -152,6 +157,12 @@ export class RoomClient {
     this.setStatus(NetStatus.CONNECTING);
     const t = this.factory();
     this.transport = t;
+    clearTimeout(this.hanging);
+    this.hanging = setTimeout(() => {
+      if (this.transport !== t || this.status !== NetStatus.CONNECTING) return;
+      t.close();
+      t.onclose();
+    }, CONNECT_MS);
     t.onopen = () => {
       if (this.transport !== t) return;
       // a reconnect of this page (not the first join) asks for its seat back
@@ -181,6 +192,7 @@ export class RoomClient {
         this.id = msg.id;
         this.route = msg.route;
         this.code = msg.code;
+        clearTimeout(this.hanging);
         this.attempt = 0;
         this.error = 0;
         this.setStatus(NetStatus.JOINED);
