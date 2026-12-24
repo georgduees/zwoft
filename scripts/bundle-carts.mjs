@@ -3,8 +3,10 @@
 // O.tabbar -> M.tab) and the top-level locals only they used, and strips
 // comments (they count towards PICO-8's compressed size). The sources stay
 // shared and complete; each exported cart carries only what it uses.
-// Then packs for tokens (pack): f(1,2,3,4) -> f(unpack(split"1,2,3,4"))
-// and a=1 b=2 -> a,b=1,2, so the sources stay plain.
+// Then writes named constants out as numbers (inline: ACC -> 9, ZK.mi ->
+// .621) and packs for tokens (pack): f(1,2,3,4,5) ->
+// f(unpack(split"1,2,3,4,5")), {1,2,3} -> split"1,2,3" and a=1 b=2 ->
+// a,b=1,2, so the sources stay plain.
 //   bundle(cart)        the cart's Lua as exported
 //   writeBundles(out)   cart/*.p8 -> out/*.p8 with the bundled Lua inline
 import fs from 'node:fs';
@@ -118,20 +120,62 @@ export function unshaken(cart) {
 }
 
 const NUM = String.raw`-?(?:\d+\.?\d*|\.\d+)`;
-const LIT = String.raw`${NUM}|0x[\da-f.]+|"[^"\\]*"|true|false|\{\}`;
+const LIT = String.raw`${NUM}|0x[\da-f.]+|(?:split)?"[^"\\]*"|true|false|\{\}`;
+// a name of its own: no field (`a.b`), but `..b` is
+const BARE = String.raw`(?<![\w:]|(?<!\.)\.)`;
 const LHS = String.raw`[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*`;
 // outside a string: an even number of quotes before
 const free = (line, i) => (line.slice(0, i).match(/"/g) ?? []).length % 2 === 0;
 
+/** Applies `fn` to the code of a line, not to its strings. */
+const code = (line, fn) => line.split(/("(?:\\.|[^"\\])*")/).map((s, i) => (i % 2 ? s : fn(s))).join('');
+
+/**
+ * Writes named constants out and drops their definitions: top-level lines
+ * of only `NAME=number` (the colour roles) and `NAME={key=number,...}` (the
+ * tunables). Only capital names that are never assigned again, and tables
+ * that are only ever read as `NAME.key`.
+ */
+export function inline(lua) {
+  const lines = lua.split('\n');
+  const pair = new RegExp(String.raw`([A-Z]\w*)=(${NUM})(?=\s|$)`, 'g');
+  const row = new RegExp(String.raw`^(?:[A-Z]\w*=${NUM}(?:\s+|$))+$`);
+  const table = new RegExp(String.raw`^([A-Z]\w*)=\{((?:\w+=${NUM},?)+)\}$`);
+  const values = new Map();
+  const defs = new Set();
+  const rest = (skip) => lines.filter((_, i) => i !== skip).join('\n').replace(/"(?:\\.|[^"\\])*"/g, '""');
+  lines.forEach((l, i) => {
+    const t = l.match(table);
+    if (t) {
+      const keys = new Map(t[2].split(',').filter(Boolean).map((p) => p.split('=')));
+      const uses = [...rest(i).matchAll(new RegExp(String.raw`${BARE}${t[1]}\b(?:\.(\w+))?(\s*(?:[-+*/%\\^]|\.\.)?=(?!=))?`, 'g'))];
+      if (uses.some((u) => !keys.has(u[1]) || u[2])) return;
+      for (const [k, v] of keys) values.set(`${t[1]}.${k}`, v);
+      defs.add(i);
+    } else if (row.test(l)) {
+      const pairs = [...l.matchAll(pair)];
+      const other = rest(i);
+      if (pairs.some(([, n]) => new RegExp(String.raw`${BARE}${n}\b\s*(?:(?:,[\w.]+)+|[-+*/%\\^]|\.\.)?=(?!=)`).test(other))) return;
+      for (const [, n, v] of pairs) values.set(n, v);
+      defs.add(i);
+    }
+  });
+  if (!values.size) return lua;
+  const names = new RegExp(String.raw`${BARE}(${[...values.keys()].sort((a, b) => b.length - a.length).map(esc).join('|')})\b(\.?)`, 'g');
+  // `60..` would read as a broken number: a space before the dots
+  return lines.filter((_, i) => !defs.has(i)).map((l) => code(l, (s) => s.replace(names, (_, n, dot) => values.get(n) + (dot ? ' .' : '')))).join('\n');
+}
+
 /**
  * Token packing, each step saves tokens and keeps the meaning:
- * a call with 4+ plain numbers takes them from one string (f + n tokens ->
- * f + 3), and a line of only `name=literal` statements becomes one
- * assignment (1 token per statement after the first; literals only, so
+ * a call with 5+ plain numbers takes them from one string (n tokens -> 4),
+ * so does a table of 3+ (1 + n -> 2), and a line of only `name=literal`
+ * statements becomes one assignment (1 token per statement after the first; literals only, so
  * the order cannot matter).
  */
 export function pack(lua) {
-  const call = new RegExp(String.raw`\b([A-Za-z_][\w.:]*)\((${NUM}(?:,${NUM}){3,})\)`, 'g');
+  const call = new RegExp(String.raw`\b([A-Za-z_][\w.:]*)\((${NUM}(?:,${NUM}){4,})\)`, 'g');
+  const list = new RegExp(String.raw`(?<!split)\{(${NUM}(?:,${NUM}){2,})\}`, 'g');
   const row = new RegExp(String.raw`^(\s*)((?:(?:${LHS})=(?:${LIT})\s+)*(?:${LHS})=(?:${LIT}))$`);
   const one = new RegExp(String.raw`(${LHS})=(${LIT})(?=\s|$)`, 'g');
   // neighbouring rows at one indent first become one line
@@ -144,6 +188,7 @@ export function pack(lua) {
   }
   return lines.map((line) => {
     line = line.replace(call, (m, f, args, i) => (free(line, i) && !/^function$/.test(f) ? `${f}(unpack(split"${args}"))` : m));
+    line = line.replace(list, (m, nums, i) => (free(line, i) ? `split"${nums}"` : m));
     const r = line.match(row);
     if (!r || /^\s*local\b/.test(line)) return line;
     const parts = [...r[2].matchAll(one)].map((m) => [m[1], m[2]]);
@@ -155,9 +200,14 @@ export function pack(lua) {
   }).join('\n');
 }
 
+/** Nobody listens (ui.on is gone): the ui.emit lines go too. */
+function mute(lua) {
+  return /\bui\.on\b/.test(lua) ? lua : shake(lua.replace(/^\s*ui\.emit\([^()\n]*\)\n/gm, ''));
+}
+
 /** The cart's Lua as exported. */
 export function bundle(cart) {
-  return pack(shake(unshaken(cart)));
+  return pack(inline(mute(shake(unshaken(cart)))));
 }
 
 /** Writes every cart with its bundled Lua inline into `out`. */
