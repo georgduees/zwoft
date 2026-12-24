@@ -61,9 +61,15 @@ function blocks(lines) {
       out.push({ name: f[1], from: i, to: j });
       i = j;
     } else if (l && !/^local function/.test(lines[i])) {
-      // single-line locals only (tables split over lines stay)
-      const open = (lines[i].match(/[{(]/g) ?? []).length - (lines[i].match(/[})]/g) ?? []).length;
-      if (open === 0) out.push({ name: l[1], from: i, to: i, local: true });
+      // to the line that closes its last bracket (a table over several lines)
+      let open = 0;
+      let j = i - 1;
+      do {
+        const s = lines[++j].replace(/"[^"]*"/g, '');
+        open += (s.match(/[{(]/g) ?? []).length - (s.match(/[})]/g) ?? []).length;
+      } while (open > 0 && j < lines.length - 1);
+      if (open === 0) out.push({ name: l[1], from: i, to: j, local: true });
+      i = j;
     }
   }
   return out;
