@@ -121,8 +121,11 @@ export class CritRace {
     if (this.phase === Phase.OFF) this.setPhase(Phase.WARMUP, CRIT.warmupS);
   }
 
+  /** A rider leaves; who has finished the running race stays in its result (`gone`, until it ends). */
   leave(id) {
-    this.riders.delete(id);
+    const r = this.riders.get(id);
+    if (r && this.phase === Phase.RACE && r.racing && r.finished !== null) r.gone = true;
+    else this.riders.delete(id);
   }
 
   setPhase(phase, seconds) {
@@ -176,6 +179,7 @@ export class CritRace {
     this.t = t;
     const events = [];
     if (this.phase === Phase.OFF) return events;
+    if (this.phase !== Phase.RACE) for (const r of this.riders.values()) if (r.gone) this.riders.delete(r.id);
     if (this.phase !== Phase.RACE && this.t >= this.phaseEnds) {
       if (this.phase === Phase.WARMUP) this.setPhase(Phase.COUNTDOWN, CRIT.countdownS);
       else if (this.phase === Phase.COUNTDOWN) this.start();
@@ -188,6 +192,9 @@ export class CritRace {
     if (this.phase !== Phase.RACE) return events;
     const field = [...this.riders.values()].filter((r) => r.racing);
     const from = new Map(field.map((r) => [r.id, r.m]));
+    const moves = [];
+    const finishers = [];
+    const line = this.laps * this.lapM;
     for (const r of field) {
       const m = distances.get(r.id);
       if (m === undefined || r.finished !== null) continue;
@@ -219,17 +226,20 @@ export class CritRace {
           events.push({ kind: 'hit', id: r.id, fx: Fx.FLAT, by: h.by });
         }
       }
-      events.push(...primes.cross(this, r, before, m));
-      if (m >= this.laps * this.lapM) {
-        r.finished = this.t;
+      moves.push({ r, before, m });
+      if (m >= line) {
+        // when within the tick (0.2 s are 2 m): a photo finish goes to who was first
+        r.finished = this.t - dtS * (m - line) / (m - before);
         r.item = Item.NONE;
         r.flat = null;
         r.fx.clear();
         if (this.firstFinish === null) this.firstFinish = this.t;
         if (!r.bot && this.firstHuman === null) this.firstHuman = this.t;
-        events.push({ kind: 'finish', id: r.id, place: this.placeOf(r.id) });
+        finishers.push(r.id);
       }
     }
+    events.push(...primes.cross(this, moves));
+    for (const id of finishers) events.push({ kind: 'finish', id, place: this.placeOf(id) });
     this.hazards = this.hazards.filter((h) => !h.gone && h.until > this.t);
     events.push(...lanes.pushes(this));
     this.pulls(field, from, dtS);
@@ -237,7 +247,8 @@ export class CritRace {
     const done = field.every((r) => r.finished !== null || r.bot)
       || (this.firstHuman !== null && this.t >= this.firstHuman + CRIT.closeS)
       || (this.firstFinish !== null && this.t >= this.firstFinish + CRIT.botCloseS);
-    if (field.length && done) {
+    // nobody left who raced: it ends too, or a late joiner would warm up for ever
+    if (this.riders.size && done) {
       this.result = this.order().filter((id) => this.riders.get(id)?.racing);
       this.hazards = [];
       this.setPhase(Phase.RESULT, CRIT.resultS);

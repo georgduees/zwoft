@@ -39,11 +39,20 @@ export function reset(race) {
   for (const r of race.riders.values()) { r.sprint = 0; r.climb = 0; }
 }
 
-/** Rider `r` rode from `before` to `m`: the primes crossed, as events {kind: 'prime', type, id, place, points}. */
-export function cross(race, r, before, m) {
+/**
+ * Riders moved in one tick, `moves` [{r, before, m}]: the primes crossed, as
+ * events {kind: 'prime', type, id, place, points}. Who crossed first within
+ * the tick (0.2 s are 2 m) comes first, whatever the order of `moves`.
+ */
+export function cross(race, moves) {
   const events = [];
   for (const p of race.primes ?? []) {
-    if (p.m > before && p.m <= m && p.by.length < PRIMES.points.length && !p.by.includes(r.id)) {
+    if (p.by.length >= PRIMES.points.length) continue;
+    const when = ({ before, m }) => (p.m - before) / (m - before);
+    const over = moves.filter(({ before, m }) => p.m > before && p.m <= m);
+    if (over.length > 1) over.sort((a, b) => when(a) - when(b));
+    for (const { r } of over) {
+      if (p.by.length >= PRIMES.points.length || p.by.includes(r.id)) continue;
       p.by.push(r.id);
       const points = PRIMES.points[p.by.length - 1];
       r[p.type] = (r[p.type] ?? 0) + points;
