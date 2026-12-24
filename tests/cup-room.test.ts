@@ -81,6 +81,72 @@ describe('cup race rooms on the server', () => {
   });
 });
 
+describe('seats and points in a cup room', () => {
+  /** Anna and Ben in a cup; the first race is over (Anna won), the result is up. */
+  function cup() {
+    let now = 0;
+    const rooms = new Rooms({ now: () => now });
+    const join = (name: string, resume = false) => {
+      const c = new FakeConn();
+      rooms.attach(c);
+      c.say({ type: MsgType.JOIN, code: 'CUPAA', route: 4, jersey: 0, public: true, cup: true, name, resume });
+      return c;
+    };
+    const room = () => rooms.rooms.get('CUPAA')!;
+    const here = new Map([['ANNA', join('ANNA')], ['BEN', join('BEN')]]);
+    const run = (s: number) => {
+      for (let i = 0; i < s * 5; i++) {
+        now += 200;
+        const racing = room()?.crit!.race.phase === Phase.RACE;
+        for (const [name, c] of here) c.say({ type: MsgType.STATE, state: state(!racing ? 0 : name === 'ANNA' ? 1e5 : 9e4) });
+        rooms.tick();
+      }
+    };
+    for (let i = 0; i < 300 && room().crit!.race.phase !== Phase.RESULT; i++) run(0.2);
+    const points = (c: FakeConn, id: number) => c.of(MsgType.CUP).at(-1)!.standings.find(([i]) => i === id)?.[1];
+    return { rooms, room, join, here, run, points };
+  }
+  const drop = (c: FakeConn) => { c.emit('close'); };
+
+  it('a dropped connection between the races keeps the cup: same seat, the new track, no head start', () => {
+    const t = cup();
+    const anna = t.here.get('ANNA')!;
+    expect(anna.of(MsgType.CUP)).toHaveLength(1);
+    // both drop: the room waits for them
+    for (const c of t.here.values()) drop(c);
+    t.here.clear();
+    t.run(CUP.resultS + CUP.standingsS + 1);
+    expect(t.room().crit!.race.trackNo).toBe(CUPS[1]!.tracks[1]);
+    const back = t.join('ANNA', true);
+    expect(back.of(MsgType.WELCOME)[0]).toMatchObject({ id: 1, route: CUPS[1]!.tracks[1] });
+    expect(back.of(MsgType.TRACK).map((m) => m.route)).toEqual([CUPS[1]!.tracks[1]]);
+    t.here.set('ANNA', back);
+    for (let i = 0; i < 300 && t.room().crit!.race.phase !== Phase.RACE; i++) t.run(0.2);
+    expect(t.room().crit!.race.riders.get(2)!.m).toBe(0); // Ben, still away, stands on the line
+    for (let i = 0; i < 300 && !back.of(MsgType.CUP).length; i++) t.run(0.2);
+    expect(back.of(MsgType.CUP)[0]!.round).toBe(2);
+    expect(t.points(back, 1)).toBeGreaterThan(CUP.points[0]!); // both races count
+  });
+
+  it('a page reloaded between the races takes its seat again', () => {
+    const t = cup();
+    drop(t.here.get('BEN')!);
+    t.here.delete('BEN');
+    t.run(1);
+    expect(t.join('BEN').of(MsgType.WELCOME)[0]!.id).toBe(2);
+    expect(t.room().riders.size).toBe(2);
+  });
+
+  it('a newcomer does not get the points of somebody who left; who comes back does', () => {
+    const t = cup();
+    const ben = t.here.get('BEN')!;
+    ben.say({ type: MsgType.LEAVE });
+    t.here.delete('BEN');
+    expect(t.join('CARL').of(MsgType.WELCOME)[0]!.id).toBe(3);
+    expect(t.join('BEN').of(MsgType.WELCOME)[0]!.id).toBe(2);
+  });
+});
+
 describe('cup race rooms on the host', () => {
   it('shows the result with points, then the standings, and hands the next track to the cart', async () => {
     const rooms = new Rooms();

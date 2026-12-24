@@ -8,11 +8,34 @@ import { EventEmitter } from 'node:events';
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const OP = { CONT: 0, TEXT: 1, BINARY: 2, CLOSE: 8, PING: 9, PONG: 10 };
 
+function header(opcode, n) {
+  if (n >= 65536) throw new Error('frame too large');
+  return Buffer.from(n < 126 ? [0x80 | opcode, n] : [0x80 | opcode, 126, n >> 8, n & 0xff]);
+}
+
 function frame(opcode, payload = new Uint8Array(0)) {
-  const n = payload.length;
-  const head = n < 126 ? [0x80 | opcode, n] : n < 65536 ? [0x80 | opcode, 126, n >> 8, n & 0xff] : null;
-  if (!head) throw new Error('frame too large');
-  return Buffer.concat([Buffer.from(head), Buffer.from(payload)]);
+  return Buffer.concat([header(opcode, payload.length), payload]);
+}
+
+/** Bytes a client may leave unread (a full room sends about 4 KB/s): beyond it the connection is cut. */
+export const MAX_UNREAD = 256 * 1024;
+/** Frames a client may send: a burst (a page catching up after a stall), then this many a second (pages send about 5). */
+export const FRAME_BURST = 300;
+export const FRAMES_PER_S = 50;
+
+/** Messages wait this long (ms) to go out together: in a full room every rider gets 250 a
+ * second, and a system call and packet for each was most of the server's work. */
+export const FLUSH_MS = 25;
+const waiting = new Set();
+let flushTimer = null;
+function flushSoon(conn) {
+  waiting.add(conn);
+  flushTimer ??= setTimeout(() => {
+    flushTimer = null;
+    const conns = [...waiting];
+    waiting.clear();
+    for (const c of conns) c.flush();
+  }, FLUSH_MS);
 }
 
 /** One open connection. Events: 'message' (Uint8Array), 'close'. */
@@ -23,23 +46,54 @@ export class WsConnection extends EventEmitter {
     this.maxMessage = maxMessage;
     this.buffer = Buffer.alloc(0);
     this.parts = [];
+    this.partsLength = 0;
     this.open = true;
     this.lastSeen = Date.now();
+    this.out = [];
+    this.budget = FRAME_BURST;
+    this.budgetAt = this.lastSeen;
     socket.setNoDelay(true);
     socket.on('data', (chunk) => this.receive(chunk));
     socket.on('close', () => this.closed());
     socket.on('error', () => this.closed());
   }
 
+  /** Sends a message within FLUSH_MS (`bytes` must not change afterwards). */
   send(bytes) {
-    if (this.open) this.socket.write(frame(OP.BINARY, bytes));
+    if (!this.open) return;
+    this.out.push(bytes);
+    if (this.out.length === 1) flushSoon(this);
+  }
+
+  /** Writes the waiting messages as one piece. */
+  flush() {
+    if (!this.out.length) return;
+    const frames = this.out;
+    this.out = [];
+    this.write(frames.length === 1 ? frame(OP.BINARY, frames[0]) : Buffer.concat(frames.flatMap((b) => [header(OP.BINARY, b.length), b])));
   }
 
   ping() {
-    if (this.open) this.socket.write(frame(OP.PING));
+    this.write(frame(OP.PING));
+  }
+
+  /** Writes a frame; a client that does not read is cut off before its backlog fills the memory. */
+  write(bytes) {
+    if (!this.open) return;
+    this.socket.write(bytes);
+    if (this.socket.writableLength > MAX_UNREAD) this.closed();
+  }
+
+  /** Counts a frame; false when the client sends far more than any page does. */
+  allowed() {
+    this.budget = Math.min(FRAME_BURST, this.budget + Math.max(0, this.lastSeen - this.budgetAt) / 1000 * FRAMES_PER_S);
+    this.budgetAt = this.lastSeen;
+    return --this.budget >= 0;
   }
 
   close(code = 1000) {
+    if (!this.open) return;
+    this.flush();
     if (!this.open) return;
     this.socket.end(frame(OP.CLOSE, Uint8Array.of(code >> 8, code & 0xff)));
     this.closed();
@@ -48,6 +102,7 @@ export class WsConnection extends EventEmitter {
   closed() {
     if (!this.open) return;
     this.open = false;
+    this.out = [];
     this.socket.destroy();
     this.emit('close');
   }
@@ -55,7 +110,8 @@ export class WsConnection extends EventEmitter {
   receive(chunk) {
     this.lastSeen = Date.now();
     this.buffer = Buffer.concat([this.buffer, chunk]);
-    for (;;) {
+    // a message may close the connection: nothing after it counts
+    while (this.open) {
       const b = this.buffer;
       if (b.length < 2) return;
       const fin = (b[0] & 0x80) !== 0;
@@ -76,19 +132,22 @@ export class WsConnection extends EventEmitter {
         return;
       }
       if (b.length < at + 4 + len) return;
+      if (!this.allowed()) { this.close(1008); return; }
       const mask = b.subarray(at, at + 4);
       const payload = Buffer.from(b.subarray(at + 4, at + 4 + len));
       for (let i = 0; i < len; i++) payload[i] ^= mask[i & 3];
       this.buffer = b.subarray(at + 4 + len);
       if (opcode === OP.CLOSE) { this.close(); return; }
-      if (opcode === OP.PING) { this.socket.write(frame(OP.PONG, payload)); continue; }
+      if (opcode === OP.PING) { this.write(frame(OP.PONG, payload)); continue; }
       if (opcode === OP.PONG) continue;
-      if (opcode !== OP.CONT) this.parts = [];
+      if (opcode !== OP.CONT) { this.parts = []; this.partsLength = 0; }
       this.parts.push(payload);
-      if (this.parts.reduce((a, p) => a + p.length, 0) > this.maxMessage) { this.close(1009); return; }
+      this.partsLength += len;
+      if (this.partsLength > this.maxMessage) { this.close(1009); return; }
       if (fin) {
         const message = Buffer.concat(this.parts);
         this.parts = [];
+        this.partsLength = 0;
         if (opcode === OP.BINARY || opcode === OP.CONT) this.emit('message', new Uint8Array(message));
       }
     }

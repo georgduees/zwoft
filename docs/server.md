@@ -63,6 +63,11 @@ while somebody is in it.
   gets its seat back (same id, matched by name and jersey), still in the
   race. Without a return, or outside a race, they leave as before (GONE).
   A reloaded page joins anew.
+  In a cup the seat is kept between its races too (since 0.15.0), a
+  reloaded page gets it back there, and nobody inherits a leaver's points.
+- **Finish order** (since 0.15.0): riders crossing the line, a sprint or a
+  climb within the same tick (0.2 s) rank by when they crossed it. Who
+  finished and then leaves keeps the place in the result.
   A connection that dies without a close is noticed by silence
   (since 0.12.0): the server closes a rider it has not heard from for
   8 s (`SILENT_MS`; pages send 5 states a second), and the page gives up
@@ -88,7 +93,12 @@ while somebody is in it.
   RESULT. When the last rider leaves they get ERROR not found.
 - **WebSocket** (`server/websocket.mjs`): own minimal RFC 6455 server side,
   only from Zwoft origins, messages up to 1 KB, ping every 20 s, silent
-  connections are dropped after 60 s.
+  connections are dropped after 60 s. Messages to a rider wait up to 25 ms
+  and go out together (`FLUSH_MS`).
+- **Limits** (since 0.15.0): 1000 connections, 300 rooms, 50 frames a second
+  per connection (burst 300), 256 KB unread, 100 MB of request bodies in
+  memory. A bad request or an error ends that connection or room, not the
+  process.
 - WebRTC data channels can later be added as another transport in the
   browser (`src/net/transport.ts`), with this WebSocket as signaling and
   fallback.

@@ -99,7 +99,9 @@ export class CritCore {
     const at = [...humans.values()];
     this.bots.tick(dtS, at, [...humans.keys()].map((id) => race.riders.get(id)?.lane));
     const before = race.phase;
-    const events = race.tick(this.t, new Map([...humans, ...this.bots.list.map((b) => [b.id, b.m])]));
+    const distances = new Map(humans);
+    for (const b of this.bots.list) distances.set(b.id, b.m);
+    const events = race.tick(this.t, distances);
     events.push(...this.bots.useItems(at));
     for (const b of this.bots.list) this.effort(b.id, b.powerW / b.ftpW, dtS);
     this.count(events);
