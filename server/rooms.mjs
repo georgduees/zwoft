@@ -28,6 +28,8 @@ export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const NEAR_M = 300;
 export const FAR_EVERY_MS = 1000;
 export const MAX_WATCHERS = 100;
+/** rooms at once: every race room costs the host CPU (bots, referee) */
+export const MAX_ROOMS = 300;
 
 const validCode = (code) => code.length >= 5 && code.length <= 6 && [...code].every((c) => ROOM_ALPHABET.includes(c));
 
@@ -40,8 +42,9 @@ const OFFLINE = { send() {}, close() {} };
 
 export class Rooms {
   /** `schedule()`: the event schedule (or null); `onResult(record)`: an event race ended. */
-  constructor({ maxRiders = 50, now = () => Date.now(), schedule = () => null, onResult = () => {} } = {}) {
+  constructor({ maxRiders = 50, maxRooms = MAX_ROOMS, now = () => Date.now(), schedule = () => null, onResult = () => {} } = {}) {
     this.maxRiders = maxRiders;
+    this.maxRooms = maxRooms;
     this.now = now;
     this.schedule = schedule;
     this.onResult = onResult;
@@ -52,7 +55,10 @@ export class Rooms {
   /** Takes over a connection (anything with send(bytes), close(), 'message', 'close'). */
   attach(conn) {
     const rider = { conn, room: null, id: 0, jersey: 0, name: '', state: null, lastFar: new Map() };
-    conn.on('message', (bytes) => this.receive(rider, bytes));
+    conn.on('message', (bytes) => {
+      // an error costs this connection, not the process with everybody's rooms
+      try { this.receive(rider, bytes); } catch (error) { console.error('room message failed', error); conn.close(); }
+    });
     conn.on('close', () => this.drop(rider));
     return rider;
   }
@@ -86,7 +92,12 @@ export class Rooms {
       this.watch(rider, msg.code);
       return;
     }
-    let room = msg.quick ? this.quick(msg) : this.rooms.get(msg.code);
+    // QUICK without an open race: a new one, unless the code is taken (never replace a room)
+    let room = (msg.quick && this.quick(msg)) || this.rooms.get(msg.code);
+    if (!room && this.rooms.size >= this.maxRooms) {
+      rider.conn.send(encode({ type: MsgType.ERROR, code: ErrorCode.FULL }));
+      return;
+    }
     if (!room) {
       const schedule = this.schedule();
       const ev = schedule ? findEvent(schedule, msg.code, this.now()) : null;
@@ -174,68 +185,83 @@ export class Rooms {
   /** Moves the races on: bots, referee, race state for everybody (call ~5 times a second). */
   tick(now = this.now()) {
     for (const room of this.rooms.values()) {
-      const c = room.crit;
-      if (!c) {
-        // group rides: riders whose connection dropped ride on, or leave
-        const dt = Math.min(Math.max((now - (room.last ?? now)) / 1000, 0), 0.5);
-        room.last = now;
-        this.stepAway(room, dt, now);
-        continue;
-      }
-      const dt = Math.min(Math.max((now - c.last) / 1000, 0), 0.5);
-      c.last = now;
-      const { race, bots } = c;
-      // riders whose connection dropped ride on (or leave, and the room may end)
+      // an error costs this room, not the process with everybody's rooms
+      try { this.tickRoom(room, now); } catch (error) { console.error(`room ${room.code} failed`, error); this.end(room); }
+    }
+  }
+
+  /** Ends a broken room: everybody is disconnected (and may open it anew). */
+  end(room) {
+    this.rooms.delete(room.code);
+    for (const r of [...room.riders.values(), ...room.watchers]) {
+      r.room = null;
+      r.watch = false;
+      r.conn.close();
+    }
+  }
+
+  tickRoom(room, now) {
+    const c = room.crit;
+    if (!c) {
+      // group rides: riders whose connection dropped ride on, or leave
+      const dt = Math.min(Math.max((now - (room.last ?? now)) / 1000, 0), 0.5);
+      room.last = now;
       this.stepAway(room, dt, now);
-      if (!this.rooms.has(room.code)) continue;
-      const humans = [...room.riders.values()];
-      // the field is refilled between races
-      const { added, removed } = c.refill(humans.length);
-      for (const b of added) this.broadcast(room, encode({ type: MsgType.PEER, id: b.id, jersey: b.jersey, name: b.name }));
-      for (const id of removed) this.broadcast(room, encode({ type: MsgType.GONE, id }));
-      for (const r of humans) {
-        const lane = laneOfFlags(r.state?.flags ?? 0);
-        if (lane !== undefined) c.setLane(r.id, lane);
-        // the cup's effort points: watts against the own FTP (the client's share)
-        if (!((r.state?.flags ?? 0) & StateFlag.PAUSED)) c.effort(r.id, effortOfFlags(r.state?.flags ?? 0), dt);
+      return;
+    }
+    const dt = Math.min(Math.max((now - c.last) / 1000, 0), 0.5);
+    c.last = now;
+    const { race, bots } = c;
+    // riders whose connection dropped ride on (or leave, and the room may end)
+    this.stepAway(room, dt, now);
+    if (!this.rooms.has(room.code)) return;
+    const humans = [...room.riders.values()];
+    // the field is refilled between races
+    const { added, removed } = c.refill(humans.length);
+    for (const b of added) this.broadcast(room, encode({ type: MsgType.PEER, id: b.id, jersey: b.jersey, name: b.name }));
+    for (const id of removed) this.broadcast(room, encode({ type: MsgType.GONE, id }));
+    for (const r of humans) {
+      const lane = laneOfFlags(r.state?.flags ?? 0);
+      if (lane !== undefined) c.setLane(r.id, lane);
+      // the cup's effort points: watts against the own FTP (the client's share)
+      if (!((r.state?.flags ?? 0) & StateFlag.PAUSED)) c.effort(r.id, effortOfFlags(r.state?.flags ?? 0), dt);
+    }
+    const { events, result, tacks } = c.step(dt, new Map(humans.map((r) => [r.id, r.state?.distanceM ?? 0])));
+    for (const e of events) if (e.kind === 'prime') this.broadcast(room, encode({ type: MsgType.PRIME, prime: e.type, id: e.id, place: e.place, points: e.points }));
+    if (result) {
+      if (room.cup) this.cupScore(room, result);
+      this.broadcast(room, encode({ type: MsgType.RESULT, ids: result }));
+      if (room.event) this.onResult(eventResult(room, race));
+    }
+    // a cup between races: result, standings, then the next track
+    if (room.cup && c.cupT !== undefined) {
+      c.cupT += dt;
+      if (c.cupT >= CUP.resultS + CUP.standingsS) {
+        this.nextCupRace(room);
+        return;
       }
-      const { events, result, tacks } = c.step(dt, new Map(humans.map((r) => [r.id, r.state?.distanceM ?? 0])));
-      for (const e of events) if (e.kind === 'prime') this.broadcast(room, encode({ type: MsgType.PRIME, prime: e.type, id: e.id, place: e.place, points: e.points }));
-      if (result) {
-        if (room.cup) this.cupScore(room, result);
-        this.broadcast(room, encode({ type: MsgType.RESULT, ids: result }));
-        if (room.event) this.onResult(eventResult(room, race));
+    }
+    if (tacks) this.broadcast(room, encode({ type: MsgType.TACKS, at: tacks }));
+    for (const b of bots.list) this.broadcast(room, encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b, race.riders.get(b.id)?.lane) }));
+    if (room.watchers.size) {
+      const view = c.watchState();
+      if (view.join() !== c.view) {
+        c.view = view.join();
+        for (const w of room.watchers) w.conn.send(encode({ type: MsgType.RACE, race: view }));
       }
-      // a cup between races: result, standings, then the next track
-      if (room.cup && c.cupT !== undefined) {
-        c.cupT += dt;
-        if (c.cupT >= CUP.resultS + CUP.standingsS) {
-          this.nextCupRace(room);
-          continue;
-        }
+      const order = race.order().join();
+      if (order !== c.order && now - (c.orderAt ?? -Infinity) >= 1000) {
+        c.order = order;
+        c.orderAt = now;
+        const bytes = encode({ type: MsgType.ORDER, ids: race.order() });
+        for (const w of room.watchers) w.conn.send(bytes);
       }
-      if (tacks) this.broadcast(room, encode({ type: MsgType.TACKS, at: tacks }));
-      for (const b of bots.list) this.broadcast(room, encode({ type: MsgType.PEER_STATE, id: b.id, state: botState(b, race.riders.get(b.id)?.lane) }));
-      if (room.watchers.size) {
-        const view = c.watchState();
-        if (view.join() !== c.view) {
-          c.view = view.join();
-          for (const w of room.watchers) w.conn.send(encode({ type: MsgType.RACE, race: view }));
-        }
-        const order = race.order().join();
-        if (order !== c.order && now - (c.orderAt ?? -Infinity) >= 1000) {
-          c.order = order;
-          c.orderAt = now;
-          const bytes = encode({ type: MsgType.ORDER, ids: race.order() });
-          for (const w of room.watchers) w.conn.send(bytes);
-        }
-      }
-      for (const r of humans) {
-        for (const [kind, value] of c.updates(r.id)) {
-          if (kind === 'race') r.conn.send(encode({ type: MsgType.RACE, race: value }));
-          else if (kind === 'pull') r.conn.send(encode({ type: MsgType.PULL, pct: value[0], towing: value[1] }));
-          else r.conn.send(encode({ type: MsgType.REPAIR, repair: value }));
-        }
+    }
+    for (const r of humans) {
+      for (const [kind, value] of c.updates(r.id)) {
+        if (kind === 'race') r.conn.send(encode({ type: MsgType.RACE, race: value }));
+        else if (kind === 'pull') r.conn.send(encode({ type: MsgType.PULL, pct: value[0], towing: value[1] }));
+        else r.conn.send(encode({ type: MsgType.REPAIR, repair: value }));
       }
     }
   }
