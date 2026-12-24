@@ -6,7 +6,7 @@
 -- X.init(s), X.power(s,tw) -> target watts
 -- (nil: the ride is over), X.update(s),
 -- X.mode(s) -> trainer mode, X.road(s,d),
--- X.draw(s)
+-- X.draw(s), X.nm() -> ride title or nil
 local slots={{"HR","RPE"},{"AVG","NP"},{"W'BAL","UP"}}
 -- jersey colours (setting JERSEY)
 local jc={ACC,BLU,RED,GRN,YEL,ONACC,TXT}
@@ -46,9 +46,15 @@ local function hud_top(s,gr)
  local r,d,w=s.r,s.d,s.w
  local pr=d/r.k%1
  -- whole course: ridden blue, you orange
- rectfill(0,0,127,3,SUB)
- chart(r,0,0,128,4,pr)
- rectfill(pr*127,0,pr*127+1,3,ACC)
+ -- (kept at 0x4500 until you are a pixel on)
+ if s.cq!=pr*127\1 or not s.hk then
+  s.cq=pr*127\1
+  rectfill(0,0,127,3,SUB)
+  chart(r,0,0,128,4,pr)
+  rectfill(pr*127,0,pr*127+1,3,ACC)
+  memcpy(0x4500,0x6000,256)
+ end
+ memcpy(0x6000,0x4500,256)
  -- power: w/kg + cadence, big watts with
  -- zone marker, time in zones + live notch
  tile(0,4,42,22)
@@ -75,17 +81,15 @@ local function hud_top(s,gr)
  A.text(c.."X"..flr(c/(50/11)^((s.ge-1)/23)+.5),84,6,s.gf>0 and ACC or TXT,2)
  -- the next km: computed once a second
  if s.hq!=s.dq or not s.hk then
-  s.hq=s.dq s.hk={} s.lo=9 local hi=-9
+  s.hq=s.dq s.hk={} local h,lo,hi={},9,-9
   for i=0,40 do
    local v=prof(r,(d+i*.025)/r.k%1)
-   s.hk[i]=v s.lo=min(s.lo,v) hi=max(hi,v)
+   h[i]=v lo=min(lo,v) hi=max(hi,v)
   end
-  s.hi=max(hi-s.lo,.05)
+  hi=max(hi-lo,.05)
+  for i=0,39 do s.hk[i]={24-(h[i]-lo)/hi*9,gc((h[i+1]-h[i])*120*r.k*r.a)} end
  end
- local h,lo,hi=s.hk,s.lo,s.hi
- for i=0,39 do
-  line(44+i,24,44+i,24-(h[i]-lo)/hi*9,gc((h[i+1]-h[i])*120*r.k*r.a))
- end
+ for i=0,39 do line(44+i,24,44+i,s.hk[i][1],s.hk[i][2]) end
  if t()%1<.7 then line(46,14,46,24,TXT) end
  -- ride: speed, distance, time
  tile(86,4,42,22)
@@ -134,8 +138,10 @@ local function hud_bottom(s)
  -- rpe: green to 4, yellow to 7, then red
  A.text(sl[2].." "..s.db[s.pg],85,119,s.pg<2 and split"11,11,11,11,10,10,10,8,8,8"[s.db[1]] or TXT)
  if s.pg==1 then
-  -- lub-dub: strong pulse, then a weaker one, at the real hr
-  local p=(t()*s.hr/60)%1
+  -- lub-dub: strong pulse, then a weaker one, at
+  -- the real hr (30 redraws a second)
+  local p=s.hb
+  s.hb=(p+s.hr/1800)%1
   A.icon("heart",115,109,RED,.8+.3*max(p<.14 and 1-p/.14 or 0,p>=.2 and p<.34 and .6*(1-(p-.2)/.14) or 0))
  end
 end
@@ -162,10 +168,18 @@ local function gm(r,m)
  local p=m/250/r.k%1
  return (prof(r,p+.01)-prof(r,p))*300*r.a
 end
-local function cu(r,m)
- if lk>1 and abs(gm(r,m))>2 then return sin(m/9+r.f)*.5 end
- local v=sin(m/150+r.f)
- return (abs(v)>.4 and v or 0)*.12
+-- road unit m (whole): {m,height,bend,|grade|}.
+-- they never change on a route, so it keeps
+-- the last 128 (a frame draws 91)
+local function seg(r,m)
+ r.g=r.g or {}
+ local c=r.g[m%128]
+ if not c or c[1]!=m then
+  local g,v=abs(gm(r,m)),sin(m/150+r.f)
+  c={m,el(r,m),lk>1 and g>2 and sin(m/9+r.f)*.5 or (abs(v)>.4 and v or 0)*.12,g}
+  r.g[m%128]=c
+ end
+ return c
 end
 -- the road z metres ahead (clips what follows):
 -- lerped between segments, no closure per call
@@ -254,7 +268,8 @@ local function road(s)
  local u=d*250
  local b,f=u\1,u%1
  sg.f=f
- s.hd+=cu(r,b)*(u-s.lu)*20 s.lu=u
+ local dx=seg(r,b)[3]
+ s.hd+=dx*(u-s.lu)*20 s.lu=u
  s.bf+=1
  -- the horizon tilts with the grade: uphill
  -- it sinks (you look up the road), downhill
@@ -267,14 +282,17 @@ local function road(s)
  -- (look arcade): the rows above the
  -- horizon wobble 2 px
  g=lk>1 and g>5
- for y=0,60 do memcpy(0x6000+y*64,0x8000+(y+12-s.ho\1)*64+(g and y>34 and sin(t()+y/7)\1 or 0),64) end
+ local o=0x8300-s.ho\1*64
+ memcpy(0x6000,o,0xf40)
+ if g then for y=0x8c0,0xf00,64 do memcpy(0x6000+y,o+y+sin(t()+y/448)\1,64) end end
  rectfill(0,61,127,127,GRASS)
- local x,dx,top,cam=0,-cu(r,b)*f,128,el(r,u)+6.5
+ local x,top,cam=0,128,el(r,u)+6.5
+ dx*=-f
  for i=0,90 do
   local m=b+i
-  local p=8/((i-f)*4+8)
-  local y,cx,w=60+(cam-el(r,m))*8*p,64+x*8*p,56*p
-  x+=dx dx+=cu(r,m)
+  local e,p=seg(r,m),8/((i-f)*4+8)
+  local y,cx,w=60+(cam-e[2])*8*p,64+x*8*p,56*p
+  x+=dx dx+=e[3]
   sg[i]={y,p,cx,w,top}
   -- past 160 m only a ribbon: the road far
   -- ahead, winding up the hills (stunts-like)
@@ -283,20 +301,22 @@ local function road(s)
   elseif i>0 and y<top then
    -- curbs by grade (as the hud profile):
    -- red/white flat, yellow, orange, red
-   local q,k=sg[i-1],abs(gm(r,m))
-   local kc=k<3 and RED or gc(k)
-   for v=max(y\1,0),top-1 do
+   local q,k,n,c1,c2=sg[i-1],e[4],max(y\1,0),ONACC,SUB2
+   if m%2<1 then c1,c2=k<3 and RED or gc(k),DARK end
+   -- grass bands every 4 m (dithered darker:
+   -- fits every light mood)
+   if n<=top-1 then
+    fillp(m%2<1 and 0 or 0x5a5a)
+    rectfill(0,n,127,top-1,0x23)
+    fillp()
+   end
+   for v=n,top-1 do
     local t=mid(0,(v-y)/(q[1]-y),1)
     local c,h=cx+(q[3]-cx)*t,w+(q[4]-w)*t
     -- rectfill beats line for spans; curbs
-    -- under the road: 3 calls a row
-    -- grass bands every 4 m (dithered darker:
-    -- fits every light mood), red/white curbs
-    fillp(m%2<1 and 0 or 0x5a5a)
-    rectfill(0,v,127,v,0x23)
-    fillp()
-    rectfill(c-h,v,c+h,v,m%2<1 and kc or ONACC)
-    rectfill(c-h+2,v,c+h-2,v,m%2<1 and DARK or SUB2)
+    -- under the road
+    rectfill(c-h,v,c+h,v,c1)
+    rectfill(c-h+2,v,c+h-2,v,c2)
    end
    -- climbs: the grade painted on the
    -- asphalt every 100 m (fans' chalk)
@@ -419,12 +439,12 @@ ui.use{p={
    -- rider profile for the host physics
    -- + ride title (workout or route name)
    local pf={ui.get"kg",ui.get"cm"-100,ui.get"bike",ui.get"diff",ui.get"ftp"\5,ui.get"snap",ui.get"bots",Z.rs}
-   local nm=Z.wk>0 and wks[Z.wk][1] or s.r.n
+   local nm=X.nm and X.nm() or s.r.n
    for i=1,min(#nm,21) do add(pf,ord(nm,i)) end
    br.send(5,pf)
    s.w=0 s.v=0 s.hr=100 s.cad=85 s.zt={1,1,1,1,1,1} s.np=0
-   s.dw=0 s.dv=0 s.dh=0 s.de=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
-   s.lx=0 s.hd=0 s.lu=0 s.bf=0 s.pt={} s.sk=0 s.hs=0 s.ho=0
+   s.dw=0 s.dv=0 s.da={0,0,0} s.db={0,0,0} s.lb=board(s)
+   s.lx=0 s.hd=0 s.lu=0 s.bf=0 s.pt={} s.sk=0 s.hs=0 s.ho=0 s.c=0 s.hb=0
    -- no lane unless the race cart sets one
    poke(0x5f97,0)
    s.bl=100 s.av=0 s.el=0 br.st=nil
@@ -451,8 +471,9 @@ ui.use{p={
    -- enter/p (ui.update keeps pico-8's own
    -- menu shut) or click y: pause; held o/x
    -- don't fire on resume (hold counters
-   -- past a tap)
-   if btnp(6) or br.key(5) then s[4],s[5]=99,99 ui.open("pause",s) return end
+   -- past a tap); no s.dq: the light and the
+   -- readouts are back with the first frame
+   if btnp(6) or br.key(5) then s[4],s[5],s.dq=99,99 ui.open("pause",s) return end
    if X.update(s) then return end
    poke4(0x5f8c,s.d)
    s.et+=1/60
@@ -475,10 +496,10 @@ ui.use{p={
      local function u(i) return b[i]+b[i+1]*256 end
      s.av,s.np,s.el,s.bl,s.bm,s.zt,s.rp=u(1),u(5),u(9),b[11],u(12),{unpack(b,14,19)},b[20]
     end
-    s.wt=flr(s.sw) s.dv=flr(dk(s.v)) s.dh=flr(s.hr) s.de=flr(s.el)
+    s.wt=flr(s.sw) s.dv=flr(dk(s.v))
     s.lb=board(s)
-    s.da={s.dh,flr(s.av),flr(s.bl)}
-    s.db={s.rp or 1,flr(s.np),s.de.."M"}
+    s.da={flr(s.hr),flr(s.av),flr(s.bl)}
+    s.db={s.rp or 1,flr(s.np),flr(s.el).."M"}
    end
    -- watts run to the new value (odometer)
    local dw=(s.wt or 0)-s.dw
@@ -490,7 +511,12 @@ ui.use{p={
    -- speed: host physics, else a rough stand-in
    local v=br.on() and br.spd() or max(8,20+s.w/ftp()*15-gr*1.5)
    s.v=v
-   s.d+=v/3600/60
+   -- a frame is only some 9 of the smallest
+   -- steps of a number: s.c carries what the
+   -- division drops (else 25 km/h rides 23)
+   s.c+=v/3600
+   local q=s.c/60
+   s.d+=q s.c-=q*60
    if X.hold and X.hold(s) then s.d=0 end
    local z=zr(s.w/ftp())
    -- zone change: bounce the power number

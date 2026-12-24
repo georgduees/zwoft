@@ -58,7 +58,7 @@ await until(() => pin(2), 2);
 await wait(3000);
 await shot('08-ride');
 for (let i = 1; i <= +(process.env.SHOTS ?? 0); i++) { await wait(4000); await shot(`08-ride-${i}`); }
-await press('ArrowUp');
+await press('Enter');
 await shot('09-pause');
 await press('ArrowDown');
 await press('x');

@@ -72,8 +72,11 @@ ui.use{p={
    s.lu=lvl()<1+flr(min(dget(16)+s.g,30000)/ZK.xpl)
    dset(16,min(dget(16)+s.g,30000))
    -- history: 6 rides x (dist, secs, avg w) in slots 22-39
-   for i=39,25,-1 do dset(i,dget(i-3)) end
-   dset(22,s.g) dset(23,flr(a.t)) dset(24,flr(a.aw))
+   -- (under 100 m: no ride, it would push one out)
+   if s.g>0 then
+    for i=39,25,-1 do dset(i,dget(i-3)) end
+    dset(22,s.g) dset(23,flr(a.t)) dset(24,flr(a.aw))
+   end
    dset(21,min(dget(21)+s.g,30000))
   end,
   update=function(s)
@@ -135,7 +138,7 @@ ui.use{p={
    if s.pg==1 then
     local t={
      {"TIME",tm(r.t)},{"DISTANCE",dd(r.d)},
-     {"AVG POWER",flr(r.aw).."W"},{"EFFORT","RPE "..min(10,flr(r.ld*60/max(r.t,60)+.5)).." L"..r.ld},
+     {"AVG POWER",flr(r.aw).."W"},{"EFFORT","RPE "..min(10,flr(r.ld/max(r.t/60,1)+.5)).." L"..r.ld},
      {"ENERGY",flr(r.kj).."KJ"},{"ELEVATION",flr(r.el).."M"}}
     for i,v in ipairs(t) do
      M.stat(v[1],v[2],3+(i-1)%2*63,16+flr((i-1)/2)*24,59,22)

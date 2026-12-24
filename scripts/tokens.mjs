@@ -10,6 +10,9 @@ const dir = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'ca
 const LIMIT = 8192;
 const FREE = new Set(['end', 'local', ')', ']', '}', ',', '.', ':', ';']);
 
+// words a value can follow
+const WORDS = new Set(['and', 'or', 'not', 'return', 'if', 'elseif', 'while', 'until', 'in', 'then', 'else', 'do', 'repeat']);
+
 function source(file) {
   const text = fs.readFileSync(path.join(dir, file), 'utf8');
   const lua = file.endsWith('.p8') ? text.split('__lua__')[1]?.split(/\n__\w+__/)[0] ?? '' : text;
@@ -21,12 +24,14 @@ export function count(lua) {
   const re = /\[\[[\s\S]*?\]\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|0x[\da-f.]+|0b[01.]+|\d+\.?\d*(?:e-?\d+)?|\.\d+|[A-Za-z_]\w*|\.\.\.|\.\.=?|[<>=!~]=|>>>?=?|<<>|>><|<<=?|\/\/=?|\\=|[+\-*\/%^&|@$#]=?|\S/gi;
   let n = 0;
   let prev = '';
+  let before = ''; // the token before prev
   for (const m of code.matchAll(re)) {
     const t = m[0];
-    if (FREE.has(t)) { prev = t; continue; }
-    // "-5": the minus is part of the number unless it follows a value
-    if (/^[\d.]/.test(t) && prev === '-' ) { prev = t; continue; }
-    n++;
+    // "-5": the minus is part of the number unless it follows a value ("a-5")
+    const value = /^(?:[\w.\])}"']|\[\[)/.test(before) && !/^\.\.=?$/.test(before) && !WORDS.has(before);
+    const joined = /^\.?\d/.test(t) && prev === '-' && !value;
+    if (!FREE.has(t) && !joined) n++;
+    before = prev;
     prev = t;
   }
   return n;
