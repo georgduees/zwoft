@@ -44,6 +44,12 @@ Every timing press (pump, tube, food) shows how it went for a moment:
 `miss`, `good` or `perfect!` (pumping: with the tyre's %).
 The pause menu lists the keys of the mode you are riding.
 
+AUTOPAUSE (setting, on by default): alone and with a trainer or power meter,
+the ride waits when you stand without pedalling for 3 seconds (downhill
+you roll on, as on the road); a workout
+waits as soon as you stop pedalling for 3 seconds. The first watts go on.
+Never in rooms and races. WEEKLY GOAL counts from Monday.
+
 ## The road
 
 The road is pseudo-3D (after pZwift): 4 m segments with the route's real
