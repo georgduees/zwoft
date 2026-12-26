@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-26
+
+### Fixed
+- A race room that was gone when its riders came back (all away for over a minute, server restart) could open again as a group ride without bots that never ended, if a guest from a link was back first. It opens as the same race now.
+
 ## [1.10.0] - 2026-12-26
 
 ### Security
