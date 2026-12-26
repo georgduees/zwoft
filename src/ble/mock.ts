@@ -25,6 +25,8 @@ export interface MockRadio {
   drop(id: string): void;
   /** while false, connecting to the device fails */
   setAvailable(id: string, available: boolean): void;
+  /** the simulated rider stops pedalling, or goes on */
+  pedal(on: boolean): void;
 }
 
 export interface MockClick {
@@ -65,8 +67,9 @@ export function createMockBluetooth(
   // the simulated rider pedals ~88 rpm; the trainer brakes like the road it
   // was told to simulate (SIM) or holds the target (ERG): see physics/trainer-sim.ts
   const control = { mode: 'sim' as 'sim' | 'erg', gradePct: 0, targetW: 200 };
-  const cadence = () => Math.round(simulatedCadence(Date.now() - t0));
-  const watts = () => simulatedPowerW(cadence(), control);
+  let pedalling = true;
+  const cadence = () => (pedalling ? Math.round(simulatedCadence(Date.now() - t0)) : 0);
+  const watts = () => (pedalling ? simulatedPowerW(cadence(), control) : 0);
 
   const make = (name: string, id: string, chars: Record<number | string, Emitter>, tick: () => void) => {
     const device = new EventTarget() as BluetoothDevice;
@@ -118,7 +121,7 @@ export function createMockBluetooth(
   let eventTime = 0;
   const cadenceDevice = make('Mock Cadence', 'mock-cadence', csc, () => {
     revolutions = (revolutions + 1) & 0xffff;
-    eventTime = (eventTime + Math.round(60 * 1024 / cadence())) & 0xffff;
+    eventTime = (eventTime + Math.round(60 * 1024 / Math.max(cadence(), 1))) & 0xffff;
     csc[CSC_MEASUREMENT]?.emit([0x02, ...u16(revolutions), ...u16(eventTime)]);
   });
 
@@ -152,6 +155,7 @@ export function createMockBluetooth(
   const radio: MockRadio = {
     drop: (id) => all.get(id)?.gatt?.disconnect(),
     setAvailable: (id, available) => { if (available) unavailable.delete(id); else unavailable.add(id); },
+    pedal: (on) => { pedalling = on; },
   };
 
   const granted = new Set<BluetoothDevice>();

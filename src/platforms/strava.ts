@@ -19,6 +19,8 @@ export interface UploadResult {
 interface Storage { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 
 const KEY = 'zwoft.strava';
+/** one-time number of the sign-in this browser started */
+const NONCE_KEY = 'zwoft.strava.nonce';
 
 export class Strava {
   constructor(
@@ -54,9 +56,15 @@ export class Strava {
     this.storage.removeItem(KEY);
   }
 
-  /** Strava's consent page; comes back to `returnUrl#strava=...`. */
+  /**
+   * Strava's consent page; comes back to `returnUrl#strava=...&state=<nonce>`.
+   * The nonce ties the answer to this browser: a link made by someone else
+   * cannot connect their account here (rides would go to them).
+   */
   loginUrl(returnUrl: string): string {
-    return `${this.api}/strava/login?return=${encodeURIComponent(returnUrl)}`;
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    this.storage.setItem(NONCE_KEY, nonce);
+    return `${this.api}/strava/login?return=${encodeURIComponent(returnUrl)}&nonce=${nonce}`;
   }
 
   /**
@@ -66,6 +74,9 @@ export class Strava {
   takeFromHash(hash: string): string | null {
     const ok = hash.match(/strava=([A-Za-z0-9_-]+)/);
     if (ok?.[1]) {
+      const nonce = this.storage.getItem(NONCE_KEY);
+      if (!nonce || hash.match(/[#&]state=([A-Za-z0-9_-]+)/)?.[1] !== nonce) return 'sign-in was not started here, connect again';
+      this.storage.removeItem(NONCE_KEY);
       const bytes = Uint8Array.from(atob(ok[1].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
       this.storage.setItem(KEY, new TextDecoder().decode(bytes));
       return 'connected';

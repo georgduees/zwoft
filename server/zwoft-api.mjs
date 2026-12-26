@@ -40,7 +40,7 @@ import { CARD_GRID, cardSummary, decodeRideCard, drawRideCard } from './ride-car
 import { paintPng } from './png.mjs';
 import { acceptWebSocket } from './websocket.mjs';
 
-export const VERSION = '0.15.0';
+export const VERSION = '0.16.0';
 /** ping interval; connections silent for 3 intervals are dropped */
 export const PING_MS = 20_000;
 const MAX_UPLOAD = 25 * 1024 * 1024;
@@ -112,6 +112,12 @@ function allowedReturn(url, config) {
     return null;
   }
 }
+
+/** OAuth state: the page's one-time number (it checks it on return) before the return url. */
+const loginState = (state) => {
+  const m = state.match(/^([A-Za-z0-9_-]{16,64})\.(.*)$/);
+  return m ? { nonce: m[1], url: m[2] } : { nonce: '', url: state };
+};
 
 const b64url = (s) => Buffer.from(s).toString('base64url');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -321,17 +327,20 @@ export function createServer(config = loadConfig()) {
       if (req.method === 'GET' && url.pathname === '/strava/login') {
         const back = allowedReturn(url.searchParams.get('return') ?? '', config);
         if (!back) { json(res, 400, { error: 'return url not allowed' }); return; }
+        const nonce = url.searchParams.get('nonce') ?? '';
+        if (nonce && !/^[A-Za-z0-9_-]{16,64}$/.test(nonce)) { json(res, 400, { error: 'bad nonce' }); return; }
         const auth = new URL(`${config.stravaBase}/oauth/authorize`);
         auth.search = new URLSearchParams({
           client_id: config.clientId, response_type: 'code', approval_prompt: 'auto',
-          scope: 'activity:write', redirect_uri: `${config.publicUrl}/strava/callback`, state: back.href,
+          scope: 'activity:write', redirect_uri: `${config.publicUrl}/strava/callback`, state: nonce ? `${nonce}.${back.href}` : back.href,
         }).toString();
         res.writeHead(302, { location: auth.href });
         res.end();
         return;
       }
       if (req.method === 'GET' && url.pathname === '/strava/callback') {
-        const back = allowedReturn(url.searchParams.get('state') ?? '', config);
+        const state = loginState(url.searchParams.get('state') ?? '');
+        const back = allowedReturn(state.url, config);
         if (!back) { json(res, 400, { error: 'return url not allowed' }); return; }
         back.hash = '';
         const code = url.searchParams.get('code');
@@ -344,7 +353,7 @@ export function createServer(config = loadConfig()) {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ client_id: config.clientId, client_secret: config.clientSecret, code, grant_type: 'authorization_code' }),
         });
-        const target = r.status === 200 ? `#strava=${b64url(JSON.stringify(tokens(r.body)))}` : '#strava-error=token';
+        const target = r.status === 200 ? `#strava=${b64url(JSON.stringify(tokens(r.body)))}${state.nonce ? `&state=${state.nonce}` : ''}` : '#strava-error=token';
         res.writeHead(302, { location: `${back.href}${target}` });
         res.end();
         return;

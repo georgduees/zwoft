@@ -69,6 +69,18 @@ describe('zwoft-api', () => {
     expect(denied.headers.get('location')).toBe('https://www.duees.de/zwoft/#strava-error=access_denied');
   });
 
+  it('carries the one-time number of the page through the sign-in', async () => {
+    const nonce = '0123456789abcdef0123456789abcdef';
+    const back = encodeURIComponent('https://www.duees.de/zwoft/');
+    const r = await fetch(`${base}/strava/login?return=${back}&nonce=${nonce}`, { redirect: 'manual' });
+    const state = new URL(r.headers.get('location') ?? '').searchParams.get('state') ?? '';
+    const done = await fetch(`${base}/strava/callback?code=abc&scope=activity:write&state=${encodeURIComponent(state)}`, { redirect: 'manual' });
+    expect(done.headers.get('location')).toMatch(new RegExp(`^https://www\\.duees\\.de/zwoft/#strava=[\\w-]+&state=${nonce}$`));
+    expect((await fetch(`${base}/strava/login?return=${back}&nonce=short`, { redirect: 'manual' })).status).toBe(400);
+    const evil = await fetch(`${base}/strava/callback?code=abc&scope=activity:write&state=${nonce}.${encodeURIComponent('https://evil.example/')}`, { redirect: 'manual' });
+    expect(evil.status).toBe(400);
+  });
+
   it('refreshes tokens', async () => {
     const r = await fetch(`${base}/strava/refresh`, { method: 'POST', body: JSON.stringify({ refresh_token: 'rt' }) });
     expect((await r.json()).access_token).toBe('at-refresh_token');

@@ -54,6 +54,41 @@ test('connect mock sensors, start the cart and ride with trainer control', async
   await page.screenshot({ path: 'test-results/ride.png' });
 });
 
+test('autopause: the ride waits while you stand and goes on with the first watts', async ({ page }) => {
+  await page.goto('./?mock=1');
+  await page.getByText('Connect devices here instead').click();
+  await page.getByRole('button', { name: /smart trainer/i }).click();
+  await expect(page.locator('[data-state="trainer"]')).toHaveText('✔ Mock Trainer');
+  await page.locator('#zw-go').click();
+  await expect.poll(() => pin(page, 2), { timeout: 20_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await press(page, 'z'); // skip the rider profile of the very first start
+  await page.waitForTimeout(300);
+  await page.locator('#canvas').screenshot({ path: 'test-results/home.png' });
+  await press(page, 'x'); // RIDE -> devices
+  await press(page, 'ArrowDown', 6);
+  await press(page, 'x'); // CONTINUE -> route
+  await press(page, 'x'); // START
+  await expect.poll(() => pin(page, 21), { timeout: 20_000 }).toBe(1);
+  const samples = () => page.evaluate(() => window.__zwoft!.host.recorder!.ride!.samples.length);
+  await expect.poll(samples).toBeGreaterThan(2);
+  await page.evaluate(() => window.__zwoft!.mockRadio!.pedal(false));
+  await expect.poll(() => u16(page, 4)).toBe(0);
+  // still rolling: the ride goes on
+  await page.waitForTimeout(4000);
+  expect(await pin(page, 21)).toBe(1);
+  // the route starts downhill: hold the bike instead of rolling out for minutes
+  await page.evaluate(() => { const p = window.__zwoft!.host.physics; p.stop(); p.step = () => 0; });
+  await expect.poll(() => pin(page, 21), { timeout: 10_000 }).toBe(2);
+  const waiting = await samples();
+  await page.waitForTimeout(2500);
+  expect(await samples()).toBe(waiting); // nothing is recorded meanwhile
+  await page.locator('#canvas').screenshot({ path: 'test-results/autopause.png' });
+  await page.evaluate(() => { const z = window.__zwoft!; Reflect.deleteProperty(z.host.physics, 'step'); z.mockRadio!.pedal(true); });
+  await expect.poll(() => pin(page, 21), { timeout: 10_000 }).toBe(1);
+  await expect.poll(samples).toBeGreaterThan(waiting + 1);
+});
+
 test('a Zwift Click set drives the whole cart', async ({ page }) => {
   await page.goto('./?mock=1');
   await page.getByText('Connect devices here instead').click();

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Strava sign-in: the page takes an account only from a sign-in it started itself (zwoft-api 0.16.0).
+
+### Added
+- The AUTOPAUSE setting works: alone and with a trainer or power meter, a ride waits when you stop, a workout as soon as you stop pedalling.
+
+### Fixed
+- WEEKLY GOAL starts at 0 every Monday; it added up all rides so far.
+
 ## [1.10.1] - 2026-12-26
 
 ### Fixed

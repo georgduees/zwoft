@@ -12,10 +12,26 @@ describe('Strava client', () => {
   it('stores the tokens from the return fragment', () => {
     const s = new Strava('https://api', memory());
     expect(s.takeFromHash('')).toBeNull();
-    expect(s.takeFromHash(`#strava=${b64url(JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_at: 1 }))}`)).toBe('connected');
+    const login = new URL(s.loginUrl('https://www.duees.de/zwoft/'));
+    expect(login.origin + login.pathname).toBe('https://api/strava/login');
+    expect(login.searchParams.get('return')).toBe('https://www.duees.de/zwoft/');
+    const back = `#strava=${b64url(JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_at: 1 }))}&state=${login.searchParams.get('nonce')}`;
+    expect(s.takeFromHash(back)).toBe('connected');
     expect(s.connected).toBe(true);
     expect(s.takeFromHash('#strava-error=access_denied')).toBe('access_denied');
-    expect(s.loginUrl('https://www.duees.de/zwoft/')).toBe('https://api/strava/login?return=https%3A%2F%2Fwww.duees.de%2Fzwoft%2F');
+    s.disconnect();
+    s.takeFromHash(back); // each sign-in counts once
+    expect(s.connected).toBe(false);
+  });
+
+  it('takes no account from a link this browser did not ask for', () => {
+    const s = new Strava('https://api', memory());
+    const foreign = `#strava=${b64url(JSON.stringify({ access_token: 'evil', refresh_token: 'evil', expires_at: 1 }))}`;
+    expect(s.takeFromHash(foreign)).toMatch(/not started here/);
+    s.loginUrl('https://www.duees.de/zwoft/');
+    expect(s.takeFromHash(foreign)).toMatch(/not started here/);
+    expect(s.takeFromHash(`${foreign}&state=0123456789abcdef`)).toMatch(/not started here/);
+    expect(s.connected).toBe(false);
   });
 
   it('refreshes an expired token, uploads and waits for the activity', async () => {
