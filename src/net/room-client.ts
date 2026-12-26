@@ -187,8 +187,9 @@ export class RoomClient {
     switch (msg.type) {
       case MsgType.WELCOME:
         this.joined = true;
-        // reconnects go back to the room we got (QUICK: the one the server picked)
-        if (this.request) this.request = { ...this.request, code: msg.code, quick: false };
+        // reconnects go back to the room we got (QUICK: the one the server picked); if it is gone
+        // by then they open it again: with its route (a link's guest asked without knowing it)
+        if (this.request) this.request = { ...this.request, code: msg.code, route: msg.route, quick: false };
         this.id = msg.id;
         this.route = msg.route;
         this.code = msg.code;
@@ -223,6 +224,7 @@ export class RoomClient {
       case MsgType.RULES:
         this.real = msg.real;
         this.cup = !!msg.cup;
+        if (this.request) this.request = { ...this.request, real: this.real, cup: this.cup };
         break;
       case MsgType.CUP:
         this.events.onCup?.({ round: msg.round, races: msg.races, over: msg.over, standings: msg.standings, white: msg.white ?? null });
