@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-26
+
 ### Security
 - Strava sign-in: the page takes an account only from a sign-in it started itself (zwoft-api 0.16.0).
 
