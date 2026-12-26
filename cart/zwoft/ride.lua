@@ -13,6 +13,7 @@ end
 
 X={
  init=function(s)
+  s.ap=0
   -- item fx setting for race rooms
   br.send(8,{4,ui.get"ifx"})
   if Z.wk>0 then
@@ -35,6 +36,15 @@ X={
    end
    if n[2]!=Z.rs and s.d<.05 then Z.rs=n[2] s.r=routes[Z.rs] s.hk=nil end
   end
+  -- autopause (alone, with a trainer or power
+  -- meter): 3 s without watts once you stand; a
+  -- workout waits at once, rolling or not. the
+  -- first watts go on. a sensor that falls asleep
+  -- meanwhile keeps the pause
+  s.ap=not s.gc and ui.get"autop"==1 and br.pw()<1
+   and (s.ap>180 or br.real() and (Z.wk>0 or br.spd()<1))
+   and min(s.ap+1,181) or 0
+  if s.ap>180 then br.ride(0,1,0,2) return true end
  end,
  -- a workout names the ride
  nm=function() return Z.wk>0 and wks[Z.wk][1] end,
@@ -65,4 +75,9 @@ X={
    end
   end
  end,
- draw=function() end}
+ draw=function(s)
+  if s.ap>180 then
+   rectfill(14,60,113,70,CARD) rect(14,60,113,70,ACC)
+   print("AUTOPAUSE: PEDAL TO GO",20,63,TXT)
+  end
+ end}

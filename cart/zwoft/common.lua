@@ -27,6 +27,16 @@ local function xpf() return (dget(16)%ZK.xpl)/ZK.xpl end
 local function dk(km) return ui.get"unit"==1 and km*ZK.mi or km end
 local function du() return ui.get"unit"==1 and "MI" or "KM" end
 local function dd(km) return flr(dk(km)*10+.5)/10 ..du() end
+-- km/10 ridden this week (slot 21): a new week
+-- (monday, local date) starts at 0. slot 20: the
+-- week it belongs to
+local function week()
+ local y,m=stat(90)-2000,stat(91)
+ if m<3 then y-=1 m+=12 end
+ local w=(y*365+y\4+(m*153-457)\5+stat(92)+1)\7
+ if w!=dget(20) then dset(20,w) dset(21,0) end
+ return dget(21)
+end
 local function zr(r)
  return r<.55 and 1 or r<.76 and 2 or r<.91 and 3 or r<1.06 and 4 or r<1.21 and 5 or 6
 end

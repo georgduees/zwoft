@@ -64,7 +64,7 @@ end
 -- ## home tabs ##
 local function tab_home()
  local r=routes[Z.rs]
- local km=dk(dget(21)/10)
+ local km=dk(week()/10)
  M.card(3,15,122,52)
  A.text("CONTINUE",9,19,SUB)
  A.text(r.n,9,26)

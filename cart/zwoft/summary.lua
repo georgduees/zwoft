@@ -77,7 +77,7 @@ ui.use{p={
     for i=39,25,-1 do dset(i,dget(i-3)) end
     dset(22,s.g) dset(23,flr(a.t)) dset(24,flr(a.aw))
    end
-   dset(21,min(dget(21)+s.g,30000))
+   dset(21,min(week()+s.g,30000))
   end,
   update=function(s)
    -- the podium: any button goes on
