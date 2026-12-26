@@ -123,4 +123,9 @@ export const H2C = {
   TRACK: 0x0f, // [route]  the race cart rides this track now (cup); 0 = the cup is over, the ride ends
 } as const;
 
+/** Host -> cart messages that carry a whole state: the cart keeps only the last, so a newer one replaces one still waiting. */
+export const H2C_STATES: ReadonlySet<number> = new Set([
+  H2C.RACE, H2C.TACKS, H2C.PULL, H2C.REPAIR, H2C.PANEL, H2C.ENERGY, H2C.STATS, H2C.HUD,
+]);
+
 export type Gpio = number[];

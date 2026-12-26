@@ -142,10 +142,78 @@ describe('CRIT referee', () => {
     race.join(3, { name: 'LATE' });
     step(1, [[1, 1000], [2, 1200], [3, 2000]]);
     expect(race.order()).toEqual([2, 1, 3]);
-    step(1, [[1, 4801], [2, 4700]]);
+    step(1, [[1, 3201], [2, 3100]]); // the line is at 3200
     expect(race.placeOf(1)).toBe(1);
     expect(race.phase).toBe(Phase.RESULT); // the only human finished
     expect(race.result).toEqual([1, 2]);
+  });
+});
+
+describe('CRIT places', () => {
+  /** `n` people racing, already past the start */
+  const people = (n: number) => {
+    const race = new CritRace({ seed: 1 });
+    for (let id = 1; id <= n; id++) race.join(id, { name: `R${id}` });
+    race.tick(CRIT.warmupS, at([]));
+    race.tick(CRIT.warmupS + CRIT.countdownS, at([]));
+    return { race, step: (s: number, m: [number, number][]) => race.tick(race.t + s, at(m)) };
+  };
+
+  it('a photo finish and a sprint within one tick go to who crossed first, not to who joined first', () => {
+    const { race, step } = people(3);
+    step(100, [[1, 1598], [2, 1599], [3, 1597]]);
+    // all three cross the sprint (1600 m) in these 0.2 s: 2 first, then 1, then 3
+    const sprint = step(0.2, [[1, 1600.5], [2, 1601.5], [3, 1600]]).filter((e) => e.kind === 'prime');
+    expect(sprint.map((e) => e.kind === 'prime' && [e.id, e.points])).toEqual([[2, 5], [1, 3], [3, 1]]);
+    step(100, [[1, 3198], [2, 3199], [3, 3190]]);
+    const t = race.t;
+    const finish = step(0.2, [[1, 3200.5], [2, 3201.5], [3, 3193]]).filter((e) => e.kind === 'finish');
+    expect(finish).toEqual([{ kind: 'finish', id: 1, place: 2 }, { kind: 'finish', id: 2, place: 1 }]);
+    expect(race.riders.get(2)!.finished).toBeCloseTo(t + 0.2 * (1 / 2.5), 6);
+    step(10, [[3, 3201]]);
+    expect(race.result).toEqual([2, 1, 3]);
+  });
+
+  it('who leaves after finishing stays in the result, who leaves before does not', () => {
+    const { race, step } = people(3);
+    step(100, [[1, 3000], [2, 2900], [3, 2800]]);
+    step(10, [[1, 3300], [2, 2950], [3, 2850]]);
+    race.leave(1);
+    race.leave(3);
+    expect(race.placeOf(2)).toBe(2);
+    step(10, [[2, 3201]]);
+    expect(race.phase).toBe(Phase.RESULT);
+    expect(race.result).toEqual([1, 2]);
+    step(1, []);
+    expect([...race.riders.keys()]).toEqual([2]); // gone with the race
+  });
+
+  it('a race everybody has left ends for the late joiner', () => {
+    const { race, step } = people(2);
+    step(10, [[1, 100], [2, 100]]);
+    race.join(3, { name: 'LATE' });
+    race.leave(1);
+    race.leave(2);
+    step(0.2, []);
+    expect(race.phase).toBe(Phase.RESULT);
+    step(CRIT.resultS, []);
+    expect(race.phase).toBe(Phase.WARMUP);
+  });
+
+  it('placeOf counts what order() sorts, ties too', () => {
+    const random = rng(3);
+    for (let k = 0; k < 200; k++) {
+      const race = new CritRace();
+      for (let id = 1; id <= 9; id++) {
+        race.join(id);
+        const r = race.riders.get(id)!;
+        r.m = Math.floor(random() * 4);
+        r.racing = random() < 0.8;
+        r.finished = random() < 0.4 ? Math.floor(random() * 3) : null;
+      }
+      expect([...race.riders.keys()].map((id) => race.placeOf(id))).toEqual([...race.riders.keys()].map((id) => race.order().indexOf(id) + 1));
+    }
+    expect(new CritRace().placeOf(1)).toBe(0);
   });
 });
 

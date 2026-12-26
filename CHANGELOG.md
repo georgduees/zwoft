@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-26
+
+### Security
+- zwoft-api 0.15.0: malformed requests and floods no longer end or stall the server and its rooms. Limits on connections, rooms, frames, unread data and uploads; an error ends one connection or room.
+
+### Added
+- The screen stays on while riding.
+- A message when saving the ride fails.
+
+### Changed
+- A hidden page or a stopped player pauses the ride; before, it was recorded on with the last watts. The trainer keeps its load.
+- Races: riders crossing the line, a sprint or a climb within the same 0.2 s rank by when they crossed. Who finishes and leaves keeps the place.
+- Ride and race carts need about a third less CPU per frame; a full race room less than half on the server.
+- An unchanged cart is not downloaded again after a release.
+
+### Fixed
+- Holding Enter, P or the pause button for half a second opened PICO-8's own menu over the game; RESET CART there threw the ride away.
+- The distance in the game fell short (25 km/h rode 23).
+- Trainer: after a silence no backlog of old grades; failed commands are repeated; control lost to another app is taken back.
+- Bluetooth: a drop while connecting no longer multiplies the reconnects.
+- Rooms: a connection that hangs is retried after 10 s; a drop between cup races keeps seat and points; QUICK RACE cannot replace a room; opening an event link again keeps the official result.
+- The first visit after a release could run the new page with the old cart.
+- A workout on a circuit runs its ERG targets; RPE of long rides; the second ride of a visit has its own title; max heart rate is learned from a single ride per visit; rides under 100 m no longer push out the history.
+
+### Development
+- `deploy/ci-check.sh` does not test the same files twice; the release worker checks release branches ahead of `main`.
+- Token counter agrees with PICO-8 (it read about 50-70 too low).
+
 ## [1.9.0] - 2026-12-22
 
 ### Added

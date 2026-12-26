@@ -2,19 +2,12 @@
 // Two browsers with the cart open a cup room, race its first track (about 11 minutes with
 // the demo riders) and move on to the second together.
 import { expect, test, type Page } from '@playwright/test';
+import { press } from './keys';
 import { CRIT_TRACKS } from '../server/tracks.mjs';
 
 test.skip(!process.env.LIVE, 'needs the live zwoft-api (LIVE=1)');
 
 const pin = (page: Page, index: number) => page.evaluate((i) => window.pico8_gpio[i] ?? 0, index);
-const press = async (page: Page, key: string, times = 1) => {
-  for (let i = 0; i < times; i++) {
-    await page.keyboard.down(key);
-    await page.waitForTimeout(120);
-    await page.keyboard.up(key);
-    await page.waitForTimeout(150);
-  }
-};
 /** the room client: race state, code, route, cup flag */
 const info = (page: Page) => page.evaluate(() => {
   const c = window.__zwoft!.host.group?.client;

@@ -1,19 +1,12 @@
 // Against the real zwoft-api on Uberspace: LIVE=1 npx playwright test e2e/crit-live.spec.ts
 // Two browsers with the cart race a whole CRIT (about 10 minutes with the demo riders).
 import { expect, test, type Page } from '@playwright/test';
+import { press } from './keys';
 import { circuitGrade } from '../server/crit-bots.mjs';
 
 test.skip(!process.env.LIVE, 'needs the live zwoft-api (LIVE=1)');
 
 const pin = (page: Page, index: number) => page.evaluate((i) => window.pico8_gpio[i] ?? 0, index);
-const press = async (page: Page, key: string, times = 1) => {
-  for (let i = 0; i < times; i++) {
-    await page.keyboard.down(key);
-    await page.waitForTimeout(120);
-    await page.keyboard.up(key);
-    await page.waitForTimeout(150);
-  }
-};
 /** race state, distance (m) and road grade the cart rides */
 const info = (page: Page) => page.evaluate(() => {
   const z = window.__zwoft!;

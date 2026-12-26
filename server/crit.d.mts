@@ -22,6 +22,8 @@ export interface CritRider {
   lane: number; laneFrom: number; laneT: number;
   push: { role: 'pushing' | 'pushed'; with: number } | null;
   graceUntil?: number;
+  /** left after finishing: stays in the result of the running race */
+  gone?: boolean;
   /** sprint and climb points this race */
   sprint?: number; climb?: number;
 }

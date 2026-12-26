@@ -4,7 +4,7 @@
 import { penFor, type Schedule } from '../server/events.mjs';
 import type { BluetoothLike, SensorKind } from './ble/devices';
 import type { MockClick, MockLog, MockRadio } from './ble/mock';
-import { DeviceState, NetStatus } from './bridge/layout';
+import { DeviceState, NetStatus, PIN, Scene } from './bridge/layout';
 import { recoverRides } from './record/recorder';
 import { summarize, type Ride } from './record/ride';
 import { IndexedDbRideStore, MemoryRideStore, type RideStore } from './record/store';
@@ -15,6 +15,8 @@ import { rideCard, rideLink, shareLink } from './share/ride-link';
 import { encodeRideCard } from '../server/ride-card.mjs';
 import { site } from '../site.config.ts';
 import { Host, type DeviceInfo } from './host/host';
+import { KeepAwake } from './host/keep-awake';
+import { PauseButtonTap, tapPauseKeys } from './host/short-pause';
 import { parseRoomCode } from './host/room-code';
 import { Rooms } from '../server/rooms.mjs';
 import { CRIT_TRACKS } from '../server/tracks.mjs';
@@ -31,7 +33,7 @@ declare global {
     p8_give_focus?: () => void;
     p8_update_gamepads?: () => void;
     p8_is_running?: boolean;
-    pico8_state?: { clicked_outside?: boolean };
+    pico8_state?: { clicked_outside?: boolean; is_paused?: number };
     __zwoft?: { host: Host; gpio: number[]; mockLog?: MockLog; mockClick?: MockClick; mockRadio?: MockRadio };
   }
 }
@@ -197,8 +199,11 @@ function exportFromCart(ride: Ride, format: number): void {
   });
 }
 
-async function renderRides(): Promise<void> {
-  const rides = await store.list();
+/** the rides in the list now */
+let shownRides: Ride[] = [];
+
+async function renderRides(loaded?: Ride[]): Promise<void> {
+  const rides = loaded ?? await store.list();
   const box = $('#zw-rides');
   const list = $('#zw-ride-list');
   if (!box || !list) return;
@@ -208,9 +213,11 @@ async function renderRides(): Promise<void> {
     stravaChecked = true;
     void strava.available().then((ok) => {
       stravaReady = ok;
-      if (ok) void renderRides();
+      // the same rides again, now with the Strava buttons (reading them all takes a while)
+      if (ok) void renderRides(shownRides);
     });
   }
+  shownRides = rides;
   // rows built first, swapped in at once (renders may overlap: the kit waits for pictures)
   const rows: HTMLElement[] = [];
   for (const ride of rides) {
@@ -233,7 +240,7 @@ async function renderRides(): Promise<void> {
     del.textContent = '✕';
     del.title = 'delete this ride';
     del.addEventListener('click', () => {
-      if (confirm('Delete this ride?')) void store.delete(ride.id).then(renderRides);
+      if (confirm('Delete this ride?')) void store.delete(ride.id).then(() => renderRides());
     });
     const view = document.createElement('a');
     view.href = `./ride.html?id=${encodeURIComponent(ride.id)}`;
@@ -282,9 +289,9 @@ async function renderRides(): Promise<void> {
   list.replaceChildren(...rows);
 }
 
-void recoverRides(store).then((n) => {
-  if (n) $('#zw-recovered')?.removeAttribute('hidden');
-  return renderRides();
+void recoverRides(store).then(({ recovered, rides }) => {
+  if (recovered) $('#zw-recovered')?.removeAttribute('hidden');
+  return renderRides(rides);
 }).catch((error: unknown) => console.warn('[zwoft] loading rides failed', error));
 
 /** Shares the dashboard of a ride, with its last game picture. */
@@ -371,6 +378,8 @@ const host = new Host(gpio, bluetooth, {
   short: params.has('short'),
   onDevices: renderDevices,
   onScreenshot: screenshot,
+  // the player draws by animation frames: none in a hidden page, and its own pause button stops the cart too
+  asleep: () => document.hidden || Boolean(window.pico8_state?.is_paused),
   buttons: window.pico8_buttons,
   onControllerLocked: () => $('#zw-click-locked')?.removeAttribute('hidden'),
   onChooserClosed: refocusCart,
@@ -398,13 +407,20 @@ setInterval(() => host.tick(performance.now()), 1000 / 60);
 // re-apply the Click buttons right after it. It reschedules itself through
 // the global name, so wrapping the global is enough.
 const pollGamepads = window.p8_update_gamepads;
+const pauseTap = new PauseButtonTap();
 if (pollGamepads) {
   window.p8_update_gamepads = () => {
     pollGamepads();
     host.applyButtons();
+    if (window.pico8_buttons) pauseTap.apply(window.pico8_buttons, performance.now());
   };
 }
+// a long press must not open PICO-8's own menu over the game
+tapPauseKeys(window, document);
 window.__zwoft = { host, gpio, mockLog, mockClick, mockRadio };
+// the screen stays on while riding
+const keepAwake = new KeepAwake(navigator.wakeLock);
+setInterval(() => void keepAwake.update(gpio[PIN.SCENE] === Scene.RIDING && !document.hidden), 1000);
 // in a room: a link for spectators (watch.html), not for the in-page mock rooms
 const watchEl = $('#zw-watch') as HTMLAnchorElement | null;
 setInterval(() => {

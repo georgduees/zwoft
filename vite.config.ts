@@ -1,9 +1,19 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { headTags, site } from './site.config.ts';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+
+const CART = 'cart/zwoft.js';
+const cart = fs.readFileSync(new URL(`./public/${CART}`, import.meta.url));
+/**
+ * The built page loads the cart under a name of its content: the service
+ * worker serves files cache-first, so under a fixed name the first visit
+ * after a release ran the new host with the old cart.
+ */
+const cartFile = `cart/zwoft.${createHash('sha256').update(cart).digest('hex').slice(0, 10)}.js`;
 
 /** Fills the placeholders the cart export leaves in index.html. */
 function zwoftHtml(): Plugin {
@@ -19,6 +29,11 @@ function zwoftHtml(): Plugin {
       fill('<!--zwoft:head-->', headTags(pkg.version));
       fill('<!--zwoft:start-->', start.replace('%VERSION%', pkg.version));
       html = html.replace('<title>Zwoft</title>', `<title>${site.title}</title>`);
+      if (!ctx.server) {
+        const src = `e.src = "${CART}"`;
+        if (!html.includes(src)) throw new Error(`index.html does not load ${CART}`);
+        html = html.replace(src, `e.src = "${cartFile}"`);
+      }
       return html;
     },
   };
@@ -39,8 +54,10 @@ function serviceWorker(): Plugin {
     // after the HTML pages are emitted
     enforce: 'post',
     generateBundle(_options, bundle) {
-      const skip = (f: string) => f.startsWith('og/') || f.endsWith('.map');
-      const files = ['./', ...Object.keys(bundle), ...publicFiles(fileURLToPath(new URL('./public', import.meta.url)))]
+      this.emitFile({ type: 'asset', fileName: cartFile, source: cart });
+      // (the plain cart file stays in dist for pages opened before the release)
+      const skip = (f: string) => f.startsWith('og/') || f.endsWith('.map') || f === CART || f === 'cart/source.sha';
+      const files = ['./', cartFile, ...Object.keys(bundle), ...publicFiles(fileURLToPath(new URL('./public', import.meta.url)))]
         .filter((f) => !skip(f));
       const source = fs.readFileSync(new URL('./src/pwa/sw.js', import.meta.url), 'utf8')
         .replace('__VERSION__', pkg.version)

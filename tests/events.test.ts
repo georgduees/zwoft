@@ -126,6 +126,40 @@ describe('event rooms on the server', async () => {
     expect(anna.timeS).toBeGreaterThan(200); // a race of about 3 km
   });
 
+  it('who finished an event race is in its result, also when they leave before the others are done', () => {
+    const go = (benLeaves: boolean) => {
+      let now = start - 60_000;
+      const records: import('../server/rooms.mjs').EventResult[] = [];
+      const rooms = new Rooms({ now: () => now, schedule: () => S, onResult: (r) => records.push(r) });
+      const code = eventCode('tue', start, 'B');
+      const people = new Map(['ANNA', 'BEN'].map((name) => {
+        const c = new Conn();
+        rooms.attach(c);
+        c.say({ type: MsgType.JOIN, code, route: 1, jersey: 0, public: false, name });
+        return [name, c] as const;
+      }));
+      const run = (s: number, m: (name: string) => number) => {
+        for (let i = 0; i < s * 5; i++) {
+          now += 200;
+          for (const [name, c] of people) c.say({ type: MsgType.STATE, state: { distanceM: m(name), speedKmh: 40, powerW: 300, heartRate: 0, cadenceRpm: 90, wattsPerKg: 4, flags: 0 } });
+          rooms.tick();
+        }
+      };
+      while (rooms.rooms.get(code)!.crit!.race.phase !== Phase.RACE) run(0.2, () => 0);
+      run(5, (name) => (name === 'ANNA' ? 5000 : 100));
+      const leave = (name: string) => { people.get(name)!.say({ type: MsgType.LEAVE }); people.delete(name); };
+      leave('ANNA'); // she won and goes to have a shower
+      run(5, () => 200);
+      if (benLeaves) leave('BEN'); else run(1, () => 5000);
+      expect(records).toHaveLength(1);
+      return records[0]!.riders;
+    };
+    expect(go(false).slice(0, 2)).toMatchObject([{ place: 1, name: 'ANNA', bot: false }, { place: 2, name: 'BEN' }]);
+    const left = go(true); // nobody is there any more: the result counts all the same
+    expect(left[0]).toMatchObject({ place: 1, name: 'ANNA' });
+    expect(left.filter((r) => !r.bot)).toHaveLength(1);
+  });
+
   it('a code outside its window is an ordinary room', () => {
     const now = start - 3 * 3_600_000;
     const rooms = new Rooms({ now: () => now, schedule: () => S });
@@ -150,6 +184,9 @@ describe('event results over HTTP', async () => {
     const base = `http://127.0.0.1:${(api.address() as import('node:net').AddressInfo).port}`;
     const record = { key: 'tue-202612081800-B', id: 'tue', name: 'TUESDAY CRIT', pen: 'B', route: 4, start, fair: 'real', riders: [{ place: 1, name: 'ANNA', bot: false, timeS: 421.3, km: 4.8 }] };
     (api.rooms as unknown as { onResult: (r: unknown) => void }).onResult(record);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual([record]);
+    // somebody opens the event's link again later and races alone: the result stays
+    (api.rooms as unknown as { onResult: (r: unknown) => void }).onResult({ ...record, riders: [{ ...record.riders[0], name: 'LATE' }] });
     expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual([record]);
     expect(await (await fetch(`${base}/events/results`)).json()).toEqual([record]);
     expect(await (await fetch(`${base}/events/results/tue-202612081800-B`)).json()).toEqual(record);

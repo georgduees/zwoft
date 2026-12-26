@@ -1,14 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { press } from './keys';
 
 const pin = (page: Page, index: number) => page.evaluate((i) => window.pico8_gpio[i] ?? 0, index);
-const press = async (page: Page, key: string, times = 1) => {
-  for (let i = 0; i < times; i++) {
-    await page.keyboard.down(key);
-    await page.waitForTimeout(120);
-    await page.keyboard.up(key);
-    await page.waitForTimeout(150);
-  }
-};
 
 const PIN = { CART_ID: 2, SCENE: 21, NET: 26, PEERS: 27, RIDERS: 28, FLAGS: 3 };
 
@@ -45,7 +38,11 @@ test('group ride from the GROUP tab with simulated riders around you', async ({ 
   await page.locator('#canvas').screenshot({ path: 'test-results/group-ride.png' });
 
   // finishing ends the group ride
-  await press(page, 'Enter'); // pause
+  // pause, held long: PICO-8's own menu (RESET CART) must not open over the game's
+  await page.keyboard.down('Enter');
+  await page.waitForTimeout(1000);
+  await page.keyboard.up('Enter');
+  await page.waitForTimeout(150);
   await press(page, 'ArrowDown', 2);
   await press(page, 'x');
   await expect.poll(() => pin(page, PIN.CART_ID), { timeout: 20_000 }).toBe(3);

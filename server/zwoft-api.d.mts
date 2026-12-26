@@ -12,8 +12,14 @@ export interface ZwoftApiConfig {
   eventsFile?: string;
   /** where event results are kept; none = in memory only */
   resultsFile?: string;
+  /** request bodies held in memory at once (bytes), default MAX_BODIES */
+  maxBodies?: number;
 }
 export const MAX_RESULTS: number;
+/** request bodies held in memory at once (bytes) */
+export const MAX_BODIES: number;
+/** open room connections */
+export const MAX_CONNECTIONS: number;
 export const VERSION: string;
 export function readEnvFile(file: string): Record<string, string>;
 export function loadConfig(env?: Record<string, string | undefined>): ZwoftApiConfig;

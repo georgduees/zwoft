@@ -6,6 +6,7 @@ import { createMockBluetooth } from '../src/ble/mock';
 import { Host } from '../src/host/host';
 import { SensorHub, STALE_MS } from '../src/host/sensors';
 import { TrainerControl, KEEPALIVE_MS } from '../src/host/trainer-control';
+import { MemoryRideStore } from '../src/record/store';
 import { createRoomCode, parseRoomCode } from '../src/host/room-code';
 
 describe('SensorHub', () => {
@@ -239,6 +240,77 @@ describe('Host with a simulated cart', () => {
     host.disconnect('trainer');
     frames(1);
     expect(gpio[PIN.FLAGS]! & HostFlag.TRAINER).toBe(0);
+  });
+
+  it('stands still with the cart: a hidden page rides, races and records nothing on old watts', () => {
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    let hidden = false;
+    let now = 0;
+    const store = new MemoryRideStore();
+    const host = new Host(gpio, createMockBluetooth(), { store, asleep: () => hidden, clock: () => now, now: () => now });
+    const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+    host.start();
+    cart.send(C2H.HELLO, [4]);
+    cart.send(C2H.CRIT, [1, 1, 0, 1]);
+    const run = (s: number, hz: number) => { for (let i = 0; i < s * hz; i++) { now += 1000 / hz; cart.poll(); host.tick(now); } };
+    run(0.5, 60);
+    gpio[PIN.SCENE] = Scene.RIDING;
+    gpio[PIN.RIDER_POWER] = 200;
+    run(5, 60);
+    const before = { samples: host.recorder!.ride!.samples.length, seconds: host.stats.seconds, left: host.crit.race!.left, speed: readU16(gpio, PIN.RIDE_SPEED) };
+    hidden = true;
+    run(120, 1); // timers of a hidden page run once a second
+    expect(host.recorder!.ride!.samples.length).toBe(before.samples);
+    expect(host.stats.seconds).toBe(before.seconds);
+    expect(host.crit.race!.left).toBe(before.left);
+    expect(readU16(gpio, PIN.RIDE_SPEED)).toBe(before.speed);
+    hidden = false;
+    run(5, 60);
+    expect(host.recorder!.ride!.samples.length).toBeGreaterThan(before.samples);
+    expect(host.stats.seconds).toBeGreaterThan(before.seconds);
+  });
+
+  it('learns the max heart rate when the ride ends, not at the next one', () => {
+    const data = new Map<string, string>();
+    const memory = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); } };
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    const host = new Host(gpio, createMockBluetooth(), { memory });
+    const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+    host.start();
+    let now = 0;
+    const run = (s: number) => { for (let i = 0; i < s * 60; i++) { now += 1000 / 60; host.hub.push('hr', { heartRate: 191 }, now); cart.poll(); host.tick(now); } };
+    cart.send(C2H.HELLO, [2]);
+    run(0.5);
+    gpio[PIN.SCENE] = Scene.RIDING;
+    run(15);
+    gpio[PIN.SCENE] = Scene.SUMMARY;
+    cart.send(C2H.HELLO, [3]);
+    run(0.5);
+    expect(data.get('zwoft.hrPeak')).toBe('191');
+  });
+
+  it('tells the rider when the ride cannot be saved', async () => {
+    const store = new MemoryRideStore();
+    store.put = async () => { throw new DOMException('full', 'QuotaExceededError'); };
+    const gpio = new Array<number>(GPIO_SIZE).fill(0);
+    let now = 0;
+    const host = new Host(gpio, createMockBluetooth(), { store, clock: () => now, now: () => now });
+    const cart = new Mailbox(gpio, PIN.C2H, PIN.H2C);
+    host.start();
+    const toasts: string[] = [];
+    const run = async (s: number) => {
+      for (let i = 0; i < s * 60; i++) {
+        now += 1000 / 60;
+        for (const m of cart.poll()) if (m.type === H2C.TOAST) toasts.push(decodeText(m.payload));
+        host.tick(now);
+        await Promise.resolve();
+      }
+    };
+    gpio[PIN.SCENE] = Scene.RIDING;
+    await run(45);
+    gpio[PIN.SCENE] = Scene.SUMMARY;
+    await run(1);
+    expect(toasts.filter((t) => t.includes('sav'))).toEqual(['saving failed: storage full?', 'ride saved', 'ride not saved: export it now']);
   });
 
   it('forwards screenshot requests', () => {

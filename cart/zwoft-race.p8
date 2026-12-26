@@ -12,8 +12,8 @@ __lua__
 #include zwoft/common.lua
 #include zwoft/race.lua
 #include zwoft/engine.lua
--- no settings page in a race (tokens): only the theme setting
-ui.use{cfg={{"theme","THEME",7,0,1,1,0,{"DARK","LIGHT"},"sun"}}}
+-- no settings page in a race (tokens), and no
+-- theme setting: its pages are all dark
 
 cartdata("zwoft_v1")
 

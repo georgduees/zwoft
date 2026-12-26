@@ -10,7 +10,7 @@ import {
 import { openClick, pickClick, type ClickConnection } from '../ble/zwift-click';
 import {
   cartLane,
-  C2H, CartId, CritAction, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, HostFlag, NetStatus, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
+  C2H, CartId, CritAction, CONTROLLER_KIND, Scene, CONTROLLER_SLOTS, DeviceState, H2C, H2C_STATES, HostFlag, NetStatus, PIN, PROTOCOL_VERSION, SENSOR_KINDS, type Gpio,
 } from '../bridge/layout';
 import { readRideState, readU16, writeSensors, writeU16, type LiveSensors } from '../bridge/live';
 import { Mailbox, decodeText, encodeText, type Sender } from '../bridge/mailbox';
@@ -71,6 +71,8 @@ export interface HostOptions {
   onExport?: (ride: Ride, format: number) => void;
   /** wall clock for recordings, injectable for tests */
   clock?: () => number;
+  /** the cart stands still though its pins say riding: the page is hidden or the PICO-8 player paused */
+  asleep?: () => boolean;
   /** the cart asked for a screenshot */
   onScreenshot?: () => void;
   log?: (message: string, error?: unknown) => void;
@@ -178,7 +180,7 @@ export class Host {
     private readonly bluetooth: BluetoothLike | undefined,
     private readonly options: HostOptions = {},
   ) {
-    this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H);
+    this.mailbox = new Mailbox(gpio, PIN.H2C, PIN.C2H, H2C_STATES);
     this.group = options.group ? new GroupRide(gpio, this.raceBox, { toast: (t) => this.toast(t), now: options.now, ...options.group }) : null;
     this.companions = new Companions(gpio, this.mailbox);
     this.hud = new RaceHud(() => this.now());
@@ -192,9 +194,19 @@ export class Host {
     this.now = options.now ?? (() => performance.now());
     this.control.difficultyPct = this.profile.difficultyPct;
     this.recorder = options.store
-      ? new Recorder(options.store, options.clock, (error) => options.log?.('saving the ride failed', error))
+      ? new Recorder(options.store, options.clock, (error) => this.saveFailed(error))
       : null;
   }
+
+  /** The rider hears it once a ride, and again when the finished ride is not saved (export still works). */
+  private saveFailed(error: unknown): void {
+    this.options.log?.('saving the ride failed', error);
+    const ride = this.recorder?.ride ?? null;
+    if (ride && ride.id === this.unsavedRide) return;
+    this.unsavedRide = ride?.id ?? '';
+    this.toast(ride ? 'saving failed: storage full?' : 'ride not saved: export it now');
+  }
+  private unsavedRide = '';
 
   get hasBluetooth(): boolean {
     return Boolean(this.bluetooth);
@@ -273,8 +285,10 @@ export class Host {
       const device = known.find((d) => d.id === ids[kind]);
       if (!device || this.links[kind]) return;
       this.setDevice(kind, DeviceState.CONNECTING, device.name ?? kind, device.id);
-      if (await inRange(device)) await this.connect(kind, device);
-      else if (!this.links[kind]) this.setDevice(kind, DeviceState.NONE, '');
+      const awake = await inRange(device);
+      if (this.links[kind]) return; // paired by hand meanwhile
+      if (awake) await this.connect(kind, device);
+      else this.setDevice(kind, DeviceState.NONE, '');
     }));
   }
 
@@ -307,13 +321,19 @@ export class Host {
     }
     this.stopSensor(kind);
     this.setDevice(kind, DeviceState.CONNECTING, known?.name ?? '');
-    const device = known ?? await this.choose(() => pickDevice(kind, bluetooth), (state) => this.setDevice(kind, state, ''));
+    const device = known ?? await this.choose(() => pickDevice(kind, bluetooth), (state) => {
+      // a remembered sensor may have come back (restore) behind the open chooser
+      if (!this.links[kind]) this.setDevice(kind, state, '');
+    });
     if (!device) return;
     const link = new Link<Connection>(
       (onDrop) => openSensor(kind, device, (data) => this.hub.push(kind, data, this.now()), onDrop),
       {
         up: (connection, again) => {
-          if (kind === 'trainer') this.control.reset();
+          if (kind === 'trainer') {
+            this.control.reset();
+            this.commanding = null;
+          }
           this.setDevice(kind, DeviceState.CONNECTED, connection.name, connection.deviceId);
           if (again) this.toast(`${kind} back`);
           else this.remember(kind, device.id);
@@ -325,6 +345,7 @@ export class Host {
         },
       },
     );
+    this.links[kind]?.stop();
     this.links[kind] = link;
     try {
       await link.start();
@@ -495,6 +516,7 @@ export class Host {
         if (payload[0] === CartId.RIDE || payload[0] === CartId.RACE) this.resetStats();
         this.hud.reset();
         if (payload[0] === CartId.SUMMARY) {
+          this.learnHrPeak(); // now: often the page closes after this ride
           this.mailbox.send(H2C.CHART, this.stats.chart());
           // a race against bots: who stood on the podium
           if (this.crit.podium.length) this.mailbox.send(H2C.PODIUM, encodeText(this.crit.podium.join(','), 40));
@@ -603,7 +625,13 @@ export class Host {
     const dt = this.lastTick === null ? 0 : Math.min((now - this.lastTick) / 1000, 0.25);
     this.lastTick = now;
     const state = readRideState(this.gpio);
-    if (state.scene !== Scene.RIDING || this.racePhase === Phase.COUNTDOWN || (this.racePhase && this.raceFx & Fx.FLAT)) {
+    // a cart that stands still leaves its last watts and grade on the pins: for the game
+    // that is a pause (the speed waits, the trainer keeps what it has)
+    const asleep = state.scene === Scene.RIDING && (this.options.asleep?.() ?? false);
+    const scene = asleep ? Scene.PAUSED : state.scene;
+    if (asleep) {
+      // nothing moves
+    } else if (state.scene !== Scene.RIDING || this.racePhase === Phase.COUNTDOWN || (this.racePhase && this.raceFx & Fx.FLAT)) {
       // CRIT countdown: everybody stands on the line; a flat: you stand and fix it
       this.physics.stop();
     } else {
@@ -631,10 +659,10 @@ export class Host {
       }
     }
     writeU16(this.gpio, PIN.RIDE_SPEED, Math.round(this.physics.speedMps * 3.6 * 100));
-    if (state.scene === Scene.RIDING) this.stepStats(dt, state.gradePct, now);
-    this.stepEnergy(dt, state.scene);
+    if (scene === Scene.RIDING) this.stepStats(dt, state.gradePct, now);
+    this.stepEnergy(dt, scene);
     this.group?.tick(now, {
-      scene: state.scene,
+      scene,
       speedKmh: this.physics.speedMps * 3.6,
       powerW: readU16(this.gpio, PIN.RIDER_POWER),
       heartRate: this.hub.current('heartRate', now) ?? 0,
@@ -645,12 +673,12 @@ export class Host {
     // companions only in solo rides; a room switches them off
     const solo = !this.group || this.group.client.status === NetStatus.OFF;
     if (!solo) this.companions.stop();
-    else if (this.wantCompanions && this.companionsOn && !this.companions.active && !this.crit.active && state.scene === Scene.RIDING && now - this.rideHelloAt >= 1500) this.companions.start();
-    this.companions.tick(dt, state.scene, state.gradePct, this.profile);
+    else if (this.wantCompanions && this.companionsOn && !this.companions.active && !this.crit.active && scene === Scene.RIDING && now - this.rideHelloAt >= 1500) this.companions.start();
+    this.companions.tick(dt, scene, state.gradePct, this.profile);
     // fixing a flat counts while you pedal (no cadence sensor: the cart's rider power)
     const cad = this.hub.current('cadenceRpm', now);
     this.crit.pedaling = cad !== undefined ? cad >= 20 : readU16(this.gpio, PIN.RIDER_POWER) > 20;
-    this.crit.tick(dt, state.scene);
+    this.crit.tick(dt, scene);
     // the race HUD: cup points and the effects' time left
     this.hud.me = { m: readDistanceM(this.gpio), lane: cartLane(this.gpio) ?? 1 };
     this.hud.cupPoints = this.crit.cup ? this.crit.cup.points.get(ME) ?? 0 : this.group?.cupPoints ?? null;
@@ -668,6 +696,7 @@ export class Host {
       const finished = recorder.last;
       recorder.tick({
         scene: state.scene,
+        asleep,
         gradePct: state.gradePct,
         gear: state.gear,
         powerW: readU16(this.gpio, PIN.RIDER_POWER),
@@ -718,13 +747,17 @@ export class Host {
   }
   private learnedHrPeak = 0;
 
-  private resetStats(): void {
-    // the ride before teaches the max heart rate (a sensor's, never the demo's)
+  /** The ride teaches the max heart rate (a sensor's, never the demo's). */
+  private learnHrPeak(): void {
     const peak = Math.round(this.stats.effort.hrPeak);
     if (peak > this.hrPeak) {
       this.learnedHrPeak = peak;
       this.options.memory?.setItem(HR_PEAK_KEY, String(peak));
     }
+  }
+
+  private resetStats(): void {
+    this.learnHrPeak();
     this.demo.reset(this.profile.ftpW);
     this.stats = new LiveStats(hrMaxOf(this.hrPeak));
     this.statsDue = 0;
@@ -810,10 +843,23 @@ export class Host {
 
   private driveTrainer(now: number): void {
     const trainer = this.connection('trainer') as TrainerConnection | null;
-    if (!trainer) return;
+    // one command at a time: a trainer that stops answering (5 s timeout each) must not
+    // pile up old grades and ride them out later
+    if (!trainer || this.commanding === trainer) return;
     const command = this.control.next(readRideState(this.gpio), now);
     if (!command) return;
     const sent = command.kind === 'power' ? trainer.setTargetPower(command.watts) : trainer.setGrade(command.gradePct, command.crr, command.windMps);
-    sent.catch((error: unknown) => this.options.log?.('trainer command failed', error));
+    this.commanding = trainer;
+    const done = (ok: boolean) => {
+      if (this.commanding !== trainer) return; // an answer from before a reconnect
+      this.commanding = null;
+      this.control.result(ok);
+    };
+    sent.then(() => done(true), (error: unknown) => {
+      this.options.log?.('trainer command failed', error);
+      done(false);
+    });
   }
+  /** the trainer connection that has a command unanswered */
+  private commanding: TrainerConnection | null = null;
 }

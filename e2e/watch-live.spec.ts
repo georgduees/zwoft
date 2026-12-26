@@ -1,18 +1,11 @@
 // Against the real zwoft-api on Uberspace: LIVE=1 npx playwright test e2e/watch-live.spec.ts
 // A rider opens a CRIT room; a spectator watches it on watch.html.
 import { expect, test, type Page } from '@playwright/test';
+import { press } from './keys';
 
 test.skip(!process.env.LIVE, 'needs the live zwoft-api (LIVE=1)');
 
 const pin = (page: Page, i: number) => page.evaluate((k) => window.pico8_gpio[k] ?? 0, i);
-const press = async (page: Page, key: string, times = 1) => {
-  for (let i = 0; i < times; i++) {
-    await page.keyboard.down(key);
-    await page.waitForTimeout(120);
-    await page.keyboard.up(key);
-    await page.waitForTimeout(150);
-  }
-};
 
 test('a spectator watches a live crit', async ({ browser }) => {
   test.setTimeout(180_000);

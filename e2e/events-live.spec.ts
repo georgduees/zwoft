@@ -1,6 +1,7 @@
 // Against the real zwoft-api on Uberspace, during an open HOURLY CRIT (from :00 to :30 of an hour):
 // LIVE=1 npx playwright test e2e/events-live.spec.ts  (waits for the start, then rides the race, ~15-40 min)
 import { expect, test, type Page } from '@playwright/test';
+import { press } from './keys';
 import { eventCode, occurrences, type Schedule } from '../server/events.mjs';
 import fs from 'node:fs';
 
@@ -9,14 +10,6 @@ const schedule = JSON.parse(fs.readFileSync(new URL('../public/events.json', imp
 test.skip(!process.env.LIVE, 'needs the live zwoft-api (LIVE=1)');
 
 const pin = (page: Page, i: number) => page.evaluate((k) => window.pico8_gpio[k] ?? 0, i);
-const press = async (page: Page, key: string, times = 1) => {
-  for (let i = 0; i < times; i++) {
-    await page.keyboard.down(key);
-    await page.waitForTimeout(120);
-    await page.keyboard.up(key);
-    await page.waitForTimeout(150);
-  }
-};
 
 test('ride the hourly crit event and find its result', async ({ browser }) => {
   test.setTimeout(50 * 60_000);

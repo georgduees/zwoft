@@ -21,7 +21,7 @@ export interface Message {
 export type Sender = Pick<Mailbox, 'send'>;
 
 export class Mailbox {
-  private queue: { type: number; payload: number[] }[] = [];
+  private queue: { type: number; payload: number[]; sent: number }[] = [];
   private lastSeen = 0;
   private partial: number[] = [];
 
@@ -29,8 +29,15 @@ export class Mailbox {
    * @param gpio  the shared 128-byte array
    * @param tx    start index of the region this end writes
    * @param rx    start index of the region the other end writes
+   * @param states  message types where only the newest counts: one still waiting is
+   *              replaced, so a cart that stood still (hidden page) finds no backlog
    */
-  constructor(private readonly gpio: Gpio, private readonly tx: number, private readonly rx: number) {}
+  constructor(
+    private readonly gpio: Gpio,
+    private readonly tx: number,
+    private readonly rx: number,
+    private readonly states: ReadonlySet<number> = new Set(),
+  ) {}
 
   /**
    * (Re)attaches to the channel, e.g. after a cart was loaded: drops queued
@@ -50,15 +57,15 @@ export class Mailbox {
     if (payload.some((b) => !Number.isInteger(b) || b < 0 || b > 255)) {
       throw new RangeError('Payload bytes must be integers 0..255.');
     }
-    for (let i = 0; i === 0 || i < payload.length; i += MAILBOX.MAX_PAYLOAD) {
-      const chunk = payload.slice(i, i + MAILBOX.MAX_PAYLOAD);
-      const more = i + MAILBOX.MAX_PAYLOAD < payload.length;
-      this.queue.push({ type: more ? type | MAILBOX.MORE : type, payload: chunk });
-    }
+    // (a message whose first chunk went out must finish as it began)
+    const waiting = this.states.has(type) ? this.queue.find((m) => m.type === type && m.sent === 0) : undefined;
+    if (waiting) waiting.payload = payload.slice();
+    else this.queue.push({ type, payload: payload.slice(), sent: 0 });
   }
 
+  /** chunks not sent yet */
   get pending(): number {
-    return this.queue.length;
+    return this.queue.reduce((n, m) => n + Math.max(1, Math.ceil((m.payload.length - m.sent) / MAILBOX.MAX_PAYLOAD)), 0);
   }
 
   /** Call once per frame/poll: receives complete messages and sends the next queued chunk. */
@@ -82,10 +89,13 @@ export class Mailbox {
     const acked = mySeq === 0 || g[this.rx + MAILBOX.ACK] === mySeq;
     const next = this.queue[0];
     if (acked && next) {
-      this.queue.shift();
-      g[this.tx + MAILBOX.TYPE] = next.type;
-      g[this.tx + MAILBOX.LEN] = next.payload.length;
-      next.payload.forEach((b, i) => { g[this.tx + MAILBOX.PAYLOAD + i] = b; });
+      const chunk = next.payload.slice(next.sent, next.sent + MAILBOX.MAX_PAYLOAD);
+      next.sent += chunk.length;
+      const more = next.sent < next.payload.length;
+      if (!more) this.queue.shift();
+      g[this.tx + MAILBOX.TYPE] = more ? next.type | MAILBOX.MORE : next.type;
+      g[this.tx + MAILBOX.LEN] = chunk.length;
+      chunk.forEach((b, i) => { g[this.tx + MAILBOX.PAYLOAD + i] = b; });
       g[this.tx + MAILBOX.SEQ] = mySeq % 255 + 1;
     }
     return received;

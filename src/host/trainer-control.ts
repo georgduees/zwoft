@@ -38,12 +38,20 @@ export class TrainerControl {
   crr = ASPHALT;
   windMps = 0;
   private last: TrainerCommand | null = null;
+  /** commands failed in a row: the wanted state is sent again, after 2, 4, 8, then every 10 s */
+  private failures = 0;
   private lastAt = -Infinity;
 
   /** Forget what was sent, e.g. after (re)connecting a trainer. */
   reset(): void {
     this.last = null;
     this.lastAt = -Infinity;
+    this.failures = 0;
+  }
+
+  /** How the last command went. Unanswered or refused ones are repeated: ERG targets and the flat road have no keep-alive. */
+  result(ok: boolean): void {
+    this.failures = ok ? 0 : this.failures + 1;
   }
 
   next(state: RideState, now: number): TrainerCommand | null {
@@ -71,6 +79,7 @@ export class TrainerControl {
         || Math.abs(wanted.windMps - last.windMps) >= WIND_STEP || wanted.crr !== last.crr;
       send = changed || (riding && now - this.lastAt >= KEEPALIVE_MS);
     }
+    if (!send && this.failures) send = now - this.lastAt >= Math.min(KEEPALIVE_MS, MIN_INTERVAL_MS * 2 ** this.failures);
     if (!send) return null;
     this.last = wanted;
     this.lastAt = now;

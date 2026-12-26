@@ -20,6 +20,8 @@ export interface RecorderInput {
   cadenceRpm: number;
   heartRate: number;
   speedKmh: number;
+  /** the cart stands still (hidden page, player paused): its pins are old, nothing is ridden */
+  asleep?: boolean;
 }
 
 export class Recorder {
@@ -59,8 +61,9 @@ export class Recorder {
   tick(input: RecorderInput, profile: RiderProfile): void {
     const now = this.clock();
     const scene = input.scene;
-    if (scene === Scene.RIDING && !this.ride) this.begin(now, profile);
-    if (this.ride && scene === Scene.RIDING) {
+    const riding = scene === Scene.RIDING && !input.asleep;
+    if (riding && !this.ride) this.begin(now, profile);
+    if (this.ride && riding) {
       const dt = this.lastAt === null ? 0 : Math.min((now - this.lastAt) / 1000, 1);
       const meters = (input.speedKmh / 3.6) * dt;
       this.distanceM += meters;
@@ -72,7 +75,9 @@ export class Recorder {
         this.sample(now, input);
       }
     } else {
-      this.lastAt = null; // pause: no distance, no samples
+      // a pause (a hidden page may be killed): what is not saved yet
+      if (this.lastAt !== null && this.unsaved && scene !== Scene.SUMMARY) this.save();
+      this.lastAt = null; // no distance, no samples
     }
     if (this.ride && scene !== this.lastScene) {
       if (scene === Scene.SUMMARY) this.finish();
@@ -128,27 +133,32 @@ export class Recorder {
     this.save();
     this.last = ride;
     this.ride = null;
+    this.title = ''; // the next ride's title arrives after it started (setTitle)
   }
 
   private discard(): void {
     const ride = this.ride as Ride;
     this.ride = null;
+    this.title = '';
     this.store.delete(ride.id).catch(this.onError);
   }
 }
 
-/** On page load: rides still "recording" were cut off by a crash or reload. */
-export async function recoverRides(store: RideStore): Promise<number> {
-  let n = 0;
+/** On page load: rides still "recording" were cut off by a crash or reload. Returns all rides, so the page reads them once. */
+export async function recoverRides(store: RideStore): Promise<{ recovered: number; rides: Ride[] }> {
+  let recovered = 0;
+  const rides: Ride[] = [];
   for (const ride of await store.list()) {
-    if (ride.status !== 'recording') continue;
-    if (!ride.samples.length) {
-      await store.delete(ride.id);
-      continue;
+    if (ride.status === 'recording') {
+      if (!ride.samples.length) {
+        await store.delete(ride.id);
+        continue;
+      }
+      ride.status = 'recovered';
+      await store.put(ride);
+      recovered++;
     }
-    ride.status = 'recovered';
-    await store.put(ride);
-    n++;
+    rides.push(ride);
   }
-  return n;
+  return { recovered, rides };
 }

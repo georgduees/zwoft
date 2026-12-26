@@ -9,7 +9,7 @@ after Startlist's deploy (Startlist repo, `deploy/README.md`).
 git push main ──► GitHub (code only)
                       ▲ git ls-remote / fetch (HTTPS, public repo)
 web.duees.de (OCI)    │                         kale.uberspace.de
-zwoft-release.timer ──┘ every 2 min             ~/bin/zwoft-deploy (forced command)
+zwoft-release.timer ──┘ every 1 min             ~/bin/zwoft-deploy (forced command)
   new sha on main?                              ├ fetch main, sha must be on main
   fresh checkout                                ├ git archive → releases/<sha12>-<time>
   deploy/ci-check.sh                            ├ npm ci + vite build, dist/release.txt
@@ -38,6 +38,15 @@ zwoft-release.timer ──┘ every 2 min             ~/bin/zwoft-deploy (forced
   `zwoft-release` without sudo, log `journalctl -u zwoft-release`. A commit
   that fails is not tried again; push a fix. The live e2e specs (`LIVE=1`)
   do not run there.
+- **Tested once is enough:** `deploy/ci-check.sh` remembers each git tree that
+  passed (`~/.cache/zwoft-green`, 30 days). A commit with exactly the same
+  files (a release branch merged into `main`) skips the checks.
+  `FORCE_CHECK=1` runs them anyway.
+- **Push the release branch first:** the worker also checks new commits on
+  `release/*` and `hotfix/*` (only checks, never deploys; `main` goes first).
+  Once it logs `precheck of release/X.Y.Z: ok`, merge into `main` and push:
+  with the same files it goes live right after the worker sees it. A failed
+  precheck is reported like a failed release.
 
 ## By hand
 
