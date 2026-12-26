@@ -232,6 +232,50 @@ describe('a connection that dies without a close', () => {
   });
 });
 
+describe('a room that is gone when its riders come back (standby, server restart)', () => {
+  it('opens as the same race again, also when the guest from a link is first', async () => {
+    vi.useFakeTimers();
+    try {
+      let rooms = new Rooms();
+      const open: FakeConn[] = [];
+      const page = (request: { code: string; route: number; name: string; real?: boolean }) => {
+        const client = new RoomClient(() => {
+          const c = new FakeConn();
+          const t: Transport = { send: (b) => { c.emit('message', b); }, close: () => {}, onopen: () => {}, onmessage: () => {}, onclose: () => {} };
+          c.send = (b: Uint8Array) => { t.onmessage(b); };
+          c.on('gone', () => t.onclose());
+          rooms.attach(c);
+          open.push(c);
+          queueMicrotask(() => t.onopen());
+          return t;
+        });
+        client.join({ jersey: 0, public: false, ...request });
+        return client;
+      };
+      const host = page({ code: 'RSUME', route: 5, name: 'ANNA', real: true });
+      await vi.advanceTimersByTimeAsync(10);
+      // the cart does not know the route of a link's room: it asks with 1
+      const guest = page({ code: 'RSUME', route: 1, name: 'BEN' });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(guest.route).toBe(5);
+      rooms = new Rooms(); // everything is forgotten
+      const [a, b] = open.splice(0);
+      b!.emit('gone');
+      await vi.advanceTimersByTimeAsync(500);
+      a!.emit('gone');
+      await vi.advanceTimersByTimeAsync(2000);
+      const room = rooms.rooms.get('RSUME')!;
+      expect(room.riders.size).toBe(2);
+      expect(room.route).toBe(5);
+      expect(room.crit?.real).toBe(true);
+      host.leave();
+      guest.leave();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('what a rider missed while the connection was gone', () => {
   it('the race state comes again on RESUME: an item, a flat, the tacks', () => {
     const r = racing();
