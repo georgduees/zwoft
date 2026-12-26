@@ -12,8 +12,8 @@ while somebody is in it.
 | Route | Purpose |
 |---|---|
 | `GET /health` | `{ok, version, strava}`; the game hides the Strava button while `strava` is false |
-| `GET /strava/login?return=URL` | redirect to Strava's consent page (scope `activity:write`) |
-| `GET /strava/callback` | code → tokens, back to `URL#strava=<base64url json>` |
+| `GET /strava/login?return=URL&nonce=N` | redirect to Strava's consent page (scope `activity:write`); `N`: the page's one-time number (16-64 letters, digits, `-`, `_`; since 0.16.0) |
+| `GET /strava/callback` | code → tokens, back to `URL#strava=<base64url json>&state=N`; the page takes the tokens only with the number it sent |
 | `POST /strava/refresh` | `{refresh_token}` → fresh tokens |
 | `POST /strava/upload?name=&id=` | FIT body, `Authorization: Bearer` → Strava upload (trainer ride) |
 | `GET /strava/upload/:id` | upload status |
