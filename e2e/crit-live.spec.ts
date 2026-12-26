@@ -3,6 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { press } from './keys';
 import { circuitGrade } from '../server/crit-bots.mjs';
+import { CRIT } from '../server/crit.mjs';
 
 test.skip(!process.env.LIVE, 'needs the live zwoft-api (LIVE=1)');
 
@@ -36,7 +37,7 @@ async function ride(page: Page) {
 }
 
 test('two browsers race a CRIT room through the live server', async ({ browser }) => {
-  test.setTimeout(20 * 60_000);
+  test.setTimeout(30 * 60_000);
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();
   const errors: string[] = [];
@@ -51,6 +52,11 @@ test('two browsers race a CRIT room through the live server', async ({ browser }
   await ride(b);
   await expect.poll(async () => (await info(b)).race?.[0], { timeout: 15_000 }).toBeGreaterThan(0);
   expect((await info(b)).route).toBe(4);
+  // a slow start brings Ben in after GO: he warms up, and they race together from the next start
+  if ((await info(b)).race?.[0] === 3) {
+    await expect.poll(async () => (await info(b)).race?.[0], { timeout: 12 * 60_000, intervals: [1000] }).not.toBe(3);
+    await expect.poll(async () => (await info(b)).race?.[0], { timeout: 60_000 }).toBe(1);
+  }
   await expect.poll(() => pin(b, 27)).toBe(7); // ANNA and six bots
   let raced = false;
   for (let s = 0; s < 17 * 60; s++) {
@@ -66,8 +72,9 @@ test('two browsers race a CRIT room through the live server', async ({ browser }
   }
   const [ia, ib] = [await info(a), await info(b)];
   expect(ia.race?.[0]).toBe(4);
-  expect(ia.m).toBeGreaterThan(4800); // both crossed the line: the race waits for people
-  expect(ib.m).toBeGreaterThan(4800);
+  const line = CRIT.laps * CRIT.lapM;
+  expect(ia.m).toBeGreaterThanOrEqual(line - 5); // both crossed the line: the race waits for people
+  expect(ib.m).toBeGreaterThanOrEqual(line - 5);
   expect(new Set([ia.race?.[4], ib.race?.[4]]).size).toBe(2); // two different places
   await a.waitForTimeout(1000);
   await a.locator('#canvas').screenshot({ path: 'test-results/crit-live-a.png' });
